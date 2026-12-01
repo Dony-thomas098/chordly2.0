@@ -52,6 +52,7 @@ const nextConfig = {
       },
     ];
   },
+  turbopack: {},
   webpack: (config) => {
     config.resolve.symlinks = false;
     return config;

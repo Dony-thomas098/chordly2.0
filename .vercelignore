@@ -1,0 +1,11 @@
+node_modules/
+node_modules_corrupt_f/
+node_modules_old/
+.next/
+.data/
+playwright-report/
+test-results/
+*.tar.gz
+.env*
+!.env.example
+!.env.staging.example
