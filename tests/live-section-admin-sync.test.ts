@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { canManageAreaRule } from '../src/lib/area-access-rules';
+import { type AreaAccessSubject, canManageAreaRule } from '../src/lib/area-access-rules';
 
 describe('Live section permissions and synchronization', () => {
   it('grants section cue permissions to both chords admin and lyrics admin', () => {
-    const bandOwner = { role: 'owner', chords_access: true, chords_admin: true, lyrics_access: true, lyrics_admin: true };
-    const chordsAdmin = { role: 'member', chords_access: true, chords_admin: true, lyrics_access: true, lyrics_admin: false };
-    const lyricsAdmin = { role: 'member', chords_access: true, chords_admin: false, lyrics_access: true, lyrics_admin: true };
-    const singerViewer = { role: 'member', chords_access: false, chords_admin: false, lyrics_access: true, lyrics_admin: false };
+    const bandOwner = { role: 'owner', chords_access: true, chords_admin: true, lyrics_access: true, lyrics_admin: true } satisfies AreaAccessSubject;
+    const chordsAdmin = { role: 'viewer', chords_access: true, chords_admin: true, lyrics_access: true, lyrics_admin: false } satisfies AreaAccessSubject;
+    const lyricsAdmin = { role: 'viewer', chords_access: true, chords_admin: false, lyrics_access: true, lyrics_admin: true } satisfies AreaAccessSubject;
+    const singerViewer = { role: 'viewer', chords_access: false, chords_admin: false, lyrics_access: true, lyrics_admin: false } satisfies AreaAccessSubject;
 
     // Check area manager permissions
     expect(canManageAreaRule(bandOwner, 'chords')).toBe(true);
