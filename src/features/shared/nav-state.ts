@@ -112,8 +112,11 @@ export function saveNavState(patch: Partial<NavigationState>, options?: { push?:
       
       const performNavigation = () => {
         try {
-          // Never use history backtracking; always synchronize URL in-place with replaceState
-          window.history.replaceState(null, '', newUrl);
+          if (options?.push && typeof window.history.pushState === 'function') {
+            window.history.pushState(null, '', newUrl);
+          } else {
+            window.history.replaceState(null, '', newUrl);
+          }
         } catch {}
       };
 

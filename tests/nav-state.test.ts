@@ -112,6 +112,15 @@ describe('Navigation State Persistence on Browser Refresh', () => {
     expect((globalThis as any).window.history.replaceState).toHaveBeenCalled();
   });
 
+  it('pushes a history entry when { push: true } is passed so Back returns to home', async () => {
+    saveNavState({
+      screen: 'setlists',
+      mode: 'chords',
+    }, { push: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect((globalThis as any).window.history.pushState).toHaveBeenCalled();
+  });
+
   it('always routes to homepage and clears previously edited song when switching mode between chords and lyrics', () => {
     // 1. User was actively editing a song in chords mode
     saveNavState({
@@ -268,11 +277,10 @@ describe('Navigation State Persistence on Browser Refresh', () => {
     expect(state?.action).toBeNull();
   });
 
-  it('does not use backtracking history; always synchronizes URL with replaceState and never pushes history', async () => {
+  it('uses replaceState by default and pushState when { push: true } is requested', async () => {
     saveNavState({ screen: 'setlists', mode: 'chords', setlistId: 'stl-1' }, { push: true });
     await Promise.resolve();
-    expect(window.history.pushState).not.toHaveBeenCalled();
-    expect(window.history.replaceState).toHaveBeenCalled();
+    expect(window.history.pushState).toHaveBeenCalled();
     const saved = getSavedNavState();
     expect(saved?.screen).toBe('setlists');
     expect(saved?.setlistId).toBe('stl-1');
