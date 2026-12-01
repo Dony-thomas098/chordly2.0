@@ -1,0 +1,986 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import styles from './setlist.module.css';
+import libStyles from '../library/library.module.css';
+import chordStyles from '../library/chord-editor/chord-editor.module.css';
+import { GoldFiligreeCorner, ParchmentSheet } from '../library/chord-editor/parchment-sheet';
+import { ChartDisplayProvider, isFlatKey, resolveInstrumentDefault, useChartDisplay } from '../library/chord-editor/chart-display-context';
+import { normalizeChartData, type ChordChartData } from '../library/chord-editor/chord-types';
+import type { LibrarySong, LibrarySetlist, LibraryFolder } from '../library/library-view';
+import type { Workspace } from '../shared/types';
+import { getOfflineSetlistSnapshot } from '../library/offline-chart';
+import { transposeBars, transposeLine, transposeText, getSemitoneDistance } from '../library/transpose';
+
+type Api = <T>(path: string, input?: object, method?: 'POST' | 'PATCH' | 'DELETE') => Promise<T>;
+
+export interface PresentSongEntry {
+  position: number; // 1-based position in setlist
+  songId: string;
+  song: LibrarySong | null;
+  title: string;
+  folderLabel: string;
+  isAvailable: boolean;
+  keyOverride?: string;
+  bpmOverride?: string;
+}
+
+export interface SetlistPresentProps {
+  setlist: LibrarySetlist;
+  songs: LibrarySong[];
+  folders?: LibraryFolder[];
+  activeWorkspace?: Workspace;
+  initialSongIndex?: number;
+  mode: 'chords' | 'lyrics';
+  api?: Api;
+  onExit: () => void;
+  onSongChange?: (index: number) => void;
+}
+
+function transposeChartData(
+  chart: ChordChartData,
+  steps: number,
+  targetKey: string
+): ChordChartData {
+  if (!steps) return { ...chart, key: targetKey || chart.key };
+  return {
+    ...chart,
+    key: targetKey || chart.key,
+    sections: chart.sections.map((section) => ({
+      ...section,
+      lines: section.lines.map((line) => ({
+        ...line,
+        bars: line.bars.map((bar) => ({
+          ...bar,
+          chord: transposeBars(bar.chord, steps),
+          events: bar.events?.map((ev: any) => ({
+            ...ev,
+            chord: transposeBars(ev.chord, steps),
+          })),
+        })),
+        lyricText: line.lyricText ? transposeLine(line.lyricText, steps) : line.lyricText,
+      })),
+    })),
+  };
+}
+
+export function SetlistPresent({
+  setlist,
+  songs,
+  folders = [],
+  activeWorkspace,
+  initialSongIndex = 0,
+  mode,
+  api,
+  onExit,
+  onSongChange,
+}: SetlistPresentProps) {
+  const parentDisplay = useChartDisplay();
+  // Ordered entries representing every saved slot without title deduplication
+  const orderedEntries = useMemo<PresentSongEntry[]>(() => {
+    if (!setlist.songs || setlist.songs.length === 0) return [];
+
+    // Optional offline fallback snapshot if songs aren't in memory
+    const offlineSnapshot = activeWorkspace?.id
+      ? getOfflineSetlistSnapshot(activeWorkspace.id, mode, setlist.id)
+      : null;
+
+    const folderMap = new Map<string, string>();
+    for (const f of folders) {
+      folderMap.set(f.id, f.name);
+    }
+
+    const entries: PresentSongEntry[] = [];
+    let pos = 1;
+
+    for (const songId of setlist.songs) {
+      if (!songId) continue;
+
+      // Find candidate from active library
+      let candidate = songs.find((s) => s.id === songId && !s.trashed_at) || null;
+
+      // Check offline snapshot if candidate not found in live memory
+      if (!candidate && offlineSnapshot) {
+        const offlineEntry = offlineSnapshot.entries.find((e) => e.songId === songId);
+        if (offlineEntry?.song) {
+          candidate = offlineEntry.song;
+        }
+      }
+
+      // If this song does not exist in the library or offline cache,
+      // it is a deleted or orphaned reference - do not include it in the presentation queue
+      if (!candidate) {
+        continue;
+      }
+
+      // Ensure mode isolation (chords vs lyrics)
+      const isLyrics =
+        candidate.mode === 'lyrics' ||
+        (Boolean(candidate.lyrics) &&
+          (!candidate.content?.sections || (candidate.content?.sections as any[]).length === 0) &&
+          !candidate.key);
+
+      if (mode === 'lyrics') {
+        if (!isLyrics && candidate.mode !== 'lyrics') continue;
+      } else {
+        if (isLyrics && candidate.mode !== 'chords') continue;
+      }
+
+      const overrides = setlist.songOverrides?.[songId];
+      const folderLabel = candidate.folder_id
+        ? folderMap.get(candidate.folder_id) || 'Folder'
+        : 'Library Root';
+
+      entries.push({
+        position: pos++,
+        songId,
+        song: candidate,
+        title: candidate.title,
+        folderLabel,
+        isAvailable: true,
+        keyOverride: overrides?.key,
+        bpmOverride: overrides?.bpm,
+      });
+    }
+
+    return entries;
+  }, [setlist.songs, setlist.id, setlist.songOverrides, songs, folders, activeWorkspace?.id, mode]);
+
+  // Restore saved position if valid, clamped to entry bounds
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    if (orderedEntries.length === 0) return 0;
+    if (initialSongIndex >= 0 && initialSongIndex < orderedEntries.length) {
+      return initialSongIndex;
+    }
+    if (typeof window !== 'undefined' && activeWorkspace?.id) {
+      try {
+        const savedPos = localStorage.getItem(`chordly_present_pos_${activeWorkspace.id}_${mode}_${setlist.id}`);
+        if (savedPos !== null) {
+          const parsed = parseInt(savedPos, 10);
+          if (!isNaN(parsed) && parsed >= 0 && parsed < orderedEntries.length) {
+            return parsed;
+          }
+        }
+      } catch {}
+    }
+    return 0;
+  });
+
+  // Clamp index if orderedEntries change
+  useEffect(() => {
+    if (orderedEntries.length === 0) {
+      setCurrentIndex(0);
+    } else if (currentIndex >= orderedEntries.length) {
+      setCurrentIndex(orderedEntries.length - 1);
+    }
+  }, [orderedEntries.length, currentIndex]);
+
+  // Persist current position
+  useEffect(() => {
+    if (activeWorkspace?.id && orderedEntries.length > 0) {
+      try {
+        localStorage.setItem(
+          `chordly_present_pos_${activeWorkspace.id}_${mode}_${setlist.id}`,
+          currentIndex.toString()
+        );
+      } catch {}
+    }
+  }, [currentIndex, activeWorkspace?.id, mode, setlist.id, orderedEntries.length]);
+
+  // UI state
+  const [screenLocked, setScreenLocked] = useState(false);
+  const [showLockToast, setShowLockToast] = useState(false);
+  const [chordsZoom, setChordsZoom] = useState(100);
+  const [lyricsZoom, setLyricsZoom] = useState(100);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [brightness, setBrightness] = useState(100); // 40 - 100
+  const [showMenu, setShowMenu] = useState(false);
+  const [manualShifts, setManualShifts] = useState<Record<string, number>>({});
+
+  // Dynamic detail fetching map
+  const [fetchedDetailsMap, setFetchedDetailsMap] = useState<Record<string, LibrarySong>>({});
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const drawerToggleBtnRef = useRef<HTMLButtonElement>(null);
+  const wakeLockRef = useRef<any>(null);
+
+  // Close 3-dot menu on outside click or tap
+  useEffect(() => {
+    if (!showMenu) return;
+    const handleOutsideClick = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('touchstart', handleOutsideClick);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('touchstart', handleOutsideClick);
+    };
+  }, [showMenu]);
+
+  // Active entry resolution
+  const activeEntry = orderedEntries[currentIndex] || null;
+  const activeSong = useMemo(() => {
+    if (!activeEntry?.song) return null;
+    return fetchedDetailsMap[activeEntry.songId] || activeEntry.song;
+  }, [activeEntry, fetchedDetailsMap]);
+
+  // Screen Wake Lock
+  const requestWakeLock = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && 'wakeLock' in navigator) {
+      try {
+        const wl = await (navigator as any).wakeLock?.request('screen');
+        wakeLockRef.current = wl;
+      } catch {
+        // Denied or unsupported platform gracefully handled
+      }
+    }
+  }, []);
+
+  const releaseWakeLock = useCallback(() => {
+    if (wakeLockRef.current) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    requestWakeLock();
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      releaseWakeLock();
+    };
+  }, [requestWakeLock, releaseWakeLock]);
+
+  const handleExit = useCallback(() => {
+    releaseWakeLock();
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+    onExit();
+  }, [onExit, releaseWakeLock]);
+
+  // Fetch full details if content is missing
+  useEffect(() => {
+    if (!activeSong || !api || !activeWorkspace || !activeWorkspace.id) return;
+    if (activeWorkspace.id.startsWith('ws-demo') || activeSong.id.startsWith('demo-')) return;
+
+    const isLyrics =
+      mode === 'lyrics' ||
+      activeSong.mode === 'lyrics' ||
+      (Boolean(activeSong.lyrics) && (!activeSong.content?.sections || (activeSong.content?.sections as any[]).length === 0));
+
+    const hasFullContent = isLyrics
+      ? Boolean(activeSong.lyrics || activeSong.content?.rawText || activeSong.content?.text)
+      : Boolean((activeSong.content?.sections && (activeSong.content.sections as any[]).length > 0) || activeSong.content?.text || activeSong.content?.rawText);
+
+    if (hasFullContent) return;
+
+    let cancelled = false;
+    setIsDetailLoading(true);
+
+    const endpoint = isLyrics
+      ? `/workspaces/${activeWorkspace.id}/lyrics/${activeSong.id}`
+      : `/workspaces/${activeWorkspace.id}/charts/${activeSong.id}`;
+
+    api<any>(endpoint)
+      .then((detail) => {
+        if (cancelled || !detail) return;
+        setFetchedDetailsMap((prev) => ({
+          ...prev,
+          [activeSong.id]: {
+            ...activeSong,
+            ...detail,
+            content: detail.content || activeSong.content,
+            lyrics: detail.lyrics || activeSong.lyrics,
+          },
+        }));
+      })
+      .catch((err) => {
+        console.warn('Could not fetch song detail for Present view:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setIsDetailLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSong?.id, api, activeWorkspace?.id, mode]);
+
+  // Flash lock toast
+  useEffect(() => {
+    if (screenLocked) {
+      setShowLockToast(true);
+      const timer = setTimeout(() => {
+        setShowLockToast(false);
+      }, 1200);
+      return () => clearTimeout(timer);
+    } else {
+      setShowLockToast(false);
+    }
+  }, [screenLocked]);
+
+  // Song transition helper
+  const goToSong = useCallback(
+    (index: number) => {
+      if (screenLocked) return;
+      if (index >= 0 && index < orderedEntries.length) {
+        setCurrentIndex(index);
+        onSongChange?.(index);
+      }
+    },
+    [orderedEntries.length, onSongChange, screenLocked]
+  );
+
+  const goToNextSong = useCallback(() => {
+    if (currentIndex < orderedEntries.length - 1) {
+      goToSong(currentIndex + 1);
+    }
+  }, [currentIndex, orderedEntries.length, goToSong]);
+
+  const goToPrevSong = useCallback(() => {
+    if (currentIndex > 0) {
+      goToSong(currentIndex - 1);
+    }
+  }, [currentIndex, goToSong]);
+
+  // Lyric / Chord sheet type detection
+  const isLyricsSong = Boolean(
+    activeSong &&
+      (mode === 'lyrics' ||
+        (activeSong.mode === 'lyrics' && (!activeSong.content?.sections || (activeSong.content?.sections as any[]).length === 0) && !activeSong.key) ||
+        (Boolean(activeSong.lyrics) && (!activeSong.content?.sections || (activeSong.content?.sections as any[]).length === 0) && !activeSong.key))
+  );
+
+  // Manual transposition offset for active song
+  const currentManualShift = activeEntry ? (manualShifts[activeEntry.songId] || 0) : 0;
+
+  const handleTranspose = useCallback((delta: number) => {
+    if (!activeEntry || screenLocked) return;
+    setManualShifts((prev) => {
+      const current = prev[activeEntry.songId] || 0;
+      return {
+        ...prev,
+        [activeEntry.songId]: current + delta,
+      };
+    });
+  }, [activeEntry, screenLocked]);
+
+  const handleResetTranspose = useCallback(() => {
+    if (!activeEntry || screenLocked) return;
+    setManualShifts((prev) => ({
+      ...prev,
+      [activeEntry.songId]: 0,
+    }));
+  }, [activeEntry, screenLocked]);
+
+  // Normalize chord chart, rejecting incomplete data that would otherwise yield default Intro
+  const chordChart = useMemo<ChordChartData | null>(() => {
+    if (!activeSong || isLyricsSong) return null;
+
+    const hasStructuredSections =
+      activeSong.content?.sections &&
+      Array.isArray(activeSong.content.sections) &&
+      activeSong.content.sections.length > 0;
+    const hasRawText = Boolean(activeSong.content?.text || activeSong.content?.rawText);
+
+    // Reject incomplete chart data before normalization where it would produce placeholder default G/120 chart
+    if (!hasStructuredSections && !hasRawText) {
+      return null;
+    }
+
+    const baseKey = activeSong.key || activeSong.content?.key || 'G';
+    const baseBpm = activeEntry?.bpmOverride || activeSong.bpm || activeSong.content?.bpm || '120';
+    const baseTimeSig = (activeSong.content as any)?.timeSignature || '4/4';
+
+    let normalized = normalizeChartData(
+      activeSong.title,
+      activeSong.content,
+      baseKey,
+      baseBpm,
+      baseTimeSig
+    );
+
+    // Apply key override transposition if specified and different
+    if (activeEntry?.keyOverride && activeEntry.keyOverride !== normalized.key) {
+      const semitoneShift = getSemitoneDistance(normalized.key, activeEntry.keyOverride);
+      normalized = transposeChartData(normalized, semitoneShift, activeEntry.keyOverride);
+    }
+
+    // Apply manual live transpose from 3-dot options menu
+    if (currentManualShift !== 0) {
+      const targetKey = transposeBars(normalized.key, currentManualShift);
+      normalized = transposeChartData(normalized, currentManualShift, targetKey);
+    }
+
+    return normalized;
+  }, [activeSong, isLyricsSong, activeEntry?.keyOverride, activeEntry?.bpmOverride, currentManualShift]);
+
+  // Displayed key badge
+  const baseKey = activeEntry?.keyOverride || activeSong?.key || chordChart?.key || '';
+  const displayedKey = useMemo(() => {
+    if (!baseKey) return null;
+    return currentManualShift !== 0 ? transposeBars(baseKey, currentManualShift) : baseKey;
+  }, [baseKey, currentManualShift]);
+
+  // Transposed lyrics
+  const rawLyrics = activeSong?.lyrics || activeSong?.content?.rawText || activeSong?.content?.text || '';
+  const displayedLyrics = useMemo(() => {
+    if (!rawLyrics) return 'No lyrics available for this sheet.';
+    if (currentManualShift === 0) return rawLyrics;
+    return transposeText(rawLyrics, currentManualShift);
+  }, [rawLyrics, currentManualShift]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // If typing in an input or textarea, skip presentation shortcuts
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+
+      if (screenLocked) {
+        if (e.key === 'l' || e.key === 'L') {
+          e.preventDefault();
+          setScreenLocked(false);
+        }
+        return;
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+        e.preventDefault();
+        goToNextSong();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        goToPrevSong();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        if (showMenu) {
+          setShowMenu(false);
+        } else if (drawerOpen) {
+          setDrawerOpen(false);
+          drawerToggleBtnRef.current?.focus();
+        } else {
+          handleExit();
+        }
+      } else if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        setScreenLocked(true);
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        setDrawerOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [goToNextSong, goToPrevSong, handleExit, screenLocked, drawerOpen, showMenu]);
+
+  const zoomLevel = isLyricsSong ? lyricsZoom : chordsZoom;
+  const setZoomLevel = isLyricsSong ? setLyricsZoom : setChordsZoom;
+
+  // Zoom handlers
+  const handleZoomIn = () => {
+    if (screenLocked) return;
+    setZoomLevel((z) => Math.min(160, z + 10));
+  };
+
+  const handleZoomOut = () => {
+    if (screenLocked) return;
+    setZoomLevel((z) => Math.max(70, z - 10));
+  };
+
+  const handleResetZoom = () => {
+    if (screenLocked) return;
+    setZoomLevel(100);
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className={styles.presentView}
+      tabIndex={0}
+      role="region"
+      aria-label="Presentation Mode"
+    >
+      {/* In-app brightness dimmer overlay */}
+      {brightness < 100 && (
+        <div
+          className={styles.presentBrightnessOverlay}
+          style={{ opacity: (100 - brightness) / 100 }}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* TOP HEADER BAR */}
+      <header className={styles.presentTopBar}>
+        {/* Top Left: Setlist, Lock */}
+        <div className={styles.presentNavLeft}>
+          <button
+            ref={drawerToggleBtnRef}
+            type="button"
+            className={`${styles.presentToolBtn} ${drawerOpen ? styles.presentToolBtnActive : ''}`}
+            onClick={() => {
+              if (!screenLocked) setDrawerOpen((o) => !o);
+            }}
+            disabled={screenLocked}
+            title={drawerOpen ? 'Close Setlist Drawer (S)' : 'Open Setlist Drawer (S)'}
+            aria-label="Toggle Setlist Drawer"
+            aria-expanded={drawerOpen}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+            <span>Setlist</span>
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.presentToolBtn} ${screenLocked ? styles.presentToolBtnActive : ''}`}
+            onClick={() => setScreenLocked((l) => !l)}
+            title={screenLocked ? 'Unlock Screen Controls (L)' : 'Lock Screen Controls (L)'}
+            aria-label={screenLocked ? 'Unlock Screen Controls' : 'Lock Screen Controls'}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              {screenLocked ? (
+                <>
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </>
+              ) : (
+                <>
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+                </>
+              )}
+            </svg>
+          </button>
+        </div>
+
+        {/* Top Right: 3-dot Menu (Brightness, Transpose, Zoom) & Exit X */}
+        <div className={styles.presentNavRight}>
+          <div className={styles.presentMenuContainer} ref={menuRef}>
+            <button
+              type="button"
+              className={`${styles.presentToolBtn} ${showMenu ? styles.presentToolBtnActive : ''}`}
+              onClick={() => {
+                if (!screenLocked) setShowMenu((m) => !m);
+              }}
+              disabled={screenLocked}
+              title="Options (Brightness, Transpose, Zoom)"
+              aria-label="Options Menu"
+              aria-expanded={showMenu}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="5" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                <circle cx="12" cy="19" r="1.5" fill="currentColor" />
+              </svg>
+            </button>
+
+            {showMenu && (
+              <div className={styles.presentOptionsMenu} role="menu" aria-label="Performance Options">
+                {/* Transpose Controls */}
+                <div className={styles.presentMenuRow}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className={styles.presentMenuLabel}>Transpose</span>
+                    {currentManualShift !== 0 && (
+                      <button
+                        type="button"
+                        className={styles.presentMenuResetBtn}
+                        onClick={handleResetTranspose}
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                  <div className={styles.presentTransposeControls}>
+                    <button
+                      type="button"
+                      className={styles.presentMenuSmallBtn}
+                      onClick={() => handleTranspose(-1)}
+                      title="Transpose Flat (-1 semitone)"
+                    >
+                      ♭ -1
+                    </button>
+                    <div className={styles.presentKeyBadge}>
+                      <span>{displayedKey || 'Key'}</span>
+                      {currentManualShift !== 0 && (
+                        <span className={styles.presentShiftIndicator}>
+                          ({currentManualShift > 0 ? `+${currentManualShift}` : currentManualShift})
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.presentMenuSmallBtn}
+                      onClick={() => handleTranspose(1)}
+                      title="Transpose Sharp (+1 semitone)"
+                    >
+                      ♯ +1
+                    </button>
+                  </div>
+                </div>
+
+                {/* Zoom Controls */}
+                <div className={styles.presentMenuRow}>
+                  <span className={styles.presentMenuLabel}>Zoom</span>
+                  <div className={styles.presentZoomControls}>
+                    <button
+                      type="button"
+                      className={styles.presentMenuSmallBtn}
+                      onClick={handleZoomOut}
+                      disabled={zoomLevel <= 70}
+                      title="Zoom Out"
+                    >
+                      −
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.presentZoomValueBtn}
+                      onClick={handleResetZoom}
+                      title="Reset Zoom to 100%"
+                    >
+                      {zoomLevel}%
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.presentMenuSmallBtn}
+                      onClick={handleZoomIn}
+                      disabled={zoomLevel >= 160}
+                      title="Zoom In"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Brightness Control */}
+                <div className={styles.presentMenuRow}>
+                  <div className={styles.presentBrightnessHeader}>
+                    <span className={styles.presentMenuLabel}>Brightness</span>
+                    <span className={styles.presentBrightnessValue}>{brightness}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="40"
+                    max="100"
+                    step="5"
+                    value={brightness}
+                    onChange={(e) => setBrightness(parseInt(e.target.value, 10))}
+                    className={styles.presentBrightnessSlider}
+                    aria-label="In-App Brightness Slider"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Exit Present Mode X Button */}
+          <button
+            type="button"
+            className={styles.presentExitIconBtn}
+            onClick={handleExit}
+            disabled={screenLocked}
+            title="Exit Presentation Mode (Esc)"
+            aria-label="Exit Presentation Mode"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      {/* MAIN BODY AREA */}
+      <div className={styles.presentBody}>
+        {/* Mobile Backdrop for drawer */}
+        {drawerOpen && (
+          <div
+            className={styles.presentDrawerBackdrop}
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close Setlist Drawer"
+          />
+        )}
+
+        {/* LEFT SETLIST DRAWER / PANEL */}
+        <aside
+          className={`${styles.presentDrawer} ${drawerOpen ? styles.presentDrawerOpen : ''}`}
+          aria-label="Setlist Song Drawer"
+        >
+          <div className={styles.presentDrawerHeader}>
+            <div className={styles.presentDrawerHeaderTitle}>
+              <span>Setlist Songs</span>
+              <span className={styles.presentDrawerBadge}>{orderedEntries.length}</span>
+            </div>
+            <button
+              type="button"
+              className={styles.presentDrawerCloseBtn}
+              onClick={() => {
+                setDrawerOpen(false);
+                drawerToggleBtnRef.current?.focus();
+              }}
+              title="Close Drawer"
+              aria-label="Close Setlist Drawer"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div className={styles.presentDrawerList}>
+            {orderedEntries.map((entry, idx) => {
+              const isActive = idx === currentIndex;
+              return (
+                <button
+                  key={`${entry.position}-${entry.songId}`}
+                  type="button"
+                  className={`${styles.presentDrawerItem} ${isActive ? styles.presentDrawerItemActive : ''} ${!entry.isAvailable ? styles.presentDrawerItemUnavailable : ''}`}
+                  onClick={() => {
+                    goToSong(idx);
+                    if (window.innerWidth <= 980) {
+                      setDrawerOpen(false);
+                    }
+                  }}
+                  disabled={screenLocked}
+                >
+                  <span className={styles.presentDrawerIndex}>#{entry.position}</span>
+                  <div className={styles.presentDrawerInfo}>
+                    <span className={styles.presentDrawerSongTitle}>{entry.title}</span>
+                    <div className={styles.presentDrawerMeta}>
+                      <span className={styles.presentDrawerFolder}>{entry.folderLabel}</span>
+                      {entry.keyOverride ? (
+                        <span className={styles.presentDrawerKeyOverride}>Key: {entry.keyOverride}</span>
+                      ) : entry.song?.key ? (
+                        <span className={styles.presentDrawerKey}>Key: {entry.song.key}</span>
+                      ) : null}
+                      {!entry.isAvailable && <span className={styles.presentDrawerWarning}>Unavailable</span>}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+
+        {/* CENTER SHEET AREA */}
+        <main
+          className={styles.presentSheetContainer}
+        >
+          {isDetailLoading && (
+            <div className={styles.presentLoadingIndicator} role="status">
+              <span className={styles.presentSpinner} />
+              <span>Loading song content...</span>
+            </div>
+          )}
+
+          {activeEntry ? (
+            activeEntry.isAvailable && activeSong ? (
+              isLyricsSong ? (
+                <div className={styles.presentLyricsWrapper}>
+                  <div
+                    className={`${chordStyles.parchmentContainer} ${libStyles.lyricsParchmentSheet} ${styles.presentLyricsParchment}`}
+                  >
+                    <GoldFiligreeCorner position="topLeft" />
+                    <GoldFiligreeCorner position="topRight" />
+                    <GoldFiligreeCorner position="bottomLeft" />
+                    <GoldFiligreeCorner position="bottomRight" />
+                    <div className={chordStyles.decorativeFrame} />
+
+                    <h2 className={libStyles.lyricsParchmentTitle}>{activeSong.title}</h2>
+                    {activeEntry.folderLabel && (
+                      <div className={styles.presentSheetFolderMeta}>{activeEntry.folderLabel}</div>
+                    )}
+                    <div className={libStyles.lyricsParchmentDivider} />
+                    <div className={libStyles.lyricsParchmentBody}>
+                      <pre
+                        className={libStyles.lyricsParchmentPre}
+                        style={{
+                          ['--lyrics-zoom' as any]: zoomLevel / 100,
+                          fontSize: zoomLevel !== 100 ? `calc(clamp(1rem, 2vw, 1.15rem) * ${zoomLevel / 100})` : undefined,
+                        }}
+                      >
+                        {displayedLyrics}
+                      </pre>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.presentChordsWrapper}>
+                  {chordChart ? (
+                    <ChartDisplayProvider
+                      value={{
+                        defaultInstrument:
+                          activeWorkspace?.kind === 'band'
+                            ? resolveInstrumentDefault(activeWorkspace.instrument)
+                            : parentDisplay.defaultInstrument,
+                        isPersonalWorkspace: activeWorkspace?.kind !== 'band',
+                        onChangePersonalInstrument: parentDisplay.onChangePersonalInstrument,
+                        capoFret: activeSong?.id && parentDisplay.getSongCapo ? parentDisplay.getSongCapo(activeSong.id) : 0,
+                        preferFlats: isFlatKey(chordChart.key),
+                        getSongCapo: parentDisplay.getSongCapo,
+                        setSongCapo: parentDisplay.setSongCapo,
+                      }}
+                    >
+                      <ParchmentSheet
+                        chart={chordChart}
+                        isEditing={false}
+                        zoom={zoomLevel}
+                        fullScreen={true}
+                        className={styles.presentChordsParchment}
+                      />
+                    </ChartDisplayProvider>
+                  ) : (
+                    <div className={styles.presentSheetContent}>
+                      {activeSong.content?.text || activeSong.content?.rawText || 'No chord notation available for this chart.'}
+                    </div>
+                  )}
+                </div>
+              )
+            ) : (
+              /* Unavailable Item in Setlist */
+              <div className={styles.presentUnavailableState} role="alert">
+                <div className={styles.emptyQueueIcon}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                  </svg>
+                </div>
+                <h3 className={styles.emptyQueueTitle}>Song Unavailable</h3>
+                <p className={styles.emptyQueueText}>
+                  This chart (ID: <code>{activeEntry.songId}</code>) could not be found or loaded from your workspace.
+                </p>
+                <div className={styles.presentUnavailableActions}>
+                  {currentIndex < orderedEntries.length - 1 && (
+                    <button
+                      type="button"
+                      className={styles.btnPrimary}
+                      onClick={goToNextSong}
+                      disabled={screenLocked}
+                    >
+                      Skip to Next Song
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.btnSecondary}
+                    onClick={() => setDrawerOpen(true)}
+                    disabled={screenLocked}
+                  >
+                    Select From Setlist
+                  </button>
+                </div>
+              </div>
+            )
+          ) : (
+            /* Empty Setlist (zero saved songs) */
+            <div className={styles.emptyQueueState}>
+              <div className={styles.emptyQueueIcon}>
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </div>
+              <h3 className={styles.emptyQueueTitle}>Empty Setlist</h3>
+              <p className={styles.emptyQueueText}>
+                This setlist doesn&apos;t have any songs added to it yet.
+              </p>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={handleExit}
+                disabled={screenLocked}
+              >
+                Back to Setlists
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* BOTTOM PERFORMANCE TOOLBAR */}
+      <footer className={styles.presentBottomBar} role="toolbar" aria-label="Performance Navigation Toolbar">
+        <div className={styles.presentBottomNavCentered}>
+          <button
+            type="button"
+            className={styles.presentBottomBtn}
+            onClick={goToPrevSong}
+            disabled={screenLocked || currentIndex === 0}
+            title="Previous Song (Left Arrow / PageUp)"
+            aria-label="Previous Song"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Prev</span>
+          </button>
+
+          <div className={styles.presentBottomPositionPill}>
+            <span>
+              {orderedEntries.length > 0 ? `${currentIndex + 1} / ${orderedEntries.length}` : '0 / 0'}
+            </span>
+            {displayedKey && (
+              <span className={styles.presentBottomKeyPill}>
+                {displayedKey}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className={`${styles.presentBottomBtn} ${styles.presentBottomBtnNext}`}
+            onClick={goToNextSong}
+            disabled={screenLocked || currentIndex >= orderedEntries.length - 1}
+            title="Next Song (Right Arrow / Space / PageDown)"
+            aria-label="Next Song"
+          >
+            <span>Next</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      </footer>
+
+      {/* Screen Lock Banner Notification */}
+      {showLockToast && (
+        <div className={styles.screenLockBanner} role="status">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span>Screen Locked for Live Performance</span>
+          <button
+            type="button"
+            className={styles.screenUnlockBtn}
+            onClick={() => {
+              setScreenLocked(false);
+              setShowLockToast(false);
+            }}
+          >
+            Unlock (L)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

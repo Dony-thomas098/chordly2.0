@@ -1,0 +1,286 @@
+/* ==========================================================================
+   CHORDLY STUDIO — GLOBAL SYSTEM RESET & STYLES
+   Prevents root/window-level scrollbars across all pages and viewports.
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+  --nb-bg: #f4f7eb;
+  --nb-surface: #fcfef7;
+  --nb-ink: #171717;
+  --nb-line: #171717;
+  --nb-muted: #53524c;
+  --nb-soft: #e8f0d8;
+  --nb-rule: #b4bfa0;
+  --nb-focus: #456814;
+  --nb-accent-text: #3d5317;
+  --nb-danger-text: #a1262d;
+  --nb-success-text: #246335;
+  --nb-lime: #c4f06b;
+  --nb-violet: #b8acf6;
+  --nb-amber: #ffd166;
+  --nb-error: #ff6b6b;
+  --nb-on-accent: #171717;
+  --nb-border: 2px solid var(--nb-line);
+  --nb-control-line: #70785e;
+  --nb-control-border: 1px solid var(--nb-control-line);
+  --nb-shadow: 4px 4px 0 var(--nb-line);
+  --nb-radius: 9px;
+  --nb-control-radius: 7px;
+  --nb-search-radius: 9999px;
+  --nb-lime-wash: #eef8dc;
+  --nb-lime-emphasis: #dfedb5;
+  --nb-touch: 44px;
+  --nb-stage-bg: #121212;
+  --nb-stage-surface: #202020;
+  --nb-stage-text: #f5f3eb;
+  --studio-bg: var(--nb-bg);
+  --studio-sidebar-bg: var(--nb-surface);
+  --studio-card-bg: var(--nb-surface);
+  --studio-card-border: var(--nb-line);
+  --gold-primary: var(--nb-accent-text);
+  --gold-light: var(--nb-accent-text);
+  --gold-glow: var(--nb-soft);
+  --gold-tile-text: var(--nb-on-accent);
+  --text-main: var(--nb-ink);
+  --text-muted: var(--nb-muted);
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --chord-bg-dark: var(--nb-bg);
+  --chord-bg-panel: var(--nb-surface);
+  --chord-bg-card: var(--nb-soft);
+  --chord-border-gold: var(--nb-line);
+  --chord-gold-accent: var(--nb-accent-text);
+  --chord-gold-glow: var(--nb-soft);
+  --chord-parchment-bg: #faf9f3;
+  --chord-parchment-border: #9d998c;
+  --chord-text-dark: #171717;
+  --chord-text-light: var(--nb-ink);
+  --chord-text-muted: var(--nb-muted);
+  --chord-btn-cream: var(--nb-surface);
+  --chord-btn-border: var(--nb-line);
+}
+
+:root[data-studio-theme='dark'] {
+  color-scheme: dark;
+  --nb-bg: #141810;
+  --nb-surface: #202619;
+  --nb-ink: #f5f3eb;
+  --nb-line: #e5e5e5;
+  --nb-muted: #c3c0b7;
+  --nb-soft: #303a24;
+  --nb-rule: #657052;
+  --nb-lime-wash: #27331e;
+  --nb-lime-emphasis: #304021;
+  --nb-control-line: #a0aa89;
+  --nb-focus: #c4f06b;
+  --nb-accent-text: #c4f06b;
+  --nb-danger-text: #ff9da1;
+  --nb-success-text: #a8e2b3;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--nb-bg);
+  color: var(--nb-ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Hide default browser scrollbars on root/window */
+html,
+body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Subtle, elegant scrollbar styling for internal content containers */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nb-rule) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+@media print {
+  @page {
+    margin: 10mm;
+    size: auto;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #2b1805 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  nav,
+  button,
+  input,
+  select {
+    display: none !important;
+  }
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--nb-rule);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--nb-rule);
+}
+
+:where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid var(--nb-focus);
+  outline-offset: 2px;
+}
+
+.studio-theme-toggle {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--nb-touch);
+  min-height: var(--nb-touch);
+  padding: 0;
+  border: var(--nb-border);
+  border-radius: var(--nb-control-radius);
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  cursor: pointer;
+}
+
+.studio-theme-toggle:hover { box-shadow: 2px 2px 0 var(--nb-line); }
+.studio-theme-toggle:active { transform: translate(2px, 2px); box-shadow: none; }
+
+.studio-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  color: var(--nb-ink);
+  white-space: nowrap;
+}
+
+.studio-brand-waveform {
+  display: block;
+  width: 28px;
+  height: auto;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.studio-brand-divider {
+  width: 1.5px;
+  height: 26px;
+  background: currentColor;
+  opacity: .72;
+  flex-shrink: 0;
+}
+
+.studio-brand-text {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1;
+}
+
+.studio-brand-wordmark {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: .95;
+}
+
+.studio-brand-studio {
+  margin-top: 2px;
+  font-family: var(--font-sans, sans-serif);
+  font-size: .5rem;
+  font-weight: 700;
+  letter-spacing: .34em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* A fixed foreground/background pair keeps labels readable over every folder cover. */
+.studio-folder-theme-label {
+  display: inline-block;
+  padding: .2rem .4rem;
+  border-radius: 4px;
+  background: #fff;
+  color: #171717;
+  font-weight: 750;
+  font-size: .78rem;
+  text-align: center;
+}
+
+
+/* Cover overlays use a dark tint of the folder accent in either app theme. */
+.studio-folder-cover {
+  --folder-cover: color-mix(in srgb, var(--folder-accent, var(--nb-lime)) var(--folder-accent-share, 22%), var(--nb-lime-emphasis));
+  --folder-overlay: color-mix(in srgb, var(--folder-accent, var(--nb-lime)) 25%, #26351a);
+  --folder-overlay-hover: color-mix(in srgb, var(--folder-accent, var(--nb-lime)) 38%, #171717);
+  --folder-overlay-border: color-mix(in srgb, var(--folder-accent, #a89679) 58%, #171717);
+  --folder-overlay-text: #fff;
+}
+
+:root[data-studio-theme='dark'] .studio-folder-cover {
+  --folder-accent-share: 12%;
+}
+
+@media screen {
+  .studio-legal {
+    height: 100dvh;
+    overflow: auto;
+    padding: clamp(1rem, 4vw, 3rem);
+    background: var(--nb-bg);
+    color: var(--nb-ink);
+    font-family: var(--font-sans);
+  }
+
+  .studio-legal section {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: var(--nb-border);
+    border-radius: var(--nb-radius);
+    background: var(--nb-surface);
+  }
+}
+
+:where(input[type="search"]) {
+  border-radius: var(--nb-search-radius);
+}

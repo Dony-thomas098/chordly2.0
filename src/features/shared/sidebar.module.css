@@ -1,0 +1,604 @@
+/* ==========================================================================
+   UNIFIED APP SIDEBAR (DASHBOARD)
+   Consistent styling across Home, Library, and Setlists
+   ========================================================================== */
+
+.sidebar {
+  width: 275px;
+  background-color: var(--nb-bg);
+  border-right: 1px solid var(--nb-rule);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 1.25rem 1.15rem max(1.25rem, calc(env(safe-area-inset-bottom) + 1.25rem));
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  z-index: 50;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.25rem 0.25rem 1.25rem;
+  border-bottom: 1px solid var(--nb-rule);
+}
+
+.brandLogoImg {
+  cursor: pointer;
+  height: 38px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* ==========================================================================
+   BAND AREA SWITCHER IN SIDEBAR (CHORDS VS LYRICS)
+   ========================================================================== */
+
+.areaSwitcherSection {
+  margin-top: 1rem;
+  margin-bottom: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.areaSwitcherLabel {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--nb-muted);
+  padding: 0 0.25rem;
+}
+
+.areaSegmentGroup {
+  display: flex;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.areaSegmentBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--nb-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.areaSegmentBtn:hover {
+  color: var(--nb-ink);
+  background: var(--nb-soft);
+}
+
+.areaSegmentActive { font-weight: 750; }
+
+.areaSegmentIcon {
+  font-size: 0.85rem;
+}
+
+.navSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 1.25rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.navSection::-webkit-scrollbar {
+  display: none;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 10px;
+  color: var(--nb-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  width: 100%;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+.navItem:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.navItemActive { font-weight: 750; }
+
+.navIcon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+/* ==========================================================================
+   WORKSPACE SWITCHER IN SIDEBAR (DARK & GOLD LUXURY)
+   ========================================================================== */
+
+.workspaceSwitcherContainer {
+  margin-top: auto;
+  position: relative;
+  width: 100%;
+  flex-shrink: 0;
+  padding-top: 0.75rem;
+  padding-bottom: 0.25rem;
+  box-sizing: border-box;
+}
+
+.workspaceTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+
+.workspaceTrigger:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  box-shadow: none;
+}
+
+.workspaceTriggerIcon {
+  font-size: 1.15rem;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.workspaceTriggerDetails {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.workspaceTriggerName {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--nb-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.workspaceTriggerMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.workspaceTriggerKind {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.08rem 0.38rem;
+  border-radius: 4px;
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+  border: 1px solid var(--nb-line);
+}
+
+.workspaceTriggerRole {
+  font-size: 0.62rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  color: var(--nb-muted);
+  background: var(--nb-soft);
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+}
+
+.workspaceChevron {
+  width: 16px;
+  height: 16px;
+  color: var(--nb-muted);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.workspaceChevronOpen {
+  transform: rotate(180deg);
+  color: var(--nb-accent-text);
+}
+
+.workspaceDropdownBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+
+.workspaceDropdown {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: 100%;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 12px;
+  padding: 0.65rem;
+  box-shadow: var(--nb-shadow);
+  z-index: 101;
+  max-height: min(340px, 45dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-sizing: border-box;
+}
+
+.workspaceSectionHeader {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--nb-muted);
+  padding: 0.25rem 0.5rem 0.2rem;
+}
+
+.workspaceDropdownItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.55rem;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.workspaceDropdownItem:hover {
+  background: var(--nb-soft);
+}
+
+.workspaceDropdownItemActive {
+  background: var(--nb-soft) !important;
+  border-color: var(--nb-line) !important;
+}
+
+.workspaceBandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.25rem 0.4rem 0.25rem 0.5rem;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  width: 100%;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.workspaceBandRow:hover {
+  background: var(--nb-soft);
+}
+
+.workspaceBandRowActive {
+  background: var(--nb-soft) !important;
+  border-color: var(--nb-line) !important;
+}
+
+.workspaceBandSelectBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  padding: 0.25rem 0;
+}
+
+.bandActionDeleteBtn {
+  background: var(--nb-soft);
+  color: var(--nb-danger-text);
+  border: 1px solid var(--nb-line);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.bandActionDeleteBtn:hover {
+  background: var(--nb-soft);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: var(--nb-danger-text);
+}
+
+.bandActionLeaveBtn {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+  border: 1px solid var(--nb-line);
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.bandActionLeaveBtn:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-accent-text);
+}
+
+.workspaceItemLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.workspaceItemIcon {
+  font-size: 1rem;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.workspaceItemText {
+  min-width: 0;
+  flex: 1;
+}
+
+.workspaceItemName {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--nb-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspaceItemSub {
+  font-size: 0.68rem;
+  color: var(--nb-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspaceItemActiveCheck {
+  color: var(--nb-accent-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-left: 0.4rem;
+}
+
+.workspaceEmptyNote {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.75rem;
+  color: var(--nb-muted);
+}
+
+.workspaceDropdownDivider {
+  height: 1px;
+  background: var(--nb-soft);
+  margin: 0.35rem 0;
+}
+
+.workspaceDropdownActionBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.52rem 0.65rem;
+  border-radius: 8px;
+  background: var(--nb-soft);
+  border: 1px dashed var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
+}
+
+.workspaceDropdownActionBtn:hover {
+  background: var(--nb-soft);
+  border-style: solid;
+  border-color: var(--nb-line);
+}
+
+.plusIcon {
+  color: var(--nb-accent-text);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+/* Mobile & Tablet Drawer Backdrop — closes sidebar when clicking outside */
+.sidebarBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: none;
+  z-index: 998;
+}
+
+/* Responsive Media Queries — Off-canvas drawer on tablets/iPads and mobile */
+@media screen and (max-width: 1280px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+  .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 285px !important;
+    max-width: 85vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    z-index: 1000 !important;
+    transform: translateX(-100%) !important;
+    visibility: hidden;
+    transition: none !important;
+    box-shadow: none !important;
+    display: flex !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-bottom: max(1.5rem, calc(env(safe-area-inset-bottom) + 1.25rem)) !important;
+  }
+
+  .sidebar.sidebarOpen {
+    transform: translateX(0) !important;
+    visibility: visible;
+  }
+}
+
+.sidebar { background: var(--nb-surface); border-right: var(--nb-border); box-shadow: none; }
+.brandButton { background: transparent; border: 0; padding: 0; cursor: pointer; min-height: var(--nb-touch); }
+.navItem, .workspaceTrigger, .areaSegmentBtn { min-height: var(--nb-touch); border-radius: var(--nb-control-radius); color: var(--nb-ink); }
+.navItem { border: 2px solid transparent; }
+.navItem:hover { background: var(--nb-soft); color: var(--nb-ink); }
+.navItem.navItemActive, .areaSegmentBtn.areaSegmentActive { background: var(--nb-lime); color: #171717; border: 2px solid #171717; box-shadow: 2px 2px 0 var(--nb-line); }
+.navItem.navItemActive .navIcon, .areaSegmentActive .areaSegmentIcon { color: inherit; }
+.workspaceTrigger, .workspaceDropdown { background: var(--nb-surface); border: var(--nb-border); border-radius: var(--nb-radius); }
+.workspaceDropdown { box-shadow: var(--nb-shadow); }
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .workspaceDropdown { border: var(--nb-border); }
+
+  .areaSegmentGroup,
+  .workspaceBandRow { border: var(--nb-control-border); }
+}
+
+/* The shared navigation looks the same even inside modules with their own typography. */
+.sidebar { font-family: var(--font-sans); }
+
+.sidebarPage {
+  display: flex;
+  height: 100dvh;
+  background: var(--nb-bg);
+}
+
+.sidebarPageMain {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sidebarPageContent {
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebarPageContent > div {
+  height: 100%;
+  min-height: 0;
+}
+
+.sidebarPageMobileHeader { display: none; }
+
+@media screen and (max-width: 1280px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+  .sidebarPageMobileHeader {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .4rem .75rem;
+    background: var(--nb-surface);
+    border-bottom: var(--nb-control-border);
+  }
+
+  .sidebarPageToggle {
+    display: grid;
+    place-items: center;
+    width: var(--nb-touch);
+    height: var(--nb-touch);
+    border: var(--nb-control-border);
+    border-radius: var(--nb-control-radius);
+    background: var(--nb-soft);
+    color: var(--nb-ink);
+    cursor: pointer;
+  }
+}
+
+@media print {
+  .sidebarPage, .sidebarPageMain, .sidebarPageContent, .sidebarPageContent > div {
+    height: auto;
+    display: block;
+  }
+
+  .sidebarPage > .sidebar,
+  .sidebarPageMobileHeader { display: none; }
+}

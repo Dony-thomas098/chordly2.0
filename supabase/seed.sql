@@ -1,0 +1,1 @@
+-- Phase 1 has no shared fixtures. Integration tests create isolated accounts and bands.

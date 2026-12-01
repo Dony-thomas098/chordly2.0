@@ -1,0 +1,595 @@
+/* ==========================================================================
+   STUDIO TOOLS HUB & DEDICATED TOOL PAGES
+   ========================================================================== */
+
+.toolsContainer {
+  height: 100vh;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100%;
+  background: var(--nb-bg);
+  color: var(--nb-ink);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 175, 55, 0.35) transparent;
+  box-sizing: border-box;
+}
+
+.toolsContainer::-webkit-scrollbar {
+  width: 8px;
+}
+
+.toolsContainer::-webkit-scrollbar-track {
+  background: var(--nb-soft);
+}
+
+.toolsContainer::-webkit-scrollbar-thumb {
+  background: var(--nb-surface);
+  border-radius: 4px;
+}
+
+.toolsContainer::-webkit-scrollbar-thumb:hover {
+  background: var(--nb-surface);
+}
+
+/* Header */
+.toolsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.5rem;
+  background: var(--nb-surface);
+  border-bottom: 1px solid var(--nb-rule);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: none;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.backBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-ink);
+  padding: 0.35rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.backBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+.headerTitle {
+  font-size: 1.15rem;
+  font-weight: 750;
+  margin: 0;
+  color: var(--nb-ink);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.headerCategoryBadge {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Tools Hub Layout */
+.hubMain {
+  max-width: 1180px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2rem 1.25rem max(5.5rem, calc(4rem + env(safe-area-inset-bottom)));
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.hubHero {
+  margin-bottom: 2rem;
+}
+
+.hubHeroTitle {
+  font-size: clamp(1.4rem, 2.5vw, 2rem);
+  font-weight: 800;
+  color: var(--nb-ink);
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+.hubHeroSubtitle {
+  color: var(--nb-muted);
+  font-size: 0.92rem;
+  margin: 0;
+  max-width: 650px;
+  line-height: 1.45;
+}
+
+.toolsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1.25rem;
+}
+
+.toolCard {
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 16px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--nb-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.toolCard:hover {
+  transform: translateY(-3px);
+  border-color: var(--nb-line);
+  box-shadow: var(--nb-shadow);
+  background: var(--nb-surface);
+}
+
+.toolCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.toolIconWrapper {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  flex-shrink: 0;
+}
+
+.toolCardTitle {
+  font-size: 1.2rem;
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0 0 0.35rem;
+}
+
+.toolCardDesc {
+  color: var(--nb-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  margin: 0 0 1.25rem;
+  flex-grow: 1;
+}
+
+.toolOperationsList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.toolOpTag {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-ink);
+  font-size: 0.74rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  font-weight: 550;
+}
+
+.toolCardAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--nb-rule);
+  color: var(--nb-accent-text);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   DEDICATED TOOL PAGE & OPERATIONS CARDS
+   ========================================================================== */
+
+.toolPageMain {
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem max(5.5rem, calc(4rem + env(safe-area-inset-bottom)));
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.toolPageBanner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.toolPageIcon {
+  font-size: 2.2rem;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: var(--nb-soft);
+  border: 1.5px solid var(--nb-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.toolPageMeta {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolPageTitle {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--nb-ink);
+  margin: 0 0 0.25rem;
+}
+
+.toolPageDesc {
+  color: var(--nb-muted);
+  font-size: 0.86rem;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Operation Cards Row / Grid */
+.operationsSection {
+  margin-bottom: 1.75rem;
+}
+
+.operationsSectionLabel {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--nb-muted);
+  margin: 0 0 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.operationsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.85rem;
+}
+
+.operationCard {
+  background: var(--nb-surface);
+  border: 1.5px solid var(--nb-rule);
+  border-radius: 14px;
+  padding: 1rem 1.15rem;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.operationCard:hover {
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  transform: translateY(-2px);
+}
+
+.operationCardActive {
+  background: var(--nb-lime-wash) !important;
+  border-color: var(--nb-line) !important;
+  box-shadow: var(--nb-shadow) !important;
+}
+
+.opCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+}
+
+.opCardIcon {
+  font-size: 1.25rem;
+}
+
+.opActiveBadge {
+  font-size: 0.65rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  padding: 0.12rem 0.45rem;
+  border-radius: 12px;
+}
+
+.opCardTitle {
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0 0 0.3rem;
+}
+
+.opCardSummary {
+  font-size: 0.78rem;
+  color: var(--nb-muted);
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Active Operation Workspace View */
+.operationWorkspace {
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 18px;
+  padding: 1.75rem;
+  box-shadow: none;
+  position: relative;
+}
+
+.workspaceHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--nb-rule);
+}
+
+.workspaceTitle {
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workspaceDesc {
+  color: var(--nb-muted);
+  font-size: 0.82rem;
+  margin: 0.25rem 0 0;
+}
+
+/* Form inputs & controls inside operations */
+.toolFieldGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.toolField {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: 1 1 200px;
+}
+
+.toolField label {
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--nb-ink);
+}
+
+.toolSelect,
+.toolInput {
+  background: var(--nb-surface);
+  border: 1.5px solid var(--nb-rule);
+  border-radius: 10px;
+  color: var(--nb-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.65rem 0.85rem;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.toolSelect:focus,
+.toolInput:focus {
+  border-color: var(--nb-line);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.toolActionBtn {
+  background: var(--nb-lime);
+  border: none;
+  border-radius: 10px;
+  color: var(--nb-on-accent);
+  font-weight: 750;
+  font-size: 0.92rem;
+  padding: 0.65rem 1.4rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  transition: all 0.15s ease;
+  box-shadow: none;
+}
+
+.toolActionBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: none;
+}
+
+.toolActionBtnSecondary {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 10px;
+  color: var(--nb-ink);
+  font-weight: 650;
+  font-size: 0.88rem;
+  padding: 0.6rem 1.1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.15s ease;
+}
+
+.toolActionBtnSecondary:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+/* Result Box */
+.toolResultBox {
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 14px;
+  padding: 1.25rem;
+  margin-top: 1.25rem;
+  box-shadow: none;
+}
+
+.toolResultValue {
+  font-size: 1.5rem;
+  font-weight: 850;
+  color: var(--nb-accent-text);
+  margin: 0.35rem 0;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .toolsHeader {
+    padding: 0.65rem 0.85rem;
+  }
+  .hubMain,
+  .toolPageMain {
+    padding: 1rem 0.75rem max(5rem, calc(3.5rem + env(safe-area-inset-bottom)));
+  }
+  .toolsGrid {
+    grid-template-columns: 1fr;
+  }
+  .operationsGrid {
+    grid-template-columns: 1fr;
+  }
+  .operationWorkspace {
+    padding: 1.15rem 0.85rem;
+    border-radius: 14px;
+  }
+  .toolFieldGroup {
+    gap: 0.85rem;
+  }
+}
+.pianoKeyboard {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(100%, 30rem);
+  height: clamp(7rem, 35vw, 11rem);
+  margin-inline: auto;
+  background: #101116;
+  border-top: 4px solid #39343e;
+  border-radius: 0 0 0.35rem 0.35rem;
+}
+
+.pianoKeyboard .pianoKey {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 0 0.55rem;
+  border: 1px solid #494550;
+  border-radius: 0 0 0.28rem 0.28rem;
+  font: 700 clamp(0.65rem, 2.6vw, 0.85rem) system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.pianoKeyboard .pianoWhiteKey {
+  background: linear-gradient(#dedce2, #fcfaf5 58%);
+  color: #17131f;
+  box-shadow: inset 0 -4px #c7c4ce;
+}
+
+.pianoKeyboard .pianoBlackKey {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 9%;
+  height: 63%;
+  transform: translateX(-50%);
+  background: linear-gradient(#34313d, #111019 70%);
+  color: #fff;
+  box-shadow: 0 3px 4px #0006, inset 0 -4px #08080a;
+}
+
+.pianoKeyboard .pianoKey[aria-pressed='true'] {
+  background: linear-gradient(#ffe08a, #f4b524);
+  color: #211608;
+  box-shadow: inset 0 -4px #a86513;
+}
+
+.pianoKeyboard .pianoKey:focus-visible {
+  outline: 2px solid #6754e8;
+  outline-offset: -3px;
+}
+
+.toolsContainer { background: var(--nb-bg); color: var(--nb-ink); }
+.toolsHeader { background: var(--nb-surface); border-bottom: var(--nb-border); }
+.toolCard, .operationCard, .operationWorkspace { background: var(--nb-surface); border: var(--nb-border); border-radius: var(--nb-radius); box-shadow: var(--nb-shadow); }
+.toolCard:hover, .operationCard:hover { transform: none; background: var(--nb-soft); }
+.toolIconWrapper, .toolPageIcon { background: var(--nb-lime); color: #171717; border: 2px solid #171717; border-radius: 7px; }
+.toolActionBtn, .toolActionBtnSecondary, .toolInput, .backBtn { min-height: var(--nb-touch); border: var(--nb-border); border-radius: var(--nb-control-radius); }
+.toolActionBtn, .toolActionBtn:hover { background: var(--nb-lime); color: #171717; border-color: #171717; }
+.hubHeroTitle, .toolPageTitle { font-family: var(--font-sans); letter-spacing: -.05em; }
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .toolResultBox { border: var(--nb-border); }
+
+  .toolSelect,
+  .toolInput,
+  .toolOpTag { border: var(--nb-control-border); }
+}
+
+@media screen {
+  .toolsHeader { background: var(--nb-lime-wash); }
+}

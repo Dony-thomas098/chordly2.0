@@ -1,0 +1,84 @@
+.finder {
+  padding: 0.25rem 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--nb-ink);
+}
+
+.fields,
+.result {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fields label {
+  display: grid;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 7rem;
+  font-size: 0.85rem;
+}
+
+.fields select,
+.result button {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 0.45rem;
+  background: var(--nb-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.result {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--nb-rule);
+  color: var(--nb-accent-text);
+}
+
+.result button {
+  cursor: pointer;
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.15rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 1rem;
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+.dialog::backdrop {
+  background: rgba(12, 13, 18, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.dialogHeader h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/* Keep popup surface distinct in both studio themes without nested boxes. */
+@media screen {
+  .dialog { border: var(--nb-border); }
+}

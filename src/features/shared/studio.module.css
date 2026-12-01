@@ -1,0 +1,117 @@
+.main { min-height: 100dvh; background: #14151a; color: #f3efea; padding: clamp(1rem, 5vw, 4rem); font-family: Inter, system-ui, sans-serif; box-sizing: border-box; }
+.header, .dashboard, .notice, .error { max-width: 65rem; margin-inline: auto; }
+.header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 2rem; }
+.header h1 { font-size: clamp(1.5rem, 5vw, 2.5rem); margin: 0; }
+.dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; }
+.card { background: #202127; border: 1px solid #3b3c44; border-radius: 1rem; padding: clamp(1rem, 4vw, 2rem); overflow-wrap: anywhere; }
+.card h2 { margin-top: 0; }
+.card p, .card small, .list span { color: #c0bdc8; }
+.auth { max-width: 24rem; margin-inline: auto; }
+.card form, .card label { display: grid; gap: .65rem; }
+.card form { gap: 1rem; }
+.card input { background: #15161b; color: inherit; border: 1px solid #777681; border-radius: .5rem; padding: .75rem; font: inherit; min-width: 0; }
+.main button { border: 1px solid transparent; border-radius: .5rem; padding: .65rem 1rem; font: inherit; font-weight: 650; cursor: pointer; background: #e5bd90; color: #21160f; }
+.main button:disabled { opacity: .65; cursor: wait; }
+.main :focus-visible { outline: 2px solid #ffd6a9; outline-offset: 3px; }
+.main .secondary { background: transparent; border-color: #777681; color: inherit; }
+.auth .secondary { margin-top: 1rem; }
+.list { list-style: none; padding: 0; margin-bottom: 0; }
+.list li { border-top: 1px solid #3b3c44; padding: .9rem 0; display: flex; justify-content: space-between; gap: .7rem; }
+.notice, .error { box-sizing: border-box; padding: .8rem 1rem; border-radius: .5rem; background: #293e34; }
+.error { background: #472a31; }
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.requests { list-style: none; padding: 0; margin-bottom: 0; }
+.requests li { border-top: 1px solid #3b3c44; padding-bottom: 1rem; }
+.library { grid-column: 1 / -1; }
+.library h2, .libraryControls, .chartEditor { margin-top: 1rem; }
+.libraryControls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.chartEditor textarea { background: #15161b; color: inherit; border: 1px solid #777681; border-radius: .5rem; padding: .75rem; font: 1rem ui-monospace, monospace; resize: vertical; }
+.chartEditor pre { white-space: pre-wrap; }
+.chartEditor .chartSheet { white-space: pre; overflow-x: auto; background: #15161b; border: 1px solid #3b3c44; border-radius: .5rem; padding: 1rem; font: 1rem/1.6 ui-monospace, monospace; }
+.presentation { position: fixed; inset: 0; margin: 0; border: 0; width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; padding: clamp(1rem, 4vw, 3rem); background: #14151a; color: #f3efea; }
+.presentation[open] { display: flex; flex-direction: column; gap: 1rem; }
+.presentation header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem; }
+.presentation header h2, .presentation header p { margin: 0; }
+.liveBadge { display: inline-block; background: #244936; color: #e0ffeb; border: 1px solid #599071; border-radius: 1rem; padding: .2rem .65rem; font-size: .875rem; font-weight: 650; }
+.workspaceName { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.chordPicker { max-height: 40dvh; overflow: auto; flex-shrink: 0; padding: .25rem; }
+.editorSection { display: grid; gap: .75rem; min-width: 0; border: 1px solid #777681; border-radius: .75rem; padding: 1rem; }
+.visualSheet { --chart-row-gap: 6pt; display: grid; gap: var(--chart-row-gap); }
+.visualSheet > section { display: grid; grid-template-columns: minmax(0, .75in) minmax(0, 1fr); gap: var(--chart-row-gap) .325rem; }
+.visualSheet h4, .barCue { align-self: start; margin: 0; padding-block: .25rem; text-align: end; overflow-wrap: anywhere; }
+.visualBars { display: grid; grid-template-columns: repeat(8, minmax(2.75rem, 1fr)); row-gap: var(--chart-row-gap); align-items: stretch; overflow-x: auto; font: 1.1rem/1.5 ui-monospace, monospace; }
+.visualBars span { min-width: 0; padding: .25rem .5rem; border-inline-start: 1px solid currentColor; text-align: center; overflow-wrap: anywhere; }
+.visualBars span:nth-child(8n + 1), .visualBars span:nth-child(8n + 5) { border-inline-start: 4px double currentColor; }
+.visualBars span:nth-child(8n), .visualBars span:last-child { border-inline-end: 4px double currentColor; }
+.visualSubsection { display: contents; }
+.visualSubsection > .visualBars { grid-column: 2; }
+.visualSubsection > .barCue { grid-column: 1; align-self: start; }
+.barCue { font: 650 .875rem/1.25 system-ui, sans-serif; }
+.editorBar { display: grid; gap: .4rem; align-content: start; min-width: 0; }
+.printDocument { display: none; }
+.lyricPrintContent h2 { font-size: min(1.2em, 32pt); font-weight: 750; line-height: 1.15; margin: 0 0 .45em; break-after: avoid; overflow-wrap: anywhere; }
+.lyricPrintContent pre { font: inherit; line-height: 1.19; margin: 0; white-space: break-spaces; overflow-wrap: anywhere; tab-size: 4; }
+@media print {
+  html:has(> body > .lyricPrintDocument), body:has(> .lyricPrintDocument) {
+    margin: 0; padding: 0; height: auto; min-height: 0; overflow: visible; background: white;
+  }
+  .lyricPrintDocument .lyricPrintPage { margin: 0; padding: 0; }
+  .lyricPrintContent pre { orphans: 2; widows: 2; }
+  .lyricPrintDocument .lyricPrintPage + .lyricPrintPage { break-before: page; }
+}
+@media print {
+  body:has(> .printDocument) > :not(.printDocument) { display: none !important; }
+  .printDocument { display: block; background: white; color: black; font: 11pt/1.4 system-ui, sans-serif; }
+  .printSong + .printSong { break-before: page; }
+  .printSong h1 { font-size: 20pt; break-after: avoid; }
+  .printSong pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 10pt/1.4 ui-monospace, monospace; }
+  .printDocument .visualBars { grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: visible; font-size: 10pt; }
+  .printDocument .visualBars span { padding: .2rem; break-inside: avoid; }
+}
+.sectionHighlight { animation: section-highlight 2s ease-out; border-radius: .2rem; }
+@keyframes section-highlight {
+  0%, 65% { background-color: #e5bd90; color: #21160f; }
+  100% { background-color: transparent; color: inherit; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sectionHighlight { animation-timing-function: steps(1, end); }
+}
+.presentationSheet { flex: 1; overflow: auto; border-top: 1px solid #3b3c44; padding: 1rem .25rem; }
+.presentationSheet pre { white-space: pre; font: clamp(1rem, 2.5vw, 1.75rem)/1.6 ui-monospace, monospace; margin: 0; }
+@media screen and (max-width: 640px) {
+  .livePresentation[open] { gap: .625rem; padding: .75rem; }
+  .livePresentation > header { gap: .625rem; }
+  .livePresentation > header > div { min-width: 0; overflow-wrap: anywhere; }
+  .livePresentation > header > .actions { gap: .375rem; }
+  .livePresentation button, .livePresentation select { min-height: 44px; }
+  .livePresentation select { max-width: 100%; font-size: 1rem; }
+  .livePresentation > .presentationSheet {
+    min-height: 8rem;
+    padding: .75rem .25rem;
+    overscroll-behavior: contain;
+  }
+  .liveLyricsPresentation > .presentationSheet pre {
+    font-family: inherit;
+    font-size: 1.125rem;
+  }
+}
+
+
+.presentationTabs { display: flex; align-items: center; gap: .375rem; overflow-x: auto; flex: none; scrollbar-width: none; -ms-overflow-style: none; }
+.presentationTabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.presentationTab { display: flex; align-items: stretch; flex: none; border-radius: .625rem .625rem 0 0; background: #22232a; }
+.presentationTab:has(button[aria-pressed="true"]) { background: #363842; }
+.presentationTab button { color: inherit; background: transparent; border: 0; padding: .45rem .7rem; }
+.presentationTab button:first-child { max-width: min(16rem, 55vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.liveLyricBlock, .liveLyricCue { display: block; }
+.liveLyricCue { background: transparent; color: inherit; scroll-margin-top: .5rem; }
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .notice,
+  .error { border: var(--nb-border); }
+
+  .liveBadge,
+  .editorSection { border: var(--nb-control-border); }
+}

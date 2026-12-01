@@ -1,0 +1,80 @@
+.card {
+  background: var(--nb-soft);
+  padding: 1rem;
+  border: 1px solid var(--nb-rule);
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.header,
+.tempo,
+.signature,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.header h4 {
+  margin: 0;
+  color: var(--nb-accent-text);
+}
+
+.tempo input,
+.signature select,
+.actions button {
+  border: 1px solid var(--nb-rule);
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.signature {
+  justify-content: space-between;
+}
+
+.signature select {
+  background: var(--nb-surface);
+}
+
+.pulse {
+  margin: 0.4rem 0 0.75rem;
+  color: var(--nb-ink);
+  font-size: 0.8rem;
+}
+
+.inTune {
+  color: var(--nb-success-text);
+}
+
+.tempo input {
+  width: 5rem;
+}
+
+.actions button {
+  cursor: pointer;
+}
+
+.actions button:first-child {
+  flex: 1;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+}
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .card { border: var(--nb-border); }
+
+  .tempo input,
+  .signature select,
+  .actions button { border: var(--nb-control-border); }
+}

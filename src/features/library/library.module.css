@@ -1,0 +1,3892 @@
+.libraryWorkspace {
+  display: flex;
+  height: 100dvh;
+  width: 100vw;
+  background-color: var(--nb-bg);
+  color: var(--nb-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+
+.sidebarBackdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: none;
+  z-index: 998;
+}
+
+.sidebar {
+  width: 275px;
+  background: var(--nb-surface);
+  border-right: 1px solid var(--nb-rule);
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1.15rem;
+  flex-shrink: 0;
+  height: 100%;
+  max-height: 100dvh;
+  box-sizing: border-box;
+  z-index: 50;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: none;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.25rem 0.25rem 1.25rem;
+  border-bottom: 1px solid var(--nb-rule);
+}
+
+.brandLogoImg {
+  height: 38px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+.navSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 1.15rem;
+  flex: 1;
+  overflow-y: auto;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 10px;
+  color: var(--nb-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.18s ease;
+  text-decoration: none;
+}
+
+.navItem:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.navItemActive {
+  background: var(--nb-surface) !important;
+  border: 1px solid var(--nb-line) !important;
+  color: var(--nb-accent-text) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.navItemIcon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.workspaceBadge {
+  margin-top: auto;
+  padding: 0.75rem 0.9rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.workspaceBadgeLabel {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--nb-muted);
+}
+
+.workspaceBadgeName {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--nb-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media screen and (max-width: 1024px) {
+  .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 285px !important;
+    max-width: 85vw !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    z-index: 1000 !important;
+    transform: translateX(-100%) !important;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    box-shadow: none !important;
+    display: flex !important;
+  }
+
+  .sidebar.sidebarOpen {
+    transform: translateX(0) !important;
+  }
+
+  .hamburgerBtn {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mobileBottomNav {
+    display: flex !important;
+  }
+}
+
+.brandHeaderRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+  padding: 0 0.25rem;
+}
+
+.closeSidebarBtn {
+  display: none;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  color: var(--nb-muted);
+  cursor: pointer;
+  padding: 0.35rem;
+}
+
+@media screen and (max-width: 1280px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+  .closeSidebarBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.workspaceSwitcher {
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0.5rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  box-shadow: none;
+}
+
+.workspaceLabel {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--nb-muted);
+  font-weight: 750;
+}
+
+.workspaceSelectWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.workspaceSelect {
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  color: var(--nb-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding: 0.25rem 1.6rem 0.25rem 0;
+  transition: color 0.15s ease;
+}
+
+.workspaceSelect:hover,
+.workspaceSelect:focus {
+  color: var(--nb-accent-text);
+}
+
+.workspaceSelect option {
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  padding: 0.5rem;
+}
+
+.workspaceArrow {
+  position: absolute;
+  right: 0.25rem;
+  pointer-events: none;
+  color: var(--nb-accent-text);
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.workspaceSelectWrap:hover .workspaceArrow {
+  transform: translateY(1px);
+}
+
+.sidebarNav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sidebarNav::-webkit-scrollbar {
+  display: none;
+}
+
+.navItemIcon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--nb-muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+  width: 100%;
+}
+
+.navItem:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.navItem.active {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+  border: 1px solid var(--nb-line);
+  box-shadow: none;
+  font-weight: 700;
+}
+
+.sidebarBottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--nb-rule);
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.modeToggleBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--nb-surface);
+  padding: 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--nb-rule);
+}
+
+.modeToggleHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.7rem;
+  color: var(--nb-muted);
+}
+
+.modePills {
+  display: flex;
+  gap: 0.25rem;
+  background: var(--nb-soft);
+  padding: 0.2rem;
+  border-radius: 8px;
+}
+
+.modePill {
+  flex: 1;
+  padding: 0.4rem 0.5rem;
+  border: none;
+  background: transparent;
+  color: var(--nb-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modePill.activeMode {
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  box-shadow: none;
+}
+
+.roleStatusBadge {
+  font-size: 0.68rem;
+  padding: 0.18rem 0.45rem;
+  border-radius: 9999px;
+  background: var(--nb-soft);
+  color: var(--nb-success-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.roleStatusBadge.readOnly {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+}
+
+.profilePill {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+}
+
+.profileAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--nb-lime);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nb-on-accent);
+  font-weight: 700;
+  font-size: 0.78rem;
+  box-shadow: none;
+}
+
+/* -------------------------------------------------------------------------
+   MAIN WORKSPACE CONTAINER
+   ------------------------------------------------------------------------- */
+.mainArea {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--nb-surface);
+  box-sizing: border-box;
+}
+
+/* TOP APP HEADER */
+.topHeader {
+  height: 58px;
+  border-bottom: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  background: var(--nb-surface);
+  backdrop-filter: none;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.headerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.hamburgerBtn {
+  display: none;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.4rem;
+  color: var(--nb-ink);
+  cursor: pointer;
+}
+
+@media screen and (max-width: 1280px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+  .hamburgerBtn {
+    display: flex !important;
+  }
+}
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--nb-muted);
+}
+
+.breadcrumbRoot {
+  color: var(--nb-accent-text);
+  font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.breadcrumbSeparator {
+  color: var(--nb-muted);
+}
+
+.breadcrumbCurrent {
+  color: var(--nb-ink);
+  font-weight: 600;
+}
+
+.headerSearchWrapper {
+  position: relative;
+  width: 360px;
+}
+
+@media (max-width: 768px) {
+  .headerSearchWrapper {
+    display: none;
+  }
+}
+
+.headerSearchWrapperMobileOpen {
+  display: flex !important;
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100% !important;
+  height: 100%;
+  z-index: 99999;
+  background: var(--nb-bg);
+  padding: 0.4rem 0.75rem;
+  align-items: center;
+}
+
+.mobileCloseSearchBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-accent-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+
+.headerSearchClearBtn {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  cursor: pointer;
+  padding: 0.2rem;
+  font-size: 0.8rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.headerSearchClearBtn:hover {
+  color: var(--nb-ink);
+  background: var(--nb-soft);
+}
+
+.headerSearchResultsDropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 440px;
+  max-width: 90vw;
+  max-height: 440px;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 12px;
+  box-shadow: var(--nb-shadow);
+  z-index: 9999;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.65rem;
+  gap: 0.65rem;
+}
+
+.searchDropdownTabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--nb-rule);
+  flex-wrap: wrap;
+}
+
+.searchDropdownTab {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 14px;
+  color: var(--nb-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.searchDropdownTab:hover {
+  color: var(--nb-accent-text);
+  border-color: var(--nb-line);
+}
+
+.searchDropdownTabActive {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-accent-text) !important;
+  font-weight: 700;
+}
+
+.searchDropdownSectionTitle {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0.25rem 0 0.25rem 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.searchDropdownItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  gap: 0.5rem;
+}
+
+.searchDropdownItem:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+}
+
+.searchDropdownItemTitle {
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--nb-accent-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchDropdownItemFolderBadge {
+  font-size: 0.7rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--nb-soft);
+  color: var(--nb-muted);
+  white-space: nowrap;
+}
+
+.searchDropdownItemKeyBadge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+  border: 1px solid var(--nb-line);
+}
+
+.mobileHeaderSearchBtn {
+  display: none;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  color: var(--nb-accent-text);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .mobileHeaderSearchBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.headerSearchInput {
+  width: 100%;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 9999px;
+  padding: 0.42rem 1rem 0.42rem 2.2rem;
+  color: var(--nb-ink);
+  font-size: 0.82rem;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.headerSearchInput:focus {
+  border-color: var(--nb-line);
+  background: var(--nb-soft);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.headerSearchIcon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--nb-muted);
+  pointer-events: none;
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.readOnlyBannerPill {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  color: var(--nb-accent-text);
+  font-weight: 600;
+}
+
+.backHomeBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 9999px;
+  padding: 0.38rem 0.85rem;
+  color: var(--nb-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.backHomeBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+.exitTrashBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 9999px;
+  padding: 0.38rem 0.85rem;
+  color: var(--nb-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.exitTrashBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+.trashToggleBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: transparent;
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.38rem 0.65rem;
+  color: var(--nb-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.trashToggleBtn.activeTrash {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-danger-text);
+}
+
+/* -------------------------------------------------------------------------
+   TWO-PANE SPLIT CONTAINER
+   ------------------------------------------------------------------------- */
+.splitContainer {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* LEFT PANE: FOLDER GALLERY */
+.folderGalleryPane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 300px;
+  max-width: 950px;
+  background: var(--nb-bg);
+  border-right: 1px solid var(--nb-rule);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 899px), (max-width: 1024px) and (orientation: portrait) {
+  .folderGalleryPane {
+    width: 100% !important;
+    border-right: none;
+    display: flex;
+  }
+
+  .folderGalleryPane.hiddenOnMobile {
+    display: none;
+  }
+}
+
+/* RESIZABLE DIVIDER */
+.resizeDivider {
+  width: 6px;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+  flex-shrink: 0;
+  z-index: 10;
+  transition: background 0.2s ease;
+}
+
+.resizeDivider:hover,
+.resizeDivider.resizing {
+  background: var(--nb-surface);
+}
+
+.resizeDivider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 28px;
+  background: var(--nb-surface);
+  border-radius: 2px;
+}
+
+@media (max-width: 899px), (max-width: 1024px) and (orientation: portrait) {
+  .resizeDivider {
+    display: none;
+  }
+}
+
+/* RIGHT PANE: SELECTED FOLDER CONTENTS */
+.folderContentsPane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--nb-bg);
+}
+
+.folderContentsPane .paneBodyScroll {
+  max-width: 1050px;
+  width: 100%;
+}
+
+@media (max-width: 899px), (max-width: 1024px) and (orientation: portrait) {
+  .folderContentsPane {
+    display: none;
+    width: 100%;
+  }
+
+  .folderContentsPane.visibleOnMobile {
+    display: flex;
+  }
+}
+
+/* -------------------------------------------------------------------------
+   PANE CONTROLS (SEARCH, SORT, VIEW TOGGLE)
+   ------------------------------------------------------------------------- */
+.paneHeader {
+  padding: 1.15rem 1.25rem 0.85rem;
+  border-bottom: 1px solid var(--nb-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  flex-shrink: 0;
+}
+
+.paneTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.paneTitle {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin: 0;
+  color: var(--nb-ink);
+  letter-spacing: -0.02em;
+}
+
+.paneSubtitle {
+  font-size: 0.8rem;
+  color: var(--nb-muted);
+  margin: 0.2rem 0 0;
+}
+
+.paneActionBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  border: none;
+  border-radius: 8px;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--nb-shadow);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.paneActionBtn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.paneActionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: grayscale(1);
+}
+
+.paneControlsRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.paneSearchInputWrapper {
+  position: relative;
+  flex: 1;
+}
+
+.paneSearchInput {
+  width: 100%;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.4rem 1.8rem 0.4rem 2rem;
+  color: var(--nb-ink);
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.paneSearchInput:focus {
+  border-color: var(--nb-line);
+  background: var(--nb-soft);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.paneSearchIcon {
+  position: absolute;
+  left: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--nb-muted);
+  pointer-events: none;
+}
+
+.clearSearchBtn {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  cursor: pointer;
+  padding: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.sortSelect {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  color: var(--nb-muted);
+  font-size: 0.78rem;
+  padding: 0.4rem 0.6rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.sortSelect option {
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+}
+
+.viewModeToggle {
+  display: flex;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.15rem;
+}
+
+.viewModeBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.viewModeBtn.activeView {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+}
+
+/* -------------------------------------------------------------------------
+   SEARCH SCOPE & MATCHING FILES (SINGER & INSTRUMENTS)
+   ------------------------------------------------------------------------- */
+.searchScopeGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.searchScopeBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 9999px;
+  color: var(--nb-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.65rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.searchScopeBtn:hover {
+  color: var(--nb-accent-text);
+  border-color: var(--nb-line);
+  background: var(--nb-soft);
+}
+
+.searchScopeBtnActive {
+  background: var(--nb-soft) !important;
+  border-color: var(--nb-line) !important;
+  color: var(--nb-accent-text) !important;
+  font-weight: 700 !important;
+}
+
+.searchScopeBadge {
+  background: var(--nb-surface);
+  padding: 1px 5px;
+  border-radius: 10px;
+  font-size: 0.68rem;
+  line-height: 1.2;
+}
+
+/* Matching Files Section (shown in Folder Gallery when searching) */
+.searchMatchingFilesSection {
+  margin-bottom: 1.25rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--nb-rule);
+}
+
+.searchMatchingFilesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.searchMatchingTitle {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+
+.searchMatchingHint {
+  font-size: 0.74rem;
+  color: var(--nb-muted);
+}
+
+.searchMatchingFilesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.65rem;
+}
+
+.searchMatchingFileCard {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+
+.searchMatchingFileCard:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  transform: translateY(-1px);
+}
+
+.searchMatchingFileLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.searchMatchingFileIcon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.searchMatchingFileInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.searchMatchingFileTitle {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--nb-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchMatchingFileMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--nb-muted);
+  flex-wrap: wrap;
+}
+
+.searchMatchingFileFolderBadge {
+  background: var(--nb-soft);
+  padding: 1px 6px;
+  border-radius: 4px;
+  color: var(--nb-ink);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.searchMatchingFileKeyBadge {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+  border: 1px solid var(--nb-line);
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.searchMatchingFileOpenBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 6px;
+  color: var(--nb-accent-text);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.3rem 0.55rem;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.searchMatchingFileCard:hover .searchMatchingFileOpenBtn {
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  border-color: var(--nb-line);
+}
+
+/* -------------------------------------------------------------------------
+   SCROLLABLE LIST/GRID BODIES
+   ------------------------------------------------------------------------- */
+.paneBodyScroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  min-height: 0;
+}
+
+/* FOLDER GRID - Responsive 2 cards per line to equalize splitting pager */
+.folderGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.folderGalleryPane .folderGrid,
+.chordsLibrary .folderGalleryPane .folderGrid,
+[data-mode="chords"] .folderGalleryPane .folderGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 0.75rem !important;
+}
+
+/* =========================================================================
+   CUSTOM PROCEDURAL FOLDER CARD (NO ASSET IMAGES)
+   ========================================================================= */
+.folderCard {
+  position: relative;
+  min-height: 122px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--nb-rule);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0.85rem 0.95rem;
+  user-select: none;
+}
+
+.folderCard.hasActiveMenu {
+  z-index: 999 !important;
+  overflow: visible !important;
+}
+
+.folderCard:hover {
+  transform: translateY(-2px);
+  border-color: var(--nb-line);
+  box-shadow: var(--nb-shadow);
+}
+
+.folderCard.selectedFolder {
+  border: 2px solid var(--nb-line);
+  box-shadow: var(--nb-shadow);
+}
+
+/* PROCEDURAL BACKGROUND GRAPHIC LAYER */
+.folderBackgroundCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 11px;
+}
+
+.proceduralSvgArtwork {
+  position: absolute;
+  right: -5%;
+  bottom: -10%;
+  width: 95px;
+  height: 95px;
+  opacity: 0.18;
+  filter: blur(0.5px);
+  transform: rotate(-5deg);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.folderCard:hover .proceduralSvgArtwork {
+  opacity: 0.28;
+  transform: rotate(0deg) scale(1.08);
+}
+
+.folderCardShimmer {
+  position: absolute;
+  inset: 0;
+  background: var(--nb-surface);
+  pointer-events: none;
+  border-radius: 11px;
+}
+
+.folderCardDarkOverlay {
+  position: absolute;
+  inset: 0;
+  background: var(--nb-surface);
+  pointer-events: none;
+  border-radius: 11px;
+}
+
+.folderCardTop {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.themeBadgePill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  background: var(--nb-surface);
+  backdrop-filter: none;
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-ink);
+  max-width: calc(100% - 64px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folderTopButtons {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  position: relative;
+}
+
+.folderMenuWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.folderReorderHandle {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 5px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0.2rem;
+  color: var(--nb-muted);
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.folderReorderHandle:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.folderReorderHandle:active,
+.folderReorderHandle.isDraggingHandle {
+  cursor: grabbing;
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  color: var(--nb-accent-text);
+  transform: scale(1.08);
+}
+
+.folderCard[data-is-dragging="true"],
+.folderListRow[data-is-dragging="true"] {
+  opacity: 0.45 !important;
+  transform: scale(0.97) !important;
+  border: 2px dashed var(--nb-line) !important;
+  box-shadow: var(--nb-shadow) !important;
+}
+
+.folderCard[data-is-drag-over="true"],
+.folderListRow[data-is-drag-over="true"] {
+  border: 2px solid var(--nb-line) !important;
+  box-shadow: var(--nb-shadow) !important;
+  transform: translateY(-4px) !important;
+}
+
+.folderMenuBtn {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  padding: 0.2rem 0.3rem;
+  color: var(--nb-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folderMenuBtn:hover {
+  color: var(--nb-accent-text);
+}
+
+.folderCardBottom {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.folderIconBadge {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.folderCardHeading,
+.folderTitle {
+  font-size: clamp(1.12rem, 1.4vw, 1.3rem);
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+  text-shadow: none;
+}
+
+.folderNameText {
+  font-size: 1.08rem;
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.01em;
+}
+
+.folderCountText {
+  font-size: 0.78rem;
+  color: var(--nb-ink);
+  margin: 0.18rem 0 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* FOLDER LIST VIEW */
+.folderList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.folderListRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.85rem;
+  border-radius: 10px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.folderListRow.hasActiveMenu {
+  z-index: 999;
+}
+
+.folderListRow:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+}
+
+.folderListRow.selectedFolder {
+  border-color: var(--nb-line);
+  background: var(--nb-soft);
+}
+
+.folderListLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.folderThumbMini {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--nb-rule);
+  box-shadow: none;
+}
+
+/* BOTTOM COMPACT INFO BAR */
+.paneBottomInfoBar {
+  padding: 0.75rem 1.25rem;
+  background: var(--nb-surface);
+  border-top: 1px solid var(--nb-rule);
+  font-size: 0.76rem;
+  color: var(--nb-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+/* -------------------------------------------------------------------------
+   CUSTOM PROCEDURAL FOLDER BANNER (NO ASSET IMAGES)
+   ------------------------------------------------------------------------- */
+.folderHeroBanner {
+  position: relative;
+  min-height: 125px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.35rem;
+  border-bottom: 1px solid var(--nb-rule);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.bannerVectorBackground {
+  position: absolute;
+  right: 5%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 220px;
+  height: 220px;
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+.folderHeroOverlay {
+  position: absolute;
+  inset: 0;
+  background: var(--nb-surface);
+  z-index: 1;
+}
+
+.folderHeroContent {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.folderHeroLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mobileBackBtn {
+  display: none;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 9999px;
+  padding: 0.35rem 0.85rem;
+  color: var(--nb-accent-text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 0.4rem;
+  width: fit-content;
+}
+
+@media (max-width: 899px), (max-width: 1024px) and (orientation: portrait) {
+  .mobileBackBtn {
+    display: inline-flex;
+  }
+}
+
+.folderHeroTitle {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--nb-ink);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.folderHeroMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--nb-muted);
+}
+
+.folderHeroRight {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* MULTI-SELECT BAR */
+.multiSelectActionBar {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  border-radius: 10px;
+  padding: 0.65rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.multiSelectCount {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+}
+
+.multiSelectActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.batchBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 7px;
+  padding: 0.38rem 0.7rem;
+  color: var(--nb-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.batchBtn:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+}
+
+/* SONG LIST & GRID */
+.songList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.songRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.songRow:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  transform: translateX(2px);
+}
+
+.songRow.hasActiveMenu {
+  z-index: 999 !important;
+  position: relative !important;
+  overflow: visible !important;
+  transform: none !important;
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+}
+
+.songMenuWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.songRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.songCheckbox {
+  accent-color: #f59e0b;
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+}
+
+.songIconBox {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.songTitle {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.songSubtitle {
+  font-size: 0.74rem;
+  color: var(--nb-muted);
+  margin: 0.15rem 0 0;
+}
+
+.songRowRight {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .songRow {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  .songRowLeft {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .songRowRight {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+.keyBadge {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.lyricsTagBadge {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bpmBadge {
+  font-size: 0.75rem;
+  color: var(--nb-muted);
+}
+
+.starBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+
+.starBtn:hover,
+.starBtn.starred {
+  color: var(--nb-accent-text);
+}
+
+.songMenuBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  cursor: pointer;
+  padding: 0.35rem;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.songMenuBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+/* SONG GRID VIEW */
+.songGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.songGridCard {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 12px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 96px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.songGridCard:hover {
+  border-color: var(--nb-line);
+  background: var(--nb-soft);
+  transform: translateY(-2px);
+}
+
+/* -------------------------------------------------------------------------
+   EMPTY & NO-RESULTS STATES
+   ------------------------------------------------------------------------- */
+.emptyStateContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  color: var(--nb-muted);
+  max-width: 480px;
+  margin: 2rem auto;
+}
+
+.emptyStateIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.emptyStateTitle {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  margin: 0 0 0.35rem;
+}
+
+.emptyStateText {
+  font-size: 0.84rem;
+  max-width: 340px;
+  margin: 0 0 1.25rem;
+  line-height: 1.45;
+}
+
+/* -------------------------------------------------------------------------
+   POPUP MENUS & MODALS
+   ------------------------------------------------------------------------- */
+.dropdownMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 10px;
+  box-shadow: var(--nb-shadow);
+  padding: 0.4rem;
+  z-index: 10001;
+  min-width: 185px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  backdrop-filter: none;
+}
+
+.fixedDropdownMenu {
+  position: fixed;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 10px;
+  box-shadow: var(--nb-shadow);
+  padding: 0.4rem;
+  z-index: 999999;
+  min-width: 185px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  backdrop-filter: none;
+  animation: fixedDropdownFadeIn 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top right;
+}
+
+@keyframes fixedDropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.dropdownMenuUp {
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+  box-shadow: var(--nb-shadow) !important;
+}
+
+.dropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.52rem 0.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--nb-ink);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  white-space: nowrap;
+}
+
+.dropdownItem svg {
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.dropdownItem:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.dropdownItem:hover svg {
+  opacity: 1;
+}
+
+.dropdownItem.destructive {
+  color: var(--nb-danger-text);
+}
+
+.dropdownItem.destructive:hover {
+  background: var(--nb-soft);
+  color: var(--nb-danger-text);
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 1rem;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.modalCard {
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 16px;
+  width: 100%;
+  max-width: min(480px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  box-shadow: var(--nb-shadow);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin: auto;
+}
+
+.modalHeader {
+  padding: 1.15rem 1.25rem;
+  border-bottom: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.modalTitle {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--nb-ink);
+}
+
+.modalCloseBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  font-size: 1.25rem;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+.modalBody {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: visible;
+}
+
+.modalCard input,
+.modalCard select,
+.modalCard textarea {
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+.modalCard select {
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+
+.modalFooter {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--nb-rule);
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  background: var(--nb-soft);
+  flex-shrink: 0;
+}
+
+.themePickerGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+.themeOptionCard {
+  height: 65px;
+  border-radius: 9px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  box-shadow: var(--nb-shadow);
+}
+
+.themeOptionCard:hover {
+  transform: scale(1.04);
+}
+
+.themeOptionCard.selectedTheme {
+  border-color: var(--nb-line);
+  box-shadow: var(--nb-shadow);
+}
+
+/* -------------------------------------------------------------------------
+   INTERACTIVE SONG VIEWER
+   ------------------------------------------------------------------------- */
+.songViewerContainer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--nb-bg);
+  overflow: hidden;
+}
+
+.songViewerTopBar {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--nb-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: var(--nb-surface);
+  flex-shrink: 0;
+}
+
+.songViewerTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.songViewerTitle {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--nb-ink);
+  margin: 0;
+}
+
+.songViewerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.transposeGroup {
+  display: flex;
+  align-items: center;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.2rem 0.45rem;
+  gap: 0.4rem;
+}
+
+.transposeBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-accent-text);
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0.2rem 0.45rem;
+  border-radius: 4px;
+}
+
+.transposeBtn:hover {
+  background: var(--nb-soft);
+}
+
+.transposeDisplay {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  min-width: 52px;
+  text-align: center;
+}
+
+.sheetContentScroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.5rem;
+  background: var(--nb-lime-wash);
+  border-top: 3px solid var(--nb-lime);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  .sheetContentScroll {
+    padding: 0.75rem 0.5rem 2.5rem !important;
+  }
+}
+
+.chordSheetPre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.95rem;
+  line-height: 1.65;
+  color: var(--nb-ink);
+  white-space: pre-wrap;
+  background: var(--nb-surface);
+  border: var(--nb-control-border);
+  box-shadow: 4px 4px 0 var(--nb-lime);
+  padding: 1.5rem;
+  border-radius: 12px;
+  margin: 0;
+}
+
+.lyricsSheetPre {
+  /* Kept for backward compat; real parchment now uses .lyricsParchmentPre */
+  font-family: 'Noto Sans Malayalam', 'Nirmala UI', Kartika, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 1.05rem;
+  line-height: 1.85;
+  color: #2b1805;
+  white-space: pre-wrap;
+  margin: 0;
+  text-align: center;
+}
+
+/* =========================================================================
+   LYRICS PARCHMENT CARD  — cream sheet with gold border + filigree corners
+   ========================================================================= */
+.lyricsParchmentCard {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+  background: #fcf8f0;
+  border: 1.5px solid #c49a45;
+  border-radius: 10px;
+  padding: 2.25rem 2.75rem 2.5rem;
+  color: #2b1805;
+  box-sizing: border-box;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 1px #d4af37;
+}
+
+/* Decorative inner gold border frame */
+.lyricsParchmentFrame {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  bottom: 7px;
+  border: 0.75px solid #dcb96f;
+  border-radius: 7px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Gold filigree corners */
+.lyricsFiligree {
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  pointer-events: none;
+  z-index: 2;
+}
+.lyricsFiligreeTopLeft    { top: 4px;    left: 4px;    }
+.lyricsFiligreeTopRight   { top: 4px;    right: 4px;   }
+.lyricsFiligreeBottomLeft { bottom: 4px; left: 4px;    }
+.lyricsFiligreeBottomRight{ bottom: 4px; right: 4px;   }
+
+/* Title inside parchment card */
+.lyricsParchmentTitle {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+  font-weight: 800;
+  color: #2b1805;
+  text-align: center;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
+}
+
+/* Gold ornament divider below title */
+.lyricsParchmentDivider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #c49a45 20%, #f0c97a 50%, #c49a45 80%, transparent);
+  margin: 0.6rem 0 1.25rem;
+  opacity: 0.9;
+}
+
+/* Lyrics body — align to top so the parchment card can grow with content */
+.lyricsParchmentBody {
+  width: 100%;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  margin: 0;
+  padding: 0.5rem 0 1.5rem 0;
+  box-sizing: border-box;
+}
+
+/* In the library viewer context ensure the parchment card always fits its lyrics content.
+   lyricsViewerWrapper is composed on the same element as chord-editor viewerParchmentWrapper,
+   so .lyricsViewerWrapper .lyricsParchmentSheet has the same two-class specificity as
+   .viewerParchmentWrapper .parchmentContainer, letting our !important values win. */
+.lyricsViewerWrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  /* Reset the min-height: 100% the chord-editor sets on viewerParchmentWrapper */
+  min-height: 0 !important;
+  height: auto !important;
+  box-sizing: border-box;
+}
+
+/* Two-class specificity (0,2,0) beats the chord-editor's
+   .viewerParchmentWrapper .parchmentContainer rule (also 0,2,0).
+   Both use !important so the last-declared wins — library.module.css
+   is loaded after chord-editor.module.css, so these rules take precedence. */
+.lyricsViewerWrapper .lyricsParchmentSheet {
+  min-height: fit-content !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-shadow: 0 6px 20px rgba(23, 23, 23, 0.08), 6px 6px 0 var(--nb-lime) !important;
+}
+
+/* lyricsParchmentBody must grow with content, not center-align (which caps height) */
+.lyricsViewerWrapper .lyricsParchmentBody {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  justify-content: flex-start !important;
+}
+
+/* Lyrics text inside parchment - original comfortable size with dynamic user zoom support */
+.lyricsParchmentPre {
+  font-family: 'Noto Sans Malayalam', 'Anek Malayalam', 'Nirmala UI', Kartika, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: calc(clamp(1rem, 2vw, 1.15rem) * var(--lyrics-zoom, 1));
+  font-weight: 500;
+  line-height: 1.95;
+  color: #2b1805 !important;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  margin: 0;
+  padding: 0 0 1.5rem 0;
+  text-align: center;
+  width: 100%;
+  max-width: 950px;
+  transition: font-size 0.12s ease;
+}
+
+/* =========================================================================
+   LYRICS ZOOM CONTROLS (NORMAL VIEWER & FULL-SCREEN)
+   ========================================================================= */
+.lyricsZoomGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  border-radius: 20px;
+  padding: 0.2rem 0.5rem;
+  box-sizing: border-box;
+}
+
+.lyricsZoomBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  line-height: 1;
+  padding: 0;
+}
+.lyricsZoomBtn:hover {
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  color: var(--nb-ink);
+  transform: scale(1.08);
+}
+
+.lyricsZoomVal {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  min-width: 44px;
+  text-align: center;
+  user-select: none;
+}
+
+.lyricsZoomResetBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+  transition: color 0.15s ease;
+}
+.lyricsZoomResetBtn:hover {
+  color: var(--nb-accent-text);
+}
+
+/* Full Screen Lyrics Zoom overlay */
+.lyricsFullScreenZoomGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(30, 24, 19, 0.92);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 20px;
+  padding: 0.25rem 0.55rem;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.lyricsFullScreenZoomBtn {
+  background: rgba(212, 175, 55, 0.15);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  color: #fef3c7;
+  font-size: 1rem;
+  font-weight: 700;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  line-height: 1;
+  padding: 0;
+}
+.lyricsFullScreenZoomBtn:hover {
+  background: rgba(212, 175, 55, 0.3);
+  border-color: #f59e0b;
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+.lyricsFullScreenZoomVal {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #fef3c7;
+  min-width: 46px;
+  text-align: center;
+  user-select: none;
+}
+
+/* Completely hide lyrics zoom controls on phones, tablets & touchscreens (pinch-to-zoom is used) */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .lyricsZoomGroup,
+  .lyricsFullScreenZoomGroup {
+    display: none !important;
+  }
+}
+
+/* Edit Lyrics button — gold accent to match chord editor style */
+.lyricsEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-weight: 650;
+  font-size: 0.84rem;
+  padding: 0.4rem 1rem;
+  border-radius: 20px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: all 0.15s ease;
+}
+.lyricsEditBtn:hover {
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  transform: translateY(-1px);
+}
+
+/* =========================================================================
+   FULL SCREEN LYRICS OVERLAY & DYNAMIC AUTO-FIT CONTAINER
+   ========================================================================= */
+.lyricsFullScreenOverlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 9999;
+  background: #17120e;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem 0.45rem;
+  gap: 0.35rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lyricsFullScreenWrapper {
+  width: 100%;
+  max-width: 1080px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-height: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.lyricsFullScreenParchment {
+  width: 100% !important;
+  max-width: 1080px !important;
+  min-height: 100% !important;
+  height: auto !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  margin: 0 auto !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 1.25rem 1.5rem 1.25rem !important;
+  position: relative !important;
+}
+
+@media (max-width: 768px) {
+  .lyricsFullScreenParchment {
+    padding: 0.85rem 0.65rem 0.85rem !important;
+    min-height: 100% !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+.lyricsFullScreenHeaderActions {
+  position: sticky;
+  top: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 1080px;
+  background: rgba(30, 24, 19, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 20px;
+  padding: 0.3rem 0.75rem;
+  margin: 0 auto;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.lyricsFullScreenToolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.lyricsFullScreenSongBadge {
+  color: #fbbf24;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.lyricsFullScreenActionBtn {
+  position: static;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  color: #fef3c7;
+  font-size: 0.82rem;
+  font-weight: 650;
+  padding: 0.32rem 0.85rem;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+.lyricsFullScreenActionBtn:hover {
+  background: rgba(212, 175, 55, 0.2);
+  border-color: #f59e0b;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.lyricsFullScreenExitBtn {
+  position: static;
+  background: rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.32rem 0.85rem;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+}
+.lyricsFullScreenExitBtn:hover {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.4);
+}
+
+@media (max-width: 768px) {
+  .lyricsFullScreenHeaderActions {
+    padding: 0.3rem 0.55rem;
+    gap: 0.35rem;
+    margin-bottom: 0.5rem;
+  }
+  .lyricsFullScreenToolbarGroup {
+    gap: 0.3rem;
+  }
+  .lyricsFullScreenSongBadge {
+    max-width: 140px;
+    font-size: 0.75rem;
+  }
+  .lyricsFullScreenExitBtn,
+  .lyricsFullScreenActionBtn {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.75rem;
+    border-radius: 12px;
+  }
+}
+
+.lyricsFullScreenToast {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(30, 24, 19, 0.95);
+  border: 1px solid #d4af37;
+  color: #fef3c7;
+  padding: 0.6rem 1.25rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  z-index: 10001;
+}
+
+/* =========================================================================
+   STUDIO LYRICS CREATOR & EDITOR (EXPANSIVE WORKSPACE)
+   ========================================================================= */
+.lyricsEditorOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1050;
+  padding: clamp(0.5rem, 2vw, 1.5rem);
+}
+
+.lyricsEditorModal {
+  width: min(96vw, 1180px);
+  height: min(93vh, 880px);
+  background: var(--nb-bg);
+  border: 1.5px solid var(--nb-line);
+  border-radius: 16px;
+  box-shadow: var(--nb-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lyricsEditorTopBar {
+  padding: 0.85rem 1.5rem;
+  background: var(--nb-surface);
+  border-bottom: 1px solid var(--nb-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.lyricsEditorTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.lyricsEditorBadge {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lyricsEditorHeading {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--nb-accent-text);
+  margin: 0;
+}
+
+.lyricsEditorHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.lyricsEditorMetaRow {
+  padding: 0.75rem 1.5rem;
+  background: var(--nb-surface);
+  border-bottom: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.lyricsEditorInputWrap {
+  flex: 1;
+  min-width: 240px;
+}
+
+.lyricsEditorInputLabel {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--nb-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 0.3rem;
+  display: block;
+}
+
+.lyricsEditorTitleInput {
+  width: 100%;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  color: var(--nb-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.lyricsEditorTitleInput:focus {
+  border-color: var(--nb-line);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.lyricsEditorFolderSelect {
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  color: var(--nb-accent-text);
+  font-weight: 600;
+  font-size: 0.88rem;
+  outline: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* SECTION JUMP & INSERT TOOLBAR */
+.lyricsSectionToolbar {
+  padding: 0.6rem 1.5rem;
+  background: var(--nb-bg);
+  border-bottom: 1px solid var(--nb-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lyricsSectionToolbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lyricsSectionJumpGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  min-width: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lyricsSectionJumpGroup::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.lyricsSectionJumpLabel {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-right: 0.2rem;
+}
+
+.lyricsSectionPill {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: 0.25rem 0.65rem;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.lyricsSectionPill:hover {
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  transform: translateY(-1px);
+}
+
+.lyricsQuickInsertGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lyricsQuickInsertLabel {
+  font-size: 0.72rem;
+  color: var(--nb-muted);
+  margin-right: 0.2rem;
+}
+
+.lyricsQuickInsertBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.lyricsQuickInsertBtn:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-accent-text);
+}
+
+/* 2-COLUMN SPLIT WORKSPACE */
+.lyricsEditorWorkspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--nb-bg);
+  overflow: hidden;
+}
+
+.lyricsEditorColLeft {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.5rem;
+}
+
+.lyricsEditorTextarea {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  resize: none;
+  background: var(--nb-bg);
+  border: 1.5px solid var(--nb-line);
+  border-radius: 12px;
+  padding: 1.25rem;
+  color: var(--nb-accent-text);
+  font-size: 1.05rem;
+  line-height: 1.85;
+  font-family: 'Noto Sans Malayalam', 'Nirmala UI', Kartika, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.lyricsEditorTextarea:focus {
+  border-color: var(--nb-line);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.lyricsEditorStatsBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--nb-muted);
+}
+
+.lyricsEditorColRight {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+
+.lyricsEditorPreviewHeader {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Mobile responsive tabs */
+.lyricsEditorMobileTabs {
+  display: none;
+  padding: 0.4rem 1rem;
+  background: var(--nb-bg);
+  border-bottom: 1px solid var(--nb-rule);
+  gap: 0.5rem;
+}
+
+.lyricsEditorMobileTabBtn {
+  flex: 1;
+  background: transparent;
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  color: var(--nb-muted);
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.lyricsEditorMobileTabBtnActive {
+  background: var(--nb-lime);
+  border-color: var(--nb-line);
+  color: var(--nb-on-accent);
+}
+
+@media (max-width: 900px) {
+  .lyricsEditorMobileTabs {
+    display: flex;
+  }
+  .lyricsEditorWorkspace {
+    grid-template-columns: 1fr;
+    padding: 0.85rem;
+  }
+  .lyricsEditorColLeft.hideOnMobile,
+  .lyricsEditorColRight.hideOnMobile {
+    display: none;
+  }
+}
+
+/* Print-only title shown above the lyrics parchment */
+.lyricsPrintTitle {
+  display: none;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--nb-on-accent);
+  text-align: center;
+  margin: 0 0 0.5rem;
+}
+
+
+/* -------------------------------------------------------------------------
+   BOTTOM NAVIGATION (Mobile 4-tab bar)
+   ------------------------------------------------------------------------- */
+.mobileBottomNav {
+  display: none;
+  height: 60px;
+  background: var(--nb-surface);
+  backdrop-filter: none;
+  border-top: 1px solid var(--nb-rule);
+  align-items: center;
+  justify-content: space-around;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+@media screen and (max-width: 1200px), screen and (hover: none) and (pointer: coarse) and (max-width: 1400px) {
+  .mobileBottomNav {
+    display: flex !important;
+  }
+}
+
+.bottomNavItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.bottomNavItem.activeTab {
+  color: var(--nb-accent-text);
+}
+
+/* =========================================================================
+   RESPONSIVE COMPACT CARD GRIDS (MINIMUM 2 CARDS PER ROW ON MOBILE / TABLET)
+   ========================================================================= */
+@media (max-width: 680px) {
+  .paneHeader {
+    padding: 0.85rem 0.75rem 0.65rem;
+    gap: 0.65rem;
+  }
+
+  .paneTitle {
+    font-size: 1.15rem;
+  }
+
+  .paneSubtitle {
+    font-size: 0.74rem;
+  }
+
+  .paneActionBtn {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.74rem;
+  }
+
+  .paneControlsRow {
+    gap: 0.4rem;
+  }
+
+  .paneSearchInput {
+    padding: 0.35rem 1.6rem 0.35rem 1.8rem;
+    font-size: 0.78rem;
+  }
+
+  .sortSelect {
+    font-size: 0.74rem;
+    padding: 0.35rem 0.45rem;
+  }
+
+  .paneBodyScroll {
+    padding: 0.6rem 0.65rem;
+  }
+
+  /* Force at least 2 cards per row on mobile */
+  .folderGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .folderCard {
+    min-height: 108px !important;
+    height: auto !important;
+    padding: 0.65rem 0.75rem !important;
+    border-radius: 10px !important;
+  }
+
+  .themeBadgePill {
+    font-size: 0.64rem !important;
+    padding: 0.16rem 0.42rem !important;
+    letter-spacing: 0.04em !important;
+  }
+
+  .folderTopButtons {
+    gap: 0.15rem !important;
+  }
+
+  .folderReorderHandle {
+    padding: 0.15rem !important;
+  }
+
+  .folderReorderHandle svg {
+    width: 10px !important;
+    height: 10px !important;
+  }
+
+  .folderMenuBtn {
+    padding: 0.15rem 0.25rem !important;
+  }
+
+  .folderMenuBtn svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+
+  .folderCardBottom {
+    gap: 0.5rem !important;
+  }
+
+  .folderIconBadge {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 7px !important;
+  }
+
+  .folderIconBadge svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  .folderCardHeading,
+  .folderTitle {
+    font-size: 1.05rem !important;
+    font-weight: 750 !important;
+  }
+
+  .folderNameText {
+    font-size: 0.96rem !important;
+  }
+
+  .folderCountText {
+    font-size: 0.72rem !important;
+    margin-top: 0.1rem !important;
+  }
+
+  .proceduralSvgArtwork {
+    width: 72px !important;
+    height: 72px !important;
+    right: -4px !important;
+    bottom: -6px !important;
+  }
+
+  /* Force at least 2 songs per row in grid view */
+  .songGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+
+  .songGridCard {
+    min-height: 86px !important;
+    padding: 0.55rem 0.6rem !important;
+    border-radius: 10px !important;
+  }
+
+  .songTitle {
+    font-size: 0.84rem !important;
+  }
+
+  .keyBadge {
+    font-size: 0.66rem !important;
+    padding: 0.15rem 0.42rem !important;
+  }
+
+  .lyricsTagBadge {
+    font-size: 0.64rem !important;
+    padding: 0.14rem 0.4rem !important;
+  }
+
+  .bpmBadge {
+    font-size: 0.66rem !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .paneBodyScroll {
+    padding: 0.45rem 0.45rem;
+  }
+
+  .folderGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.38rem !important;
+  }
+
+  .folderCard {
+    min-height: 102px !important;
+    height: auto !important;
+    padding: 0.55rem 0.65rem !important;
+    border-radius: 9px !important;
+  }
+
+  .themeBadgePill {
+    font-size: 0.6rem !important;
+    padding: 0.14rem 0.38rem !important;
+  }
+
+  .folderIconBadge {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 6px !important;
+  }
+
+  .folderIconBadge svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .folderCardHeading,
+  .folderTitle {
+    font-size: 0.98rem !important;
+    font-weight: 750 !important;
+  }
+
+  .folderNameText {
+    font-size: 0.92rem !important;
+  }
+
+  .folderCountText {
+    font-size: 0.68rem !important;
+  }
+
+  .proceduralSvgArtwork {
+    width: 62px !important;
+    height: 62px !important;
+    right: -4px !important;
+    bottom: -6px !important;
+  }
+
+  .songGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.38rem !important;
+  }
+
+  .songGridCard {
+    min-height: 78px !important;
+    padding: 0.48rem 0.48rem !important;
+  }
+
+  .songTitle {
+    font-size: 0.76rem !important;
+  }
+}
+
+/* =========================================================================
+   TABLET DEVICES (681px to 1024px): 3 CARDS IN A ROW FOR CHORDS LIBRARY
+   ========================================================================= */
+@media (min-width: 681px) and (max-width: 1024px) {
+  .paneHeader {
+    padding: 1rem 1.15rem 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .paneTitle {
+    font-size: 1.25rem;
+  }
+
+  .paneSubtitle {
+    font-size: 0.78rem;
+  }
+
+  .paneBodyScroll {
+    padding: 0.85rem 1rem;
+  }
+
+  /* Exactly 2 cards per row for folders in the left gallery pane on tablets */
+  .folderGrid,
+  .chordsLibrary .folderGrid,
+  [data-mode="chords"] .folderGrid,
+  .folderGalleryPane .folderGrid,
+  .chordsLibrary .folderGalleryPane .folderGrid,
+  [data-mode="chords"] .folderGalleryPane .folderGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.7rem !important;
+  }
+
+  .folderCard {
+    min-height: 122px !important;
+    height: auto !important;
+    padding: 0.8rem 0.9rem !important;
+    border-radius: 12px !important;
+  }
+
+  .themeBadgePill {
+    font-size: 0.7rem !important;
+    padding: 0.18rem 0.48rem !important;
+    letter-spacing: 0.05em !important;
+  }
+
+  .folderTopButtons {
+    gap: 0.25rem !important;
+  }
+
+  .folderReorderHandle {
+    padding: 0.2rem !important;
+  }
+
+  .folderReorderHandle svg {
+    width: 12px !important;
+    height: 12px !important;
+  }
+
+  .folderMenuBtn {
+    padding: 0.2rem 0.3rem !important;
+  }
+
+  .folderMenuBtn svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+
+  .folderCardBottom {
+    gap: 0.55rem !important;
+  }
+
+  .folderIconBadge {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
+  }
+
+  .folderIconBadge svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  .folderCardHeading,
+  .folderTitle {
+    font-size: 1.15rem !important;
+    font-weight: 750 !important;
+  }
+
+  .folderNameText {
+    font-size: 1.05rem !important;
+  }
+
+  .folderCountText {
+    font-size: 0.78rem !important;
+    margin-top: 0.12rem !important;
+  }
+
+  .proceduralSvgArtwork {
+    width: 90px !important;
+    height: 90px !important;
+    right: -4px !important;
+    bottom: -8px !important;
+  }
+
+  /* Exactly 3 cards per row for song / chord sheets on tablets */
+  .songGrid,
+  .chordsLibrary .songGrid,
+  [data-mode="chords"] .songGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.7rem !important;
+  }
+
+  .songGridCard {
+    min-height: 96px !important;
+    padding: 0.7rem 0.75rem !important;
+    border-radius: 11px !important;
+  }
+
+  .songTitle {
+    font-size: 0.88rem !important;
+  }
+
+  .keyBadge {
+    font-size: 0.7rem !important;
+    padding: 0.16rem 0.48rem !important;
+  }
+
+  .lyricsTagBadge {
+    font-size: 0.68rem !important;
+    padding: 0.15rem 0.45rem !important;
+  }
+
+  .bpmBadge {
+    font-size: 0.7rem !important;
+  }
+}
+
+/* =========================================================================
+   FOLDER CONTENTS AMBIENT FOOTER SHELF (ELIMINATES DEAD VOIDS ACROSS ALL SCREENS)
+   ========================================================================= */
+.folderContentsFooter {
+  margin-top: 1.5rem;
+  padding: 1.15rem 1.35rem;
+  border-radius: 14px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  backdrop-filter: none;
+  position: relative;
+  z-index: 1;
+}
+
+.folderFooterSummary {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.folderFooterIconBox {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.folderFooterTitle {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  margin: 0;
+}
+
+.folderFooterSubtitle {
+  font-size: 0.72rem;
+  color: var(--nb-muted);
+  margin: 0.2rem 0 0;
+}
+
+.folderFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.folderFooterBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  border: none;
+  border-radius: 8px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.folderFooterBtn:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.folderFooterBtnSecondary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.folderFooterBtnSecondary:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+/* Also support 3 cards per row in the contents pane on landscape tablets (1025px - 1280px) */
+@media (min-width: 1025px) and (max-width: 1280px) {
+  .folderContentsPane .songGrid,
+  .chordsLibrary .folderContentsPane .songGrid,
+  [data-mode="chords"] .folderContentsPane .songGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+}
+
+/* =========================================================================
+   COMPACT MOBILE HEADER & RESOLUTION OPTIMIZATIONS (<= 520px)
+   ========================================================================= */
+@media (max-width: 520px) {
+  .topHeader {
+    height: 52px;
+    padding: 0 0.75rem;
+  }
+
+  .backHomeText {
+    display: none;
+  }
+
+  .trashToggleBtn span {
+    display: none;
+  }
+
+  .breadcrumbs {
+    font-size: 0.78rem;
+    max-width: 130px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .folderHeroBanner {
+    min-height: 95px !important;
+    padding: 0.85rem 0.85rem 0.75rem !important;
+  }
+
+  .folderHeroTitle {
+    font-size: 1.35rem !important;
+  }
+
+  .folderHeroMeta {
+    font-size: 0.72rem !important;
+  }
+
+  .folderHeroContent {
+    gap: 0.5rem !important;
+  }
+
+  .folderContentsFooter {
+    padding: 0.85rem 0.95rem;
+    margin-top: 1rem;
+    gap: 0.75rem;
+  }
+
+  .folderFooterSubtitle {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   AUTHENTIC STYLED PARCHMENT PRINT: Matches viewer exactly with cream parchment,
+   double gold border, inner frame, gold filigree corners, serif title, gold divider.
+   ALL extraneous UI (headers, sidebars, mobile bottom nav, buttons, drawers) are hidden.
+   Guarantees zero dark background blocks or trailing blank pages during print.
+   ========================================================================= */
+@media print {
+  @page {
+    margin: 1cm;
+    size: auto;
+  }
+
+  .libraryWorkspace,
+  .mainArea,
+  .splitContainer,
+  .folderContentsPane,
+  .workspaceGrid,
+  .contentPane,
+  .songViewerContainer,
+  .sheetContentScroll,
+  .lyricsViewerWrapper,
+  .lyricsFullScreenOverlay,
+  .lyricsFullScreenWrapper {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  /* Hide navigation, sidebars, top headers, mobile bottom nav, buttons, search, tabs */
+  .sidebar,
+  .sidebarOverlay,
+  .topHeader,
+  .mobileBottomNav,
+  .songViewerTopBar,
+  .folderGalleryPane,
+  .folderPaneDivider,
+  .resizeDivider,
+  .lyricsFullScreenExitBtn,
+  .lyricsFullScreenActionBtn,
+  .lyricsFullScreenHeaderActions,
+  .lyricsFullScreenToast,
+  .lyricsZoomGroup,
+  .lyricsFullScreenZoomGroup,
+  .modalOverlay,
+  .lyricsEditorOverlay {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    max-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* When printing from full screen mode, prevent duplicate song viewer from printing */
+  .lyricsFullScreenOverlay ~ .songViewerContainer {
+    display: none !important;
+  }
+
+  /* Authentic Parchment Sheet for lyrics */
+  .lyricsParchmentSheet,
+  .lyricsParchmentCard {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    background: #fcf8f0 !important;
+    background-color: #fcf8f0 !important;
+    border: 1.5px solid #c49a45 !important;
+    border-radius: 8px !important;
+    padding: 1.5rem 2.25rem 2.5rem !important;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
+    max-width: 820px !important;
+    width: 100% !important;
+    min-height: auto !important;
+    position: relative !important;
+    box-shadow: none !important;
+    transform: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    page-break-inside: auto;
+    break-inside: auto;
+  }
+
+  /* Inner decorative gold frame for lyrics */
+  .lyricsParchmentFrame {
+    display: block !important;
+    position: absolute !important;
+    top: 6px !important;
+    left: 6px !important;
+    right: 6px !important;
+    bottom: 6px !important;
+    border: 0.75px solid #dcb96f !important;
+    border-radius: 5px !important;
+    box-sizing: border-box !important;
+    pointer-events: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Gold filigree corners for lyrics */
+  .lyricsFiligree {
+    display: block !important;
+    position: absolute !important;
+    width: 38px !important;
+    height: 38px !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Title inside printed parchment sheet */
+  .lyricsParchmentTitle,
+  .lyricsPrintTitle {
+    display: block !important;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    font-size: 22pt !important;
+    font-weight: 800 !important;
+    color: #2b1805 !important;
+    text-align: center !important;
+    margin: 0 0 0.5rem 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Gold ornament divider below title */
+  .lyricsParchmentDivider {
+    display: block !important;
+    width: 100% !important;
+    height: 1px !important;
+    background: linear-gradient(to right, transparent, #c49a45 20%, #f0c97a 50%, #c49a45 80%, transparent) !important;
+    margin: 0.6rem 0 1.25rem !important;
+    opacity: 0.9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Printed lyrics verses: centered, rich ink */
+  .lyricsParchmentPre,
+  .lyricsSheetPre {
+    display: block !important;
+    font-family: 'Noto Sans Malayalam', 'Anek Malayalam', 'Nirmala UI', Kartika, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    font-size: 13pt !important;
+    line-height: 1.85 !important;
+    color: #2b1805 !important;
+    text-align: center !important;
+    white-space: pre-wrap !important;
+    word-break: break-word !important;
+    margin: 0 !important;
+    padding: 0 0 1.25rem 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
+/* =========================================================================
+   UNIVERSAL HIERARCHICAL NAVIGATION (ALL DEVICES)
+   ========================================================================= */
+.backHomeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+@media (max-width: 580px) {
+  .backHomeBtn {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.76rem;
+  }
+}
+
+
+
+
+.libraryWorkspace { background: var(--nb-bg); }
+.topHeader { background: var(--nb-surface); border-bottom: var(--nb-border); }
+.folderGalleryPane, .folderContentsPane { min-width: 0; }
+.folderCard, .songGridCard, .searchMatchingFileCard, .modalCard { border: var(--nb-border); border-radius: var(--nb-radius); background: var(--nb-surface); box-shadow: var(--nb-shadow); }
+.folderCard::before, .folderCardShimmer, .folderCardDarkOverlay { display: none; }
+.folderCard :is(.folderTitle, .folderMenuBtn) { color: var(--nb-ink); }
+.folderCard .folderCardHeading {
+  width: fit-content;
+  max-width: 100%;
+  padding: .2rem .45rem;
+  border-radius: 4px;
+}
+
+.folderCard :is(.themeBadgePill, .folderCardHeading, .folderIconBadge, .folderRootCount) {
+  background: var(--folder-overlay);
+  color: var(--folder-overlay-text);
+  border-color: var(--folder-overlay-border);
+}
+
+.themeBadgePill[data-reorderable="true"] {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.folderRootCount {
+  font-size: .78rem;
+  font-weight: 700;
+  padding: .2rem .45rem;
+  border-radius: 4px;
+}
+.folderListRow, .songRow { border-color: var(--nb-rule); }
+.songGridCard:hover, .folderCard:hover { transform: none; background: var(--nb-soft); }
+.paneTitle, .folderHeroTitle, .songViewerTitle { font-family: var(--font-sans); letter-spacing: -.045em; }
+.paneActionBtn, .viewModeBtn, .searchScopeBtn, .lyricsEditBtn, .batchBtn, .backHomeBtn { border-radius: var(--nb-control-radius); min-height: var(--nb-touch); }
+.lyricsParchmentCard { box-shadow: none; border: 1px solid var(--nb-rule); }
+@media (pointer: coarse) {
+  .folderMenuBtn, .songMenuBtn, .starBtn, .transposeBtn, .lyricsZoomBtn { min-width: var(--nb-touch); min-height: var(--nb-touch); }
+}
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .headerSearchResultsDropdown,
+  .dropdownMenu,
+  .fixedDropdownMenu,
+  .lyricsEditorModal { border: var(--nb-border); }
+
+  .headerSearchInput,
+  .sortSelect,
+  .readOnlyBannerPill,
+  .lyricsEditorTitleInput,
+  .lyricsEditorFolderSelect,
+  .folderListRow,
+  .songRow,
+  .searchScopeBtn { border: var(--nb-control-border); }
+}
+
+.chartCreationFields,
+.chartCreationMetadata {
+  display: grid;
+  gap: .75rem;
+}
+
+.chartCreationMetadata {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chartCreationFields label {
+  min-width: 0;
+  color: var(--nb-muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+.chartCreationField {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: .25rem;
+  padding: .5rem .75rem;
+  border: var(--nb-control-border);
+  border-radius: var(--nb-control-radius);
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  font: inherit;
+}
+
+.chartCreationField::placeholder {
+  color: var(--nb-muted);
+  opacity: 1;
+}
+
+.chartCreationField option {
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+}
+
+.headerSearchInput, .paneSearchInput, .mobileHeaderSearchBtn { border-radius: var(--nb-search-radius); }
+
+.folderListRow.selectedFolder { background: var(--nb-lime-emphasis); }
+.folderContentsPane .songRow:hover { background: var(--nb-lime-wash); }
+
+
+@media screen {
+  .topHeader { background: var(--nb-lime-wash); }
+}

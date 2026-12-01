@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "title": "Ormavecha Nal 2",
+  "chartType": "chords",
+  "key": "F",
+  "timeSignature": "",
+  "bpm": "",
+  "sections": [
+    {
+      "id": "section-1",
+      "name": "Intro",
+      "lines": [
+        {
+          "id": "section-1-line-1",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-1-line-1-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-3",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-4",
+              "chord": "%",
+              "separator": "||"
+            },
+            {
+              "id": "section-1-line-1-bar-5",
+              "chord": "F6",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-6",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-7",
+              "chord": "%",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-8",
+              "chord": "%",
+              "separator": "||"
+            },
+            {
+              "id": "section-1-line-1-bar-9",
+              "chord": "Bb F",
+              "separator": "|"
+            },
+            {
+              "id": "section-1-line-1-bar-10",
+              "chord": "F",
+              "separator": "||"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-2",
+      "name": "Flute",
+      "lines": [
+        {
+          "id": "section-2-line-1",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-2-line-1-bar-1",
+              "chord": "Dm",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-2",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-3",
+              "chord": "G",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-2-line-1-bar-5",
+              "chord": "Gm",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-6",
+              "chord": "C",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-7",
+              "chord": "F C",
+              "separator": "|"
+            },
+            {
+              "id": "section-2-line-1-bar-8",
+              "chord": "F",
+              "separator": "||"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-3",
+      "name": "Song",
+      "lines": [
+        {
+          "id": "section-3-line-1",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-3-line-1-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-2",
+              "chord": "Dm",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-3",
+              "chord": "Am",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-3-line-1-bar-5",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-6",
+              "chord": "F7",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-7",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-1-bar-8",
+              "chord": "Eb",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-3-line-2",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-3-line-2-bar-1",
+              "chord": "Eb",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-2-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-2-bar-3",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-2-bar-4",
+              "chord": "F",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-3-line-3",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-3-line-3-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-2",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-3",
+              "chord": "C7",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-3-line-3-bar-5",
+              "chord": "C",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-6",
+              "chord": "Gm",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-7",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-3-line-3-bar-8",
+              "chord": "%",
+              "separator": "||"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-4",
+      "name": "BG",
+      "lines": [
+        {
+          "id": "section-4-line-1",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-4-line-1-bar-1",
+              "chord": "F4",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-1-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-1-bar-3",
+              "chord": "",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-1-bar-4",
+              "chord": "",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-1-bar-5",
+              "chord": "",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-1-bar-6",
+              "chord": "",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-4-line-2",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-4-line-2-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-3",
+              "chord": "C7",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-4-line-2-bar-5",
+              "chord": "G",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-6",
+              "chord": "G",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-7",
+              "chord": "C7",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-2-bar-8",
+              "chord": "C7",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-4-line-3",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-4-line-3-bar-1",
+              "chord": "Dm",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-3-bar-2",
+              "chord": "Dm",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-3-bar-3",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-3-bar-4",
+              "chord": "%",
+              "separator": "||"
+            },
+            {
+              "id": "section-4-line-3-bar-5",
+              "chord": "G",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-3-bar-6",
+              "chord": "C",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-4-line-4",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-4-line-4-bar-1",
+              "chord": "Dm",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-3",
+              "chord": "Bbm",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-4-line-4-bar-5",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-6",
+              "chord": "C",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-7",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-4-line-4-bar-8",
+              "chord": "%",
+              "separator": "||"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-5",
+      "name": "A.P.",
+      "lines": [
+        {
+          "id": "section-5-line-1",
+          "startSeparator": "||",
+          "bars": [
+            {
+              "id": "section-5-line-1-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-2",
+              "chord": "Am",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-3",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-4",
+              "chord": "%",
+              "separator": "||"
+            },
+            {
+              "id": "section-5-line-1-bar-5",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-6",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-7",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-5-line-1-bar-8",
+              "chord": "%",
+              "separator": "||"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "section-6",
+      "name": "Link",
+      "lines": [
+        {
+          "id": "section-6-line-1",
+          "startSeparator": "||:",
+          "bars": [
+            {
+              "id": "section-6-line-1-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-1-bar-2",
+              "chord": "%",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-1-bar-3",
+              "chord": "%",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-1-bar-4",
+              "chord": "%",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-6-line-2",
+          "startSeparator": "||:",
+          "bars": [
+            {
+              "id": "section-6-line-2-bar-1",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-2",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-3",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-4",
+              "chord": "F",
+              "separator": "||"
+            },
+            {
+              "id": "section-6-line-2-bar-5",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-6",
+              "chord": "Bb",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-7",
+              "chord": "F",
+              "separator": "|"
+            },
+            {
+              "id": "section-6-line-2-bar-8",
+              "chord": "%",
+              "separator": "||"
+            }
+          ]
+        },
+        {
+          "id": "section-6-cue",
+          "bars": [],
+          "isTextLine": true,
+          "text": "Back to Song",
+          "startSeparator": "||"
+        }
+      ]
+    }
+  ]
+}

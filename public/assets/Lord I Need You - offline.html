@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chordly offline charts</title>
+<style>
+  body { background: #14151a; color: #f3efea; font: 1rem system-ui; margin: 0; padding: clamp(1rem, 4vw, 3rem); }
+  button { background: #e5bd90; color: #21160f; border: 0; border-radius: .4rem; font: inherit; padding: .65rem; margin-right: .5rem; }
+  button:disabled { opacity: .5; }
+  pre { background: #202127; padding: 1rem; overflow: auto; font: 1.1rem/1.6 monospace; }
+  #chart { margin-top: 1rem; overflow-x: auto; }
+  .row { display: grid; grid-template-columns: 5rem repeat(8, minmax(2.75rem, 1fr)); gap: 0; margin-bottom: 6pt; min-width: 27rem; }
+  .label { text-align: end; padding-inline-end: .325rem; font-weight: 650; overflow-wrap: anywhere; }
+  .bar { text-align: center; padding: .2rem; border-inline-start: 1px solid; overflow-wrap: anywhere; }
+  .bar:first-of-type, .bar:nth-child(6) { border-inline-start: 4px double; }
+  .bar:last-child { border-inline-end: 4px double; }
+</style>
+<header><p id="position" role="status"></p><h1 id="song"></h1></header>
+<nav aria-label="Song navigation"><button id="prev">Previous song</button><button id="next">Next song</button></nav>
+<div id="chart" tabindex="0" aria-label="Chord chart"></div>
+<script type="application/json" id="data">{"name":"Lord I Need You","songs":[{"title":"Lord I Need You","text":"[Chorus]\n         Eb  Bb        F   Gm\nLord, I need You, oh, I need You\nEb    Bb    F\nEvery hour I need You\n   Eb    Bb/D        Eb     Gm\nMy one defense, my righteousness\n    Eb       F       Bb\nOh God, how I need You\n"}]}</script>
+<script>
+  const { name, songs } = JSON.parse(document.getElementById('data').textContent);
+  let index = 0;
+  const prev = document.getElementById('prev');
+  const next = document.getElementById('next');
+  function render() {
+    const song = songs[index];
+    document.getElementById('position').textContent = name + ' · Song ' + (index + 1) + ' of ' + songs.length;
+    document.getElementById('song').textContent = song.title;
+    const chart = document.getElementById('chart');
+    chart.replaceChildren();
+    if (song.sections) {
+      function row(label) {
+        const line = document.createElement('div');
+        line.className = 'row';
+        const heading = document.createElement('strong');
+        heading.className = 'label';
+        heading.textContent = label;
+        line.append(heading);
+        chart.append(line);
+        return line;
+      }
+      for (const section of song.sections) {
+        let line = row(section.name);
+        for (const bar of section.bars) {
+          const cue = bar.cue?.trim();
+          if (cue || line.childElementCount === 9) line = row(cue || '');
+          const cell = document.createElement('span');
+          cell.className = 'bar';
+          cell.textContent = bar.chord || '–';
+          line.append(cell);
+        }
+      }
+    } else {
+      const text = document.createElement('pre');
+      text.textContent = song.text || 'This chart is empty.';
+      chart.append(text);
+    }
+    chart.scrollLeft = 0;
+    prev.disabled = index === 0;
+    next.disabled = index === songs.length - 1;
+    window.scrollTo(0, 0);
+  }
+  prev.onclick = () => { if (index > 0) { index--; render(); } };
+  next.onclick = () => { if (index + 1 < songs.length) { index++; render(); } };
+  render();
+</script></html>

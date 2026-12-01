@@ -1,0 +1,96 @@
+.dialog {
+  width: min(58rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 1rem;
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+}
+
+.dialog::backdrop { background: var(--nb-surface); }
+.header, .actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.header h2 { margin: 0; font-size: 1.25rem; }
+.file { display: grid; gap: 0.5rem; margin: 1rem 0; }
+.dropZone {
+  position: relative;
+  padding: 0.85rem;
+  border: 1px dashed var(--nb-line);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.dropZone:focus-within { border-color: var(--nb-line); }
+.dropZone input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.chooseFile {
+  justify-self: start;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 0.4rem;
+  background: var(--nb-surface);
+  cursor: pointer;
+}
+.dropZone:focus-within .chooseFile { outline: 2px solid var(--nb-line); }
+.review { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.photo { display: block; width: 100%; max-height: 50vh; object-fit: contain; object-position: top; }
+.draft { overflow: auto; max-height: 50vh; padding: 0.85rem; border: 1px solid var(--nb-rule); border-radius: 0.5rem; }
+.draft h3 { margin-top: 0; }
+.draft h4 { margin-bottom: 0.25rem; color: var(--nb-accent-text); }
+.line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.actions { justify-content: flex-end; margin-top: 1rem; }
+.dialog button { padding: 0.5rem 0.75rem; border: 1px solid var(--nb-line); border-radius: 0.45rem; color: inherit; background: var(--nb-surface); cursor: pointer; }
+.actions button { background: var(--nb-lime); color: var(--nb-on-accent); font-weight: 700; }
+.dialog button:disabled { opacity: 0.55; cursor: default; }
+.error { color: var(--nb-danger-text); }
+
+.photoPage {
+  box-sizing: border-box;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  padding-bottom: max(clamp(1rem, 4vw, 2.5rem), env(safe-area-inset-bottom));
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+}
+
+.photoPage .header h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); }
+.photoPage .review { align-items: start; }
+.photoPage .photo { max-height: 74vh; }
+.photoControls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 0.75rem; }
+.convertPhotoBtn { background: var(--nb-lime) !important; color: var(--nb-on-accent) !important; font-weight: 700 !important; }
+.convertPhotoBtn:disabled { opacity: 0.5; cursor: default !important; }
+.takePhoto { margin-bottom: 0; }
+.status { margin: 0 0 0.75rem; color: var(--nb-accent-text); font-size: 0.92rem; }
+.photoPage .actions { flex-wrap: wrap; }
+.transcription, .transcription label { display: grid; gap: 0.5rem; min-width: 0; }
+.transcription { gap: 0.8rem; }
+.chartMetadata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.transcription input, .transcription textarea, .photoPage button, .localImportButton {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--nb-line);
+  border-radius: 0.45rem;
+  color: inherit;
+  background: var(--nb-surface);
+  font: inherit;
+}
+.transcription textarea { resize: vertical; font-family: monospace; }
+.photoPage button, .localImportButton { cursor: pointer; }
+.photoPage .actions button:first-child { background: var(--nb-lime); color: var(--nb-on-accent); font-weight: 700; }
+.photoPage .actions button + button { background: var(--nb-surface); color: var(--nb-ink); }
+.dialog .localImportButton { margin-top: 0.75rem; color: var(--nb-accent-text); }
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .dialog,
+  .dropZone,
+  .draft { border: var(--nb-border); }
+
+  .file,
+  .chartMetadata { border: var(--nb-control-border); }
+}

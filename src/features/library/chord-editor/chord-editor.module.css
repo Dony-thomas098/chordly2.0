@@ -1,0 +1,6012 @@
+/* ==========================================================================
+   CHORDLY STUDIO - MODULE 03: CHORD EDITOR & VIEWER STYLES
+   Dark brown, cream, gold editing theme with decorative parchment charts
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   SHARED COLOR & TYPOGRAPHY TOKENS
+   -------------------------------------------------------------------------- */
+
+
+/* --------------------------------------------------------------------------
+   OVERALL CONTAINER (DESKTOP & MOBILE WRAPPER)
+   -------------------------------------------------------------------------- */
+.editorContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  background-color: var(--nb-bg);
+  color: var(--nb-ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------------------------
+   TOP BREADCRUMB & HEADER BAR (DESKTOP)
+   -------------------------------------------------------------------------- */
+.desktopTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1.25rem;
+  background: var(--nb-surface);
+  border-bottom: 1px solid var(--nb-line);
+  min-height: 52px;
+  gap: 1rem;
+}
+
+.breadcrumbGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+  color: var(--nb-muted);
+}
+
+.backArrowBtn {
+  background: transparent;
+  border: none;
+  color: #f5f0e8;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+}
+
+.backArrowBtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.breadcrumbCrumb {
+  color: var(--nb-muted);
+}
+
+.breadcrumbActive {
+  color: var(--nb-accent-text);
+  font-weight: 600;
+}
+
+.topBarCenter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  max-width: 320px;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--nb-ink);
+}
+
+.searchBox input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--nb-ink);
+  width: 100%;
+  font-size: 0.82rem;
+  margin-left: 0.4rem;
+}
+
+.searchShortcut {
+  background: var(--nb-soft);
+  border-radius: 4px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.7rem;
+  color: var(--nb-muted);
+}
+
+.topBarActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* On desktop, desktopOnlyAction items are visible (default) */
+.desktopOnlyAction {
+  display: inline-flex;
+}
+
+.topBarCenterTools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topBarToolBtn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fef3c7;
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+
+.topBarToolBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: #d4af37;
+}
+
+.topBarToolBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.topBarDivider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 0.3rem;
+}
+
+.topBarZoomWrap {
+  display: flex;
+  align-items: center;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 6px;
+  overflow: hidden;
+  height: 30px;
+}
+
+.topBarZoomBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-accent-text);
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 0 0.55rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  transition: background 0.1s ease;
+}
+
+.topBarZoomBtn:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.topBarZoomValue {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--nb-ink);
+  padding: 0 0.4rem;
+  min-width: 44px;
+  text-align: center;
+}
+
+.mobileMoreMenuDropdown {
+  position: absolute;
+  top: 100%;
+  right: 0.75rem;
+  margin-top: 6px;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  border-radius: 8px;
+  padding: 0.4rem;
+  box-shadow: var(--nb-shadow);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 180px;
+}
+
+.mobileMoreMenuItem {
+  background: transparent;
+  border: none;
+  color: var(--nb-accent-text);
+  padding: 0.55rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.1s ease;
+}
+
+.mobileMoreMenuItem:hover {
+  background: var(--nb-soft);
+}
+
+.iconBtn {
+  background: transparent;
+  border: none;
+  color: #d1c7b7;
+  padding: 0.35rem;
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.iconBtn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.badgeDot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  background: #ef4444;
+  border-radius: 50%;
+}
+
+.cloudSyncStatus {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: #10b981;
+}
+
+.saveBtnDark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  font-weight: 650;
+  font-size: 0.88rem;
+  padding: 0.42rem 1.15rem;
+  border-radius: 20px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: all 0.15s ease;
+}
+
+.saveBtnDark:hover {
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  transform: translateY(-1px);
+}
+
+.saveBtnDark:active {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   SUBHEADER / SONG TITLE STRIP
+   -------------------------------------------------------------------------- */
+.songSubheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1.5rem;
+  background: var(--nb-lime);
+  border-bottom: var(--nb-border);
+}
+
+.songInfoLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.songIconCard {
+  width: 36px;
+  height: 36px;
+  background: #fbf5eb;
+  border: 1px solid #c49a45;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #381a03;
+  font-size: 1.1rem;
+}
+
+.songMainTitle {
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--nb-ink);
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.songSubmeta {
+  font-size: 0.78rem;
+  color: var(--nb-muted);
+  margin: 0.1rem 0 0;
+}
+
+.viewerControlsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.desktopViewerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.liveSyncAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--nb-lime-emphasis);
+  border: var(--nb-border);
+  border-radius: var(--nb-control-radius);
+  color: var(--nb-ink);
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+  font-weight: 750;
+  font-size: 0.82rem;
+  margin-right: 0.5rem;
+  box-shadow: 2px 2px 0 var(--nb-line);
+  white-space: nowrap;
+}
+
+.liveSyncAction:hover {
+  background: var(--nb-lime);
+}
+
+.liveSyncAction:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.mobileViewerMoreContainer {
+  display: none;
+  position: relative;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mobileFullScreenBtn {
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 6px;
+  color: #291a0a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.38rem 0.75rem;
+  min-height: 38px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.mobileFullScreenBtn:hover,
+.mobileFullScreenBtn:active {
+  background: #ffffff;
+  border-color: #c49a45;
+  color: #171717;
+}
+
+.viewerThreeDotBtn {
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 6px;
+  color: #291a0a;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.38rem 0.65rem;
+  min-height: 38px;
+  min-width: 38px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.viewerThreeDotBtn:hover,
+.viewerThreeDotBtn:active {
+  background: #ffffff;
+  border-color: #c49a45;
+  color: #171717;
+}
+
+.dropdownBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 998;
+}
+
+/* --------------------------------------------------------------------------
+   DESKTOP 3-COLUMN WORKSPACE
+   -------------------------------------------------------------------------- */
+.desktopEditorGrid {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr) 300px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #16110d;
+}
+
+.desktopEditorGrid.editorSidePanelsHidden {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+.editorSidePanelsHidden > :is(.leftPalettePanel, .rightControlPanel) {
+  display: none !important;
+}
+
+.editorSheetWidth {
+  display: flex;
+  align-self: flex-start;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  min-width: 100%;
+}
+
+/* --------------------------------------------------------------------------
+   LEFT COLUMN: CHORD PALETTE
+   -------------------------------------------------------------------------- */
+.leftPalettePanel {
+  background: var(--nb-surface);
+  border-right: 1px solid var(--nb-line);
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  gap: 0.85rem;
+  overflow-y: auto;
+}
+
+.paletteHeader {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fef3c7;
+  margin: 0;
+}
+
+.segmentedControl {
+  display: flex;
+  background: #130e0a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.segmentBtn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #a89e90;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.35rem 0.5rem;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.segmentBtnActive {
+  background: #f59e0b;
+  color: #291402;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+.keypadGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+}
+
+.keypadBtn {
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 8px;
+  color: #291a0a;
+  font-size: 0.95rem;
+  font-weight: 700;
+  padding: 0.55rem 0.25rem;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  transition: all 0.12s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.keypadBtn:hover {
+  background: #ffffff;
+  border-color: #c49a45;
+  transform: translateY(-1px);
+}
+
+.keypadBtn:active {
+  background: #fef3c7;
+  transform: translateY(1px);
+}
+
+.keypadBtnModifier {
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #f7eedc;
+}
+
+.paletteBottomActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.paletteTextBtn,
+.paletteClearBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 8px;
+  padding: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: #291a0a;
+  cursor: pointer;
+}
+
+.paletteClearBtn:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+/* --------------------------------------------------------------------------
+   CENTER COLUMN: PARCHMENT CHART PREVIEW
+   -------------------------------------------------------------------------- */
+.centerPreviewArea {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem 1rem;
+  overflow-y: auto;
+  overflow-x: auto;
+  background: var(--nb-soft);
+}
+
+/* Authentic cream parchment sheet */
+.parchmentContainer {
+  position: relative;
+  display: block;
+  width: 100% !important;
+  max-width: 1100px !important;
+  min-width: min(100%, 780px);
+  min-height: 520px;
+  background: #fcf8f0;
+  border: 1.5px solid #c49a45;
+  border-radius: 8px;
+  padding: 1.5rem 2.75rem 2rem 2.25rem;
+  color: #2b1805;
+  box-sizing: border-box;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 1px #d4af37;
+  transition: transform 0.15s ease;
+  margin: 0 auto;
+}
+
+/* Decorative inner gold border frame */
+.decorativeFrame {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  right: 7px;
+  bottom: 7px;
+  border: 0.75px solid #dcb96f;
+  border-radius: 5px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+/* Ornate corner filigrees */
+.filigreeCorner {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.topLeft {
+  top: 4px;
+  left: 4px;
+}
+
+.topRight {
+  top: 4px;
+  right: 4px;
+}
+
+.bottomLeft {
+  bottom: 4px;
+  left: 4px;
+}
+
+.bottomRight {
+  bottom: 4px;
+  right: 4px;
+}
+
+/* Chart Title & Inline Meter/BPM Badges */
+.chartHeader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.5rem;
+  width: 100%;
+}
+
+.chartHeaderMain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+}
+
+.chartHeaderLeftSpacer {
+  display: none;
+}
+
+.chartTitle {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  font-weight: 800;
+  color: #2b1805;
+  margin: 0;
+  text-align: center;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  justify-content: center;
+  gap: 0.65rem;
+  max-width: 100%;
+}
+
+.chartTitleText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inlineTimeSig {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #7a5624;
+  background: transparent;
+  border: none;
+  padding: 0 0.15rem;
+  letter-spacing: 0.02em;
+}
+
+.inlineBpm {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #8c6838;
+  background: transparent;
+  border: none;
+  padding: 0 0.15rem;
+  letter-spacing: 0.01em;
+}
+
+/* Inline Header Editing on Parchment Sheet */
+.editableChartHeader {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.editableChartTitle {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.45rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  color: #2b1805;
+  background: transparent;
+  border: 1px dashed rgba(196, 154, 69, 0.4);
+  border-radius: 6px;
+  padding: 0.2rem 0.65rem;
+  text-align: center;
+  outline: none;
+  min-width: 160px;
+  max-width: 90%;
+  transition: all 0.15s ease;
+}
+
+.editableChartTitle:hover {
+  background: rgba(255, 255, 255, 0.4);
+  border-color: #c49a45;
+}
+
+.editableChartTitle:focus {
+  background: #ffffff;
+  border: 1.5px solid #b45309;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+}
+
+.editableHeaderMetaGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.editableInlineKeyWrapper {
+  display: inline-flex;
+  align-items: center;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #7a5624;
+  background: rgba(196, 154, 69, 0.12);
+  border: 1px solid rgba(196, 154, 69, 0.4);
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+  transition: all 0.15s ease;
+}
+
+.editableInlineKeyWrapper:hover,
+.editableInlineKeyWrapper:focus-within {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: #b45309;
+}
+
+.editableInlineKeyInput {
+  width: 44px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: #5a3c10;
+  text-align: center;
+  font-family: inherit;
+}
+
+.editableInlineTimeSigInput {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #7a5624;
+  background: rgba(196, 154, 69, 0.12);
+  border: 1px solid rgba(196, 154, 69, 0.4);
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+  outline: none;
+  width: 48px;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.editableInlineTimeSigInput:hover,
+.editableInlineTimeSigInput:focus {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: #b45309;
+}
+
+.editableInlineBpmWrapper {
+  display: inline-flex;
+  align-items: center;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #8c6838;
+  background: rgba(196, 154, 69, 0.12);
+  border: 1px solid rgba(196, 154, 69, 0.4);
+  border-radius: 6px;
+  padding: 0.1rem 0.4rem;
+  transition: all 0.15s ease;
+}
+
+.editableInlineBpmWrapper:hover,
+.editableInlineBpmWrapper:focus-within {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: #b45309;
+}
+
+.tempoNoteIcon {
+  font-size: 1.05rem;
+  margin-right: 0.15rem;
+  color: #b45309;
+}
+
+.editableBpmInput {
+  width: 48px;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-size: 0.95rem;
+  font-weight: 750;
+  color: #5a3c10;
+  text-align: center;
+}
+
+.chartMetaPills {
+  display: none;
+}
+
+.metaPill {
+  display: none;
+}
+
+/* Musical Rows & Alignment */
+.chartBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.sectionRowGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.musicalLineRow {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineBadgeCol {
+  width: var(--badge-col-width, 105px);
+  min-width: var(--badge-col-width, 105px);
+  max-width: var(--badge-col-width, 105px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+  padding-right: clamp(2px, 0.4vw, 6px);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.chartBody[data-has-badges="false"] .lineBadgeCol,
+.fullScreenWrapper .chartBody[data-has-badges="false"] .lineBadgeCol {
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: none !important;
+}
+
+.sectionBadge {
+  display: inline-block;
+  padding: 0.18rem 0.65rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: #291402;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+}
+
+.lineBarsCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0;
+  font-family: inherit;
+  flex: 1 1 0px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineBarsRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineCueRow {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 1px 4px 3px 0;
+  box-sizing: border-box;
+}
+
+.lineBarsTrack {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineStartSeparator {
+  font-weight: 600;
+  color: #4a2808;
+  font-size: clamp(1.1rem, 1.8vw, 1.45rem);
+  margin-left: 0;
+  margin-right: clamp(4px, 0.6vw, 8px);
+  letter-spacing: -0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: clamp(14px, 1.8vw, 22px);
+  flex-shrink: 0;
+}
+
+.barSeparatorSymbol {
+  font-weight: 600;
+  color: #4a2808;
+  font-size: clamp(1.1rem, 1.8vw, 1.45rem);
+  margin: 0 clamp(4px, 0.6vw, 8px);
+  letter-spacing: -0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.clickableSeparator {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 3px;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.clickableSeparator:hover {
+  background: rgba(212, 175, 55, 0.25);
+  color: #92400e;
+  text-shadow: 0 0 6px rgba(212, 175, 55, 0.4);
+}
+
+/* --------------------------------------------------------------------------
+   MUSICAL REPEAT SIGNS & REPETITION SECTION STYLING (RED REPEAT BAR ONLY)
+   -------------------------------------------------------------------------- */
+.repeatSignWrapper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  vertical-align: middle;
+  line-height: 1;
+  color: #dc2626 !important;
+}
+
+.repeatSvg {
+  height: clamp(22px, 2.7vw, 30px);
+  width: auto;
+  color: #dc2626 !important;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+  shape-rendering: geometricPrecision;
+  filter: none;
+}
+
+.repeatLineStart {
+  color: #dc2626 !important;
+  margin-right: 0.35rem !important;
+}
+
+.repeatBarSeparator {
+  color: #dc2626 !important;
+  margin: 0 clamp(2px, 0.3vw, 5px) !important;
+}
+
+.fullScreenWrapper .repeatLineStart,
+.fullScreenWrapper .repeatBarSeparator,
+.viewerParchmentWrapper .repeatLineStart,
+.viewerParchmentWrapper .repeatBarSeparator,
+.mobileSectionCard .repeatLineStart,
+.mobileSectionCard .repeatBarSeparator {
+  color: #dc2626 !important;
+}
+
+/* Repetition Section Shaded Background - Highlight removed */
+.repeatLineCol {
+  background: transparent !important;
+  background-color: transparent !important;
+  padding: 0 !important;
+}
+
+.repeatLineSingle {
+  border-radius: 0 !important;
+}
+
+.repeatLineFirst {
+  border-radius: 0 !important;
+}
+
+.repeatLineMiddle {
+  border-radius: 0 !important;
+}
+
+.repeatLineLast {
+  border-radius: 0 !important;
+}
+
+.repeatTrackEndCol {
+  padding-right: 2px !important;
+}
+
+.barCell {
+  min-width: 0;
+  width: 100%;
+  height: clamp(32px, 3.8vw, 40px);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 clamp(6px, 0.8vw, 12px);
+  margin: 0 clamp(3px, 0.5vw, 6px);
+  border-radius: 4px;
+  background: transparent;
+  transition: all 0.1s ease;
+  white-space: nowrap;
+  flex: 1 1 0px;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.barCell .chordSymbolRoot {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.interactiveBarCell {
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.interactiveBarCell:hover {
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.interactiveBarCell:active {
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.chordPartWrapper {
+  display: inline-flex;
+  align-items: baseline;
+  transition: all 0.12s ease;
+  position: relative;
+}
+
+.interactiveChordPart {
+  cursor: pointer;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 5px;
+  user-select: none;
+}
+
+.interactiveChordPart:hover {
+  background: rgba(245, 158, 11, 0.18);
+  box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.35);
+}
+
+.activeChordItem {
+  background: rgba(245, 158, 11, 0.25) !important;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.6), 0 2px 6px rgba(0, 0, 0, 0.12) !important;
+  border-radius: 5px !important;
+}
+
+.editableBar {
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1.2px dashed rgba(196, 154, 69, 0.55);
+  border-radius: 6px;
+  margin: 0 clamp(3px, 0.5vw, 6px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.editableBar:hover {
+  background: rgba(254, 243, 199, 0.7);
+  border-color: #d97706;
+  border-style: dashed;
+}
+
+.selectedBarCell {
+  background: #fef9c3 !important;
+  border: 2px solid #d97706 !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35), 0 2px 4px rgba(0, 0, 0, 0.06) !important;
+  border-radius: 6px !important;
+  font-weight: 750;
+}
+
+.lineEndActions {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+  flex-shrink: 0;
+}
+
+.lineCueAnnotation {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+  font-style: italic;
+  font-weight: 750;
+  color: #4a2808;
+  background: transparent;
+  border: 1px solid rgba(74, 40, 8, 0.25);
+  border-radius: 6px;
+  padding: 0.18rem 0.48rem;
+  margin-left: 0;
+  white-space: nowrap;
+  user-select: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.lineCueAnnotation:hover {
+  background: rgba(74, 40, 8, 0.08);
+  border-color: #4a2808;
+  transform: translateY(-1px);
+}
+
+.addLineCueBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px dashed rgba(217, 119, 6, 0.6);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  opacity: 0.9;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.addLineCueBtn:hover {
+  opacity: 1;
+  background: #fde68a;
+  border-color: #d97706;
+  color: #78350f;
+  transform: translateY(-1px);
+}
+
+.clickableCue {
+  cursor: pointer;
+}
+
+.clickableCue:hover {
+  color: #991b1b;
+  text-decoration: underline;
+}
+
+@keyframes sectionFlashGlow {
+  0% {
+    background-color: rgba(245, 158, 11, 0.28);
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.5);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.sectionHighlighted {
+  animation: sectionFlashGlow 1.6s ease-out;
+  border-radius: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   CHORD SYMBOL TYPOGRAPHY (ACCIDENTALS & EXTENSIONS AS RAISED SUPERSCRIPT)
+   -------------------------------------------------------------------------- */
+.chordSymbolRoot {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  color: #2b1805;
+  line-height: 1;
+  position: relative;
+  white-space: nowrap;
+}
+
+.chordSingleItem {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.chordNote {
+  font-weight: 550;
+  line-height: 1;
+}
+
+.chordAccidental {
+  font-size: 0.9em;
+  font-weight: 500;
+  line-height: 1;
+  margin-left: 0.02em;
+}
+
+.chordMinor {
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 1;
+  margin-left: 0.03em;
+  color: inherit;
+}
+
+.chordPowerGroup {
+  display: inline-flex;
+  align-items: baseline;
+  vertical-align: super;
+  font-size: 0.68em;
+  font-weight: 500;
+  line-height: 0;
+  margin-left: 0.04em;
+  position: relative;
+  top: -0.28em;
+}
+
+.chordQuality {
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 0;
+}
+
+.chordExtension {
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 0;
+}
+
+.chordSubSlash {
+  font-size: 0.88em;
+  font-weight: 450;
+  opacity: 0.65;
+  margin: 0 0.22em;
+  color: #78350f;
+  line-height: 1;
+}
+
+.chordSlashGroup {
+  display: inline-flex;
+  align-items: baseline;
+  margin-left: 0.1em;
+}
+
+.chordSlash {
+  opacity: 0.75;
+  font-size: 0.9em;
+  margin: 0 0.05em;
+}
+
+.chordBassNote {
+  font-size: 0.88em;
+  font-weight: 550;
+}
+
+.chordSpecial {
+  color: #78716c;
+  font-weight: 500;
+}
+
+.chordBeats {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.9em;
+  letter-spacing: 0.22em;
+  opacity: 0.6;
+  margin-left: 0.35em;
+  margin-right: 0.15em;
+  color: inherit;
+  font-weight: 500;
+  vertical-align: baseline;
+  line-height: 1;
+  user-select: none;
+}
+
+.chordSubSpace {
+  display: inline-block;
+  width: clamp(8px, 1.2vw, 16px);
+  flex-shrink: 0;
+}
+
+.multiChordBarCell {
+  flex-grow: 1.4 !important;
+  min-width: 0 !important;
+}
+
+.denseMultiChordBarCell {
+  flex-grow: 2.1 !important;
+  min-width: 0 !important;
+}
+
+.multiChordBar {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: clamp(1.5px, 0.35vw, 4px) !important;
+  font-size: 0.88em !important;
+}
+
+.denseMultiChordBar {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: clamp(1px, 0.2vw, 2.5px) !important;
+  font-size: 0.78em !important;
+  letter-spacing: -0.025em !important;
+}
+
+@media screen {
+  .readingSheet .musicalLineRow:has(.lineCueRow) {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .readingSheet .musicalLineRow:has(.lineCueRow) > .lineBarsCol {
+    display: contents !important;
+  }
+
+  .readingSheet .musicalLineRow:has(.lineCueRow) > .lineBadgeCol {
+    grid-area: 1 / 1;
+  }
+
+  .readingSheet .musicalLineRow:has(.lineCueRow) .lineBarsRow {
+    grid-area: 1 / 2;
+  }
+
+  .readingSheet .musicalLineRow:has(.lineCueRow) .lineCueRow {
+    grid-area: 2 / 2;
+  }
+
+  .readingSheet .lineCueRow .lineCueAnnotation {
+    font-size: clamp(0.64rem, 1.65vw, 0.82rem);
+    font-style: normal;
+    line-height: 1.2;
+    color: #633606;
+    background: #ffebad;
+    border-color: #d38b23;
+    padding: 0.12rem 0.35rem;
+  }
+
+  .readingSheet .lineCueRow .lineCueAnnotation:is(:hover, :focus-visible) {
+    color: #492500;
+    background: #ffdc77;
+    border-color: #a9600c;
+  }
+
+  .readingSheet .lineBarsRow .lineBarsTrack {
+    min-width: min-content !important;
+    max-width: none !important;
+  }
+
+  .readingSheet .lineBarsTrack .barCell {
+    width: auto !important;
+    min-width: max-content !important;
+    padding-inline: 2px !important;
+  }
+
+  .readingSheet .lineBarsTrack .barCell .chordSymbolRoot {
+    width: max-content;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
+  .fullScreenWrapper .readingSheet .lineTextContent,
+  .viewerParchmentWrapper .readingSheet .lineTextContent {
+    font-size: clamp(0.64rem, 2vw, 1.15rem) !important;
+    letter-spacing: normal !important;
+  }
+}
+
+@media screen and (min-width: 769px) {
+  .editableBar:has(> .multiChordBar:not(.denseMultiChordBar)) {
+    flex-grow: 1.65 !important;
+    padding-inline: 0.25rem;
+  }
+
+  .editableBar > .chordSymbolRoot.multiChordBar:not(.denseMultiChordBar) {
+    font-size: clamp(1.05rem, 1.55vw, 1.4rem) !important;
+    gap: 0.12em !important;
+  }
+
+  .editableBar > .multiChordBar:not(.denseMultiChordBar) .chordSubSlash {
+    margin-inline: 0.06em;
+  }
+}
+
+.deleteLineBtn {
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  margin-left: 0;
+  opacity: 0.9;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.deleteLineBtn:hover {
+  opacity: 1;
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+  transform: translateY(-1px);
+}
+
+.mobileDeleteLineBtn {
+  background: rgba(220, 38, 38, 0.12);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #dc2626;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0.45rem;
+  border-radius: 6px;
+  margin-left: auto;
+  opacity: 0.85;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mobileDeleteLineBtn:hover {
+  opacity: 1;
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+}
+
+.sectionAddLineRow {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  margin-top: 0.4rem;
+  margin-bottom: 0.8rem;
+  padding-left: 0.25rem;
+}
+
+.sheetAddLineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #fef3c7;
+  border: 1.5px solid #d97706;
+  color: #78350f;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  padding: 0.28rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.sheetAddLineBtn:hover {
+  background: #fde68a;
+  border-color: #b45309;
+  color: #451a03;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(217, 119, 6, 0.2);
+}
+
+.sheetAddTextLineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(254, 243, 199, 0.75);
+  border: 1.5px dashed #d97706;
+  color: #78350f;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 750;
+  padding: 0.28rem 0.8rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.sheetAddTextLineBtn:hover {
+  background: #fef3c7;
+  border-style: solid;
+  border-color: #b45309;
+  color: #451a03;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 6px rgba(217, 119, 6, 0.15);
+}
+
+.lineTextCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 0;
+  font-family: inherit;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineTextRow {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 1px 0;
+  box-sizing: border-box;
+}
+
+.lineTextBody {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding-left: 0;
+}
+
+.lineTextInputWrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: 100%;
+  max-width: 100%;
+  background: transparent;
+  border: 1px dashed rgba(180, 83, 9, 0.25);
+  border-radius: 4px;
+  padding: 0.15rem 0.4rem;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.lineTextInputWrapper:focus-within {
+  background: rgba(255, 255, 255, 0.7);
+  border-style: solid;
+  border-color: #b45309;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.15);
+}
+
+.lineTextIcon {
+  display: none !important;
+}
+
+.lineTextInput {
+  flex: 1 1 auto;
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: clamp(0.74rem, 1.05vw, 0.85rem);
+  font-weight: 650;
+  font-style: italic;
+  color: #3b2010;
+  outline: none;
+  padding: 0;
+  margin: 0;
+  min-width: 100px;
+}
+
+.lineTextInput::placeholder {
+  color: #a89078;
+  font-style: italic;
+  font-weight: 450;
+}
+
+.lineTextDisplay {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: transparent !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lineTextContent {
+  font-family: inherit;
+  font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+  font-weight: 600;
+  font-style: italic;
+  color: #2b1805;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  max-width: 100%;
+}
+
+.convertLineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  color: #92400e;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 5px;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.convertLineBtn:hover {
+  background: rgba(217, 119, 6, 0.2);
+  border-color: #d97706;
+  color: #78350f;
+  transform: translateY(-1px);
+}
+
+.barPresetAddLineBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: #f59e0b;
+  border: 1px solid #d97706;
+  color: #1c1402;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0.45rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  margin-bottom: 0.65rem;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 4px rgba(245, 158, 11, 0.25);
+}
+
+.barPresetAddLineBtn:hover:not(:disabled) {
+  background: #fbbf24;
+  border-color: #b45309;
+  transform: translateY(-1px);
+}
+
+.barPresetAddLineBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.addSubsectionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #ffffff;
+  border: 1px solid #d4af37;
+  color: #3b1d06;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.addSubsectionBtn:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+}
+
+.mobileUndoRedoBtn {
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 14px;
+  color: #291a0a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  transition: all 0.12s ease;
+}
+
+.mobileUndoRedoBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.mobileUndoRedoBtn:not(:disabled):hover {
+  background: #ffffff;
+  border-color: #d4af37;
+}
+
+.barGroupChunk {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-wrap: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   RIGHT COLUMN: SECTION & BAR CONTROLS
+   -------------------------------------------------------------------------- */
+.rightControlPanel {
+  background: var(--nb-surface);
+  border-left: 1px solid var(--nb-line);
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  gap: 0.85rem;
+  overflow-y: auto;
+}
+
+.controlCard {
+  background: #251e18;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  overflow: visible;
+  position: relative;
+}
+
+.controlCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #fef3c7;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.controlCardBody {
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fieldLabel {
+  font-size: 0.78rem;
+  color: #bfb5a6;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  display: block;
+}
+
+.songTitleInput {
+  width: 100%;
+  box-sizing: border-box;
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  color: #fef3c7;
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+  margin-bottom: 0.65rem;
+  transition: border-color 0.15s ease;
+}
+
+.songTitleInput:focus {
+  border-color: #d4af37;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.2);
+}
+
+.songMetaRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.25fr;
+  gap: 0.45rem;
+  width: 100%;
+}
+
+.songMetaCol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.metaSelect {
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.35rem 0.35rem;
+  color: #fef3c7;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.metaSelect:focus {
+  border-color: #d4af37;
+}
+
+.metaInput {
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.35rem 0.45rem;
+  color: #fef3c7;
+  font-size: 0.8rem;
+  font-weight: 600;
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.metaInput:focus {
+  border-color: #d4af37;
+  box-shadow: 0 0 0 1px #d4af37;
+}
+
+.bpmStepper {
+  display: flex;
+  align-items: center;
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  overflow: hidden;
+  height: 29px;
+}
+
+.stepBtnSmall {
+  background: transparent;
+  border: none;
+  color: #f59e0b;
+  font-weight: 700;
+  font-size: 0.95rem;
+  padding: 0 0.45rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  transition: background 0.1s ease;
+}
+
+.stepBtnSmall:hover {
+  background: rgba(245, 158, 11, 0.2);
+}
+
+.bpmSidebarInput {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  color: #fef3c7;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  padding: 0;
+}
+
+.sectionNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sectionNameInput {
+  flex: 1;
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  color: #ffffff;
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.sectionNameInput:focus {
+  border-color: #d4af37;
+}
+
+.colorPickerTrigger {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--nb-line);
+  cursor: pointer;
+  box-shadow: none;
+  position: relative;
+}
+
+.colorPaletteDropdown {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  background: #251e18;
+  border: 1.5px solid #d4af37;
+  border-radius: 8px;
+  padding: 0.55rem;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  z-index: 9999;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.85);
+  width: max-content;
+}
+
+.colorPaletteOption {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+.colorPaletteOption:hover {
+  transform: scale(1.15);
+}
+
+/* Bar Preset Buttons */
+.barPresetRow {
+  display: flex;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+
+.barPresetBtn {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #fef3c7;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.4rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.barPresetBtn:not(:disabled):hover {
+  background: rgba(212, 175, 55, 0.15);
+  border-color: #d4af37;
+  color: #ffffff;
+}
+
+.activeBarPresetBtn {
+  background: rgba(245, 158, 11, 0.25) !important;
+  border-color: #f59e0b !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+}
+
+/* Bar Editor Row */
+.barEditorRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.numberStepper {
+  display: flex;
+  align-items: center;
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 0.15rem;
+}
+
+.stepBtn {
+  background: transparent;
+  border: none;
+  color: #fef3c7;
+  padding: 0.25rem 0.55rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.stepValue {
+  padding: 0 0.5rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #fef3c7;
+}
+
+.separatorSelect {
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #fef3c7;
+  padding: 0.4rem 0.65rem;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+
+.repeatControlRow {
+  display: flex;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+
+.repeatToggleBtn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 6px;
+  color: var(--nb-accent-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.45rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.repeatToggleBtn:not(:disabled):hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-ink);
+}
+
+.activeRepeatBtn {
+  background: rgba(245, 158, 11, 0.25) !important;
+  border-color: #f59e0b !important;
+  color: #fbbf24 !important;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.35);
+}
+
+.addBarBtn {
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 6px;
+  color: #291a0a;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 0.45rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: all 0.12s ease;
+}
+
+.addBarBtn:hover {
+  background: #ffffff;
+  border-color: #d4af37;
+}
+
+.primaryAddLineBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  background: var(--nb-lime);
+  border: var(--nb-control-border);
+  color: var(--nb-on-accent);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.4rem 0.85rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 2px 2px 0 var(--nb-control-line);
+}
+
+.primaryAddLineBtn:hover:not(:disabled) {
+  border-color: var(--nb-line);
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0 var(--nb-control-line);
+}
+
+.primaryAddLineBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Section Operations Grid */
+.operationsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+
+.opBtn {
+  background: var(--nb-lime-wash);
+  border: var(--nb-control-border);
+  border-radius: 6px;
+  color: var(--nb-ink);
+  font-size: 0.76rem;
+  font-weight: 650;
+  padding: 0.5rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.opBtn:hover:not(:disabled) {
+  background: var(--nb-lime-emphasis);
+}
+
+.opBtnDestructive {
+  background: var(--nb-surface);
+  border-color: var(--nb-danger-text);
+  color: var(--nb-danger-text);
+}
+
+.opBtnDestructive:hover:not(:disabled) {
+  background: var(--nb-error);
+  color: var(--nb-on-accent);
+}
+
+.opBtn:disabled {
+  background: var(--nb-surface);
+  border-style: dashed;
+  color: var(--nb-muted);
+  cursor: not-allowed;
+}
+
+/* --------------------------------------------------------------------------
+   BOTTOM TOOLBAR (DESKTOP)
+   -------------------------------------------------------------------------- */
+.bottomToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 1.5rem;
+  background: var(--nb-surface);
+  border-top: 1px solid var(--nb-line);
+  min-height: 48px;
+}
+
+.toolbarLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 0.5rem;
+}
+
+.zoomControls {
+  display: flex;
+  align-items: center;
+  background: #28201a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 0.15rem;
+}
+
+.zoomBtn {
+  min-width: 2rem;
+  min-height: 2rem;
+  background: var(--nb-lime);
+  border: 2px solid var(--nb-line);
+  border-radius: 4px;
+  color: var(--nb-ink);
+  padding: 0.2rem 0.45rem;
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.zoomBtn:hover {
+  background: var(--nb-lime-emphasis);
+}
+
+.zoomBtn:active {
+  transform: translate(1px, 1px);
+}
+
+.zoomValue {
+  padding: 0 0.55rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--nb-ink);
+}
+
+.toolbarRight {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fitBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #fbf5eb;
+  border: 1px solid #dcd1be;
+  border-radius: 6px;
+  color: #291a0a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.38rem 0.75rem;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.fitBtn:hover {
+  background: #ffffff;
+  border-color: #d4af37;
+}
+
+.keyPreviewDialog[open] {
+  width: min(78rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+.keyPreviewControls,
+.keyPreviewControls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.keyPreviewControls {
+  margin-bottom: 0.85rem;
+}
+
+.keyPreviewControls select {
+  border: 1px solid #ffffff40;
+  border-radius: 0.35rem;
+  background: #25222b;
+  color: #fff;
+  padding: 0.4rem 0.6rem;
+}
+
+.keyPreviewColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.keyPreviewColumns > section {
+  overflow: auto;
+}
+
+.keyPreviewColumns h3 {
+  color: #fbbf24;
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 640px) {
+  .keyPreviewColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   MOBILE EDITOR LAYOUT (PHONES & TABLETS)
+   -------------------------------------------------------------------------- */
+.mobileEditorLayout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #17120e;
+  overflow: hidden;
+}
+
+.mobileHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.65rem;
+  background: #231a12;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
+  gap: 0.35rem;
+  width: 100%;
+  box-sizing: border-box;
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.mobileHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.mobileHeaderLeft .brandLogoImg {
+  height: 22px;
+  max-width: 80px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.mobileWaveLogo {
+  color: #f59e0b;
+}
+
+.mobileSongTitleText {
+  font-size: 0.85rem;
+  font-weight: 750;
+  color: #fef3c7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mobileHeaderRight {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  position: relative;
+  margin-left: auto;
+}
+
+.mobileHeaderRight .topBarToolBtn {
+  padding: 0.22rem 0.38rem;
+  font-size: 0.78rem;
+  min-width: 24px;
+  flex-shrink: 0;
+}
+
+.mobileHeaderRight .mobileKeypadToggleBtn {
+  padding: 0.25rem 0.45rem;
+  font-size: 0.74rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mobileHeaderRight .saveBtnDark {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.76rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mobileHeaderMoreBtn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  font-size: 1.25rem !important;
+  line-height: 1 !important;
+  color: #fef3c7 !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid rgba(212, 175, 55, 0.35) !important;
+  border-radius: 6px !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  transition: all 0.15s ease !important;
+}
+
+.mobileHeaderMoreBtn:hover,
+.mobileHeaderMoreBtn:active {
+  background: rgba(212, 175, 55, 0.2) !important;
+  border-color: #d4af37 !important;
+}
+
+.mobileScrollArea {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding-bottom: calc(400px + env(safe-area-inset-bottom, 0px)); /* Leave ample room for docked bottom keypad */
+  scroll-padding-bottom: calc(400px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Mobile Song Details Card */
+.mobileSongCard {
+  background: #fcf8f0;
+  border: 1px solid #d4af37;
+  border-radius: 12px;
+  padding: 0.85rem;
+  color: #2b1805;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mobileTitleInputRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #ffffff;
+  border: 1px solid #dcd1be;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+}
+
+.mobileTitleInput {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #2b1805;
+  background: transparent;
+}
+
+.mobileMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.mobileMetaInputWrapper {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dcd1be;
+  border-radius: 18px;
+  padding: 0.32rem 0.55rem;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mobileMetaInputWrapper:focus-within {
+  border-color: #c49a45;
+  box-shadow: 0 0 0 2px rgba(196, 154, 69, 0.2);
+}
+
+.metaPrefix {
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #4a2f13;
+  white-space: nowrap;
+}
+
+.mobileMetaInput {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: #2b1805;
+  outline: none;
+  padding: 0;
+  font-family: inherit;
+}
+
+.mobileMetaSelect {
+  background: #ffffff;
+  border: 1px solid #dcd1be;
+  border-radius: 18px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2b1805;
+  outline: none;
+}
+
+/* Mobile Section Card */
+.mobileSectionCard {
+  background: #fcf8f0;
+  border: 1px solid #e0d5c1;
+  border-radius: 12px;
+  padding: 0.95rem;
+  color: #2b1805;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: visible;
+  position: relative;
+}
+
+.mobileBarsScrollRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 0;
+  width: 100%;
+}
+
+.mobileSectionCard .barCell {
+  min-width: clamp(54px, 13vw, 84px) !important;
+  width: auto !important;
+  height: 48px !important;
+  padding: 0 clamp(10px, 2.2vw, 16px) !important;
+  margin: 0 clamp(4px, 1vw, 8px) !important;
+  border-radius: 8px !important;
+  background: rgba(245, 158, 11, 0.06) !important;
+  border: 1.5px dashed rgba(196, 154, 69, 0.45) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  flex: 1 0 auto !important;
+  box-sizing: border-box !important;
+  cursor: pointer !important;
+  transition: all 0.12s ease !important;
+  overflow: visible !important;
+}
+
+.mobileSectionCard .barCell .chordSymbolRoot {
+  width: auto !important;
+  max-width: 100% !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+.mobileSectionCard .barCell.selectedBarCell {
+  background: #fef3c7 !important;
+  border: 2.5px solid #d97706 !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35) !important;
+}
+
+.mobileSectionCard .chordSymbolRoot {
+  font-size: 1.25rem !important;
+  font-weight: 550 !important;
+  color: #2b1805 !important;
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+.mobileSectionCard .chordSymbolRoot.multiChordBar {
+  font-size: 1.05rem !important;
+  gap: clamp(4px, 0.9vw, 8px) !important;
+}
+
+.mobileSectionCard .chordSymbolRoot.denseMultiChordBar {
+  font-size: 0.92rem !important;
+  gap: clamp(3px, 0.7vw, 6px) !important;
+}
+
+.mobileSectionCard .chordSubSlash {
+  font-size: 0.95em !important;
+  margin: 0 0.22em !important;
+  opacity: 0.7 !important;
+}
+
+.mobileSectionCard .barSeparatorSymbol,
+.mobileSectionCard .lineStartSeparator {
+  font-size: 1.35rem !important;
+  font-weight: 600 !important;
+  margin: 0 clamp(5px, 1.2vw, 9px) !important;
+  color: #3b1d06 !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.mobileSectionCard .sectionBadge {
+  font-size: 0.85rem !important;
+  padding: 0.35rem 0.75rem !important;
+  border-radius: 14px !important;
+  font-weight: 750 !important;
+}
+
+.inlineSectionNameInput {
+  background: transparent;
+  border: none;
+  color: #291402;
+  font-weight: 750;
+  font-size: 0.85rem;
+  font-family: inherit;
+  padding: 0;
+  margin: 0;
+  min-width: 50px;
+  max-width: 140px;
+  outline: none;
+}
+
+.inlineSectionNameInput:focus {
+  outline: 1px dashed rgba(43, 20, 2, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.inlineSubsectionCueInput {
+  background: transparent;
+  border: none;
+  color: #291402;
+  font-weight: 700;
+  font-size: 0.72rem;
+  font-family: inherit;
+  padding: 0;
+  margin: 0;
+  min-width: 40px;
+  max-width: 110px;
+  outline: none;
+}
+
+.inlineSubsectionCueInput:focus {
+  outline: 1px dashed rgba(43, 20, 2, 0.45);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.mobileSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mobileSectionActions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mobileIconBtn {
+  background: transparent;
+  border: none;
+  color: #573312;
+  padding: 0.25rem 0.35rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+/* Mobile Line Bars Selection Strip */
+.mobileLineBarsStrip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #e6d7bf;
+}
+
+.mobileBarChoiceBtn {
+  background: #ffffff;
+  border: 1px solid #dcd1be;
+  border-radius: 14px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #2b1805;
+  cursor: pointer;
+}
+
+.mobileBarChoiceActive {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #291402;
+}
+
+.mobileNextLineBtn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: linear-gradient(135deg, #3b1d06 0%, #2b1402 100%);
+  border: 1px solid #d4af37;
+  color: #fef3c7;
+  font-weight: 700;
+  font-size: 0.76rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+/* Mobile Global Actions (Add Line / Add Section) */
+.mobileGlobalRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+
+.mobileAddSectionBtn {
+  flex: 1;
+  background: #ffffff;
+  border: 1.5px solid #d4af37;
+  border-radius: 20px;
+  padding: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #3b1d06;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+/* Docked Bottom Mobile Keypad */
+.dockedMobileKeypad {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #231a12;
+  border-top: 1.5px solid #d4af37;
+  padding: 0.65rem 0.75rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  max-width: 860px;
+  margin: 0 auto;
+  border-radius: 14px 14px 0 0;
+}
+
+.dockedMobileKeypad .keypadBtn {
+  min-height: 44px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  border-radius: 8px;
+}
+
+.dockedMobileKeypad .keypadBtnModifier {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.mobileKeypadTabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mobileKeypadTab {
+  flex: 1;
+  background: #17120e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #bfb5a6;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.35rem;
+  border-radius: 16px;
+  cursor: pointer;
+}
+
+.mobileKeypadTabActive {
+  background: #f59e0b;
+  border-color: #d97706;
+  color: #291402;
+}
+
+.mobileKeypadBottomBar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.mobileDelBarBtn {
+  background: #fef2f2;
+  border: 1px solid #f87171;
+  color: #991b1b;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.65rem;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.mobileAdd2BarsBtn {
+  background: #fbf5eb;
+  border: 1px solid #d4af37;
+  color: #3b1d06;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.35rem 0.65rem;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   PIANO VOICING POPUP MODAL
+   -------------------------------------------------------------------------- */
+.voicingModal {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 8px;
+  background: var(--nb-surface);
+  border: 1.5px solid var(--nb-line);
+  border-radius: 10px;
+  padding: 0.75rem;
+  box-shadow: var(--nb-shadow);
+  z-index: 99999 !important;
+  width: 296px;
+  max-width: min(296px, calc(100vw - 24px));
+  overflow: auto;
+  pointer-events: auto;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.voicingHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+
+.voicingChordTitle {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--nb-ink);
+}
+
+.voicingChordNotes {
+  font-size: 0.78rem;
+  color: var(--nb-muted);
+}
+
+.voicingCloseBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-ink);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.miniPianoContainer {
+  background: #17120e;
+  border-radius: 6px;
+  padding: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.miniPianoSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pianoKeyWhite {
+  fill: #faf8f5;
+  stroke: #44403c;
+  stroke-width: 0.8;
+}
+
+.pianoKeyActiveWhite {
+  fill: #fef08a;
+  stroke: #b45309;
+  stroke-width: 1.5;
+}
+
+.pianoKeyBlack {
+  fill: #292524;
+  stroke: #1c1917;
+}
+
+.pianoKeyActiveBlack {
+  fill: #d97706;
+  stroke: #78350f;
+}
+
+.voicingMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.74rem;
+  color: var(--nb-ink);
+  margin-top: 0.4rem;
+}
+
+.voicingInstrumentSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  background: var(--nb-soft);
+  border: var(--nb-control-border);
+  border-radius: 7px;
+  padding: 0.18rem;
+  margin-bottom: 0.5rem;
+}
+
+.voicingSwitchBtn {
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  color: var(--nb-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.28rem 0.5rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.voicingSwitchBtnActive {
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+}
+
+.voicingCapoNote {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: 0.72rem;
+  color: var(--nb-ink);
+}
+
+.voicingConcertNotes {
+  font-size: 0.69rem;
+  color: var(--nb-muted);
+}
+
+.miniGuitarContainer {
+  background: #17120e;
+  border-radius: 6px;
+  padding: 0.45rem 0.4rem 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.voicingBody :is(.miniGuitarContainer, .miniPianoContainer) {
+  background: var(--nb-lime-wash);
+  border: var(--nb-control-border);
+}
+
+.voicingBody .miniGuitarContainer {
+  --fretboard-ink: var(--nb-ink);
+  --fretboard-grid: var(--nb-control-line);
+  --fretboard-label: var(--nb-muted);
+  --fretboard-accent: var(--nb-accent-text);
+}
+
+.miniGuitarSvg {
+  width: 100%;
+  max-width: 195px;
+  height: auto;
+  display: block;
+}
+
+.voicingAltRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+  width: 100%;
+  padding: 0.2rem;
+  background: var(--nb-soft);
+  border-radius: 5px;
+}
+
+.voicingAltBtn {
+  background: var(--nb-surface);
+  border: var(--nb-control-border);
+  color: var(--nb-ink);
+  border-radius: 5px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.voicingAltLabel {
+  font-size: 0.7rem;
+  color: var(--nb-ink);
+}
+
+.voicingUnavailable {
+  padding: 1.1rem 0.6rem;
+  text-align: center;
+  font-size: 0.78rem;
+  background: var(--nb-surface);
+  border-radius: 5px;
+  color: var(--nb-ink);
+}
+
+.barEventsRow {
+  display: grid;
+  width: 100%;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.barEventCell {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.barEventBeatTag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #92400e;
+  opacity: 0.72;
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   FULL SCREEN VIEWER STYLES
+   -------------------------------------------------------------------------- */
+.fullScreenWrapper {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: #17120e;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 0 clamp(0.35rem, 1vw, 0.75rem) clamp(0.4rem, 0.9vw, 0.6rem);
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fullScreenParchmentWrapper {
+  width: 100%;
+  max-width: 1200px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-height: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0 auto;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.viewerParchmentWrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-height: 100%;
+  height: auto;
+}
+
+.fullScreenWrapper .parchmentContainer {
+  width: 100% !important;
+  max-width: 1200px !important;
+  min-width: 0 !important;
+  min-height: 100% !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: clamp(0.85rem, 2vw, 1.75rem) clamp(1rem, 2vw, 2.25rem) !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+}
+
+.viewerParchmentWrapper .parchmentContainer {
+  width: 100% !important;
+  max-width: 1200px !important;
+  min-width: 0 !important;
+  min-height: 100% !important;
+  height: auto !important;
+  margin: 0 auto !important;
+  flex: 0 0 auto !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: clamp(0.85rem, 2vw, 1.75rem) clamp(1rem, 2vw, 2.25rem) !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+}
+
+.fullScreenWrapper .chartTitle,
+.viewerParchmentWrapper .chartTitle {
+  font-size: clamp(1.2rem, 3.2vw, 2.4rem) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: clamp(0.3rem, 1vw, 0.8rem) !important;
+}
+
+.fullScreenWrapper .inlineTimeSig,
+.fullScreenWrapper .inlineBpm,
+.viewerParchmentWrapper .inlineTimeSig,
+.viewerParchmentWrapper .inlineBpm {
+  font-size: clamp(0.75rem, 1.8vw, 1.2rem) !important;
+}
+
+/* Full screen & desktop viewer musical line: natural musical flow with aligned bars and full badges */
+.fullScreenWrapper .chartBody,
+.fullScreenWrapper .sectionRowGroup,
+.fullScreenWrapper .musicalLineRow,
+.viewerParchmentWrapper .chartBody,
+.viewerParchmentWrapper .sectionRowGroup,
+.viewerParchmentWrapper .musicalLineRow {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .musicalLineRow,
+.viewerParchmentWrapper .musicalLineRow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
+}
+
+.fullScreenWrapper .lineBadgeCol,
+.viewerParchmentWrapper .lineBadgeCol {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  width: var(--badge-col-width, 105px) !important;
+  min-width: var(--badge-col-width, 105px) !important;
+  max-width: var(--badge-col-width, 105px) !important;
+  flex-shrink: 0 !important;
+  text-align: right !important;
+  padding: 0 0.45rem 0 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .sectionBadge,
+.viewerParchmentWrapper .sectionBadge {
+  font-size: clamp(0.78rem, 1vw, 0.92rem) !important;
+  padding: 0.18rem 0.65rem !important;
+  white-space: nowrap !important;
+  max-width: none !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+.fullScreenWrapper .lineBarsCol,
+.viewerParchmentWrapper .lineBarsCol {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: center !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineBarsRow,
+.viewerParchmentWrapper .lineBarsRow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  gap: 0 !important;
+  justify-content: flex-start !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineCueRow,
+.viewerParchmentWrapper .lineCueRow {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  padding: 1px 4px 3px 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineTextCol,
+.viewerParchmentWrapper .lineTextCol {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: stretch !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  gap: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineTextRow,
+.viewerParchmentWrapper .lineTextRow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  min-height: 24px !important;
+  padding: 1px 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineTextBody,
+.viewerParchmentWrapper .lineTextBody {
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  padding-left: 0 !important;
+}
+
+.fullScreenWrapper .lineTextDisplay,
+.viewerParchmentWrapper .lineTextDisplay {
+  display: flex !important;
+  align-items: center !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .lineTextContent,
+.viewerParchmentWrapper .lineTextContent {
+  font-size: clamp(0.78rem, 2.2vw, 1.7rem) !important;
+  font-weight: 600 !important;
+  font-style: italic !important;
+  color: #2b1805 !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1.15 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  max-width: 100% !important;
+}
+
+.fullScreenWrapper .lineTextContent {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}
+
+.fullScreenWrapper .lineBarsTrack,
+.viewerParchmentWrapper .lineBarsTrack {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  gap: 0 !important;
+}
+
+.fullScreenWrapper .barCell,
+.viewerParchmentWrapper .barCell {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 1 1 0px !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+  height: clamp(30px, 3.6vw, 46px) !important;
+  padding: 0 clamp(1px, 0.4vw, 5px) !important;
+  box-sizing: border-box !important;
+}
+
+.fullScreenWrapper .chordSymbolRoot,
+.viewerParchmentWrapper .chordSymbolRoot,
+.fullScreenWrapper .lineTextContent,
+.viewerParchmentWrapper .lineTextContent {
+  font-size: clamp(0.78rem, 2.2vw, 1.7rem) !important;
+  line-height: 1.15 !important;
+}
+
+.fullScreenWrapper .chordSymbolRoot,
+.viewerParchmentWrapper .chordSymbolRoot {
+  white-space: nowrap !important;
+  font-weight: 550 !important;
+}
+
+.fullScreenWrapper .lineStartSeparator,
+.fullScreenWrapper .barSeparatorSymbol,
+.viewerParchmentWrapper .lineStartSeparator,
+.viewerParchmentWrapper .barSeparatorSymbol {
+  font-size: clamp(0.78rem, 2.2vw, 1.7rem) !important;
+  margin: 0 clamp(3px, 0.5vw, 6px) !important;
+  flex-shrink: 0 !important;
+}
+
+.fullScreenWrapper .lineStartSeparator,
+.viewerParchmentWrapper .lineStartSeparator {
+  min-width: clamp(14px, 1.8vw, 22px) !important;
+  margin-left: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+}
+
+
+
+/* ==========================================================================
+   RESPONSIVE DEVICE LAYOUT: PHONES & SMALL TABLETS
+   Fixes cut-off chords on narrow screens and scales gracefully by screen size
+   ========================================================================== */
+@media (max-width: 768px) {
+  .desktopTopBar {
+    min-height: 40px !important;
+    padding: 0.35rem 0.65rem !important;
+    gap: 0.4rem !important;
+  }
+
+  .breadcrumbGroup {
+    font-size: 0.76rem !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+    min-width: 0 !important;
+    flex: 1 !important;
+  }
+
+  .breadcrumbActive {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .songSubheader {
+    padding: 0.65rem 0.75rem !important;
+    gap: 0.6rem !important;
+  }
+
+  .dockedMobileKeypad {
+    max-width: 100% !important;
+    border-radius: 0 !important;
+  }
+
+  .desktopViewerActions {
+    display: none !important;
+  }
+
+  .mobileViewerMoreContainer {
+    display: flex !important;
+    align-items: stretch;
+    gap: 0.4rem;
+    width: 100%;
+  }
+
+  .mobileFullScreenBtn {
+    flex: 1;
+    min-height: 38px;
+  }
+
+  .viewerThreeDotBtn {
+    min-height: 38px;
+  }
+
+  /* Hide Edit Chart + Bookmark star from header on mobile — they live in the 3-dot menu */
+  .desktopOnlyAction {
+    display: none !important;
+  }
+
+  .viewerControlsRow {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+    align-items: stretch !important;
+  }
+
+  .viewerControlsRow > .fitBtn,
+  .viewerControlsRow > .numberStepper {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .viewerControlsRow > .numberStepper {
+    justify-content: space-between;
+  }
+
+  .parchmentContainer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 1.25rem 0.45rem 1.75rem !important;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
+  }
+
+  .parchmentContainer:not(.cleanPrintSheet) {
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+  }
+
+  .fullScreenWrapper {
+    background: #fcf8f0 !important;
+    padding: 0.35rem !important;
+    overflow-x: auto !important;
+  }
+
+  .fullScreenToolbar {
+    padding: 0.3rem 0.55rem !important;
+    gap: 0.35rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .fullScreenToolbarGroup {
+    gap: 0.3rem !important;
+  }
+
+  .fullScreenToolBtn,
+  .fullScreenSaveBtn,
+  .fullScreenExitBtnInline {
+    padding: 0.28rem 0.55rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 14px !important;
+  }
+
+  .fullScreenZoomVal {
+    font-size: 0.75rem !important;
+    min-width: 30px !important;
+  }
+
+  .fullScreenExitBtn {
+    display: none !important;
+  }
+
+  .fullScreenExitLabel {
+    display: none !important;
+  }
+
+  .fullScreenExitIcon {
+    font-size: 0.95rem !important;
+    line-height: 1 !important;
+  }
+
+  .fullScreenWrapper .chartHeader {
+    padding-right: 0.5rem !important;
+  }
+
+  .fullScreenWrapper {
+    background: #17120e !important;
+    padding: 0.35rem 0.35rem 0.45rem !important;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+
+  .fullScreenToolbar {
+    padding: 0.3rem 0.55rem !important;
+    gap: 0.35rem !important;
+    margin-bottom: 0.35rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .fullScreenWrapper .parchmentContainer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 100% !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    padding: 0.85rem 0.35rem 1.25rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .viewerParchmentWrapper .parchmentContainer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 100% !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    padding: 0.85rem 0.35rem 1.25rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .parchmentContainer:not(.cleanPrintSheet),
+  .viewerParchmentWrapper .parchmentContainer:not(.cleanPrintSheet) {
+    padding-left: 0.45rem !important;
+    padding-right: 0.45rem !important;
+  }
+
+  /* Section badge and all bars MUST be on the same row on all devices (including full screen mode on phones) */
+  .fullScreenWrapper .chartBody,
+  .chartBody {
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+  }
+
+  .fullScreenWrapper .sectionRowGroup,
+  .sectionRowGroup {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .fullScreenWrapper .musicalLineRow,
+  .viewerParchmentWrapper .musicalLineRow,
+  .musicalLineRow {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: unset !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .lineBadgeCol,
+  .viewerParchmentWrapper .lineBadgeCol,
+  .lineBadgeCol {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: var(--badge-col-width, 54px) !important;
+    min-width: 0 !important;
+    max-width: 60px !important;
+    flex-shrink: 0 !important;
+    text-align: right !important;
+    padding: 0 3px 0 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .lineBarsCol,
+  .viewerParchmentWrapper .lineBarsCol,
+  .lineBarsCol {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    gap: 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .lineBarsRow,
+  .viewerParchmentWrapper .lineBarsRow,
+  .lineBarsRow {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    gap: 0 !important;
+    justify-content: flex-start !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .lineCueRow,
+  .viewerParchmentWrapper .lineCueRow,
+  .lineCueRow {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    padding: 1px 4px 3px 0 !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .lineBarsTrack,
+  .viewerParchmentWrapper .lineBarsTrack,
+  .lineBarsTrack {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    gap: 0 !important;
+  }
+
+  .fullScreenWrapper .barCell,
+  .viewerParchmentWrapper .barCell,
+  .barCell {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 1 1 0px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    height: clamp(22px, 3.2vw, 32px) !important;
+    padding: 0 1px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+  }
+
+  .fullScreenWrapper .chordSymbolRoot,
+  .viewerParchmentWrapper .chordSymbolRoot,
+  .chordSymbolRoot,
+  .fullScreenWrapper .lineTextContent,
+  .viewerParchmentWrapper .lineTextContent,
+  .lineTextContent {
+    font-size: clamp(0.64rem, 2vw, 1.15rem) !important;
+  }
+
+  .fullScreenWrapper .chordSymbolRoot,
+  .viewerParchmentWrapper .chordSymbolRoot,
+  .chordSymbolRoot {
+    white-space: nowrap !important;
+    font-weight: 550 !important;
+  }
+
+  .fullScreenWrapper .lineStartSeparator,
+  .viewerParchmentWrapper .lineStartSeparator,
+  .fullScreenWrapper .barSeparatorSymbol,
+  .viewerParchmentWrapper .barSeparatorSymbol,
+  .lineStartSeparator,
+  .barSeparatorSymbol {
+    font-size: clamp(0.64rem, 2vw, 1.15rem) !important;
+    font-weight: 600 !important;
+    margin: 0 clamp(1.5px, 0.4vw, 3px) !important;
+    padding: 0 1px !important;
+    flex-shrink: 0 !important;
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  .fullScreenWrapper .lineStartSeparator,
+  .viewerParchmentWrapper .lineStartSeparator,
+  .lineStartSeparator {
+    min-width: clamp(8px, 1.2vw, 12px) !important;
+    margin-left: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+  }
+
+  .fullScreenWrapper .sectionBadge,
+  .viewerParchmentWrapper .sectionBadge,
+  .sectionBadge {
+    font-size: clamp(0.55rem, 1.6vw, 0.74rem) !important;
+    padding: 1.5px clamp(2px, 0.4vw, 4px) !important;
+    white-space: nowrap !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .fullScreenWrapper .lineTextBody,
+  .viewerParchmentWrapper .lineTextBody,
+  .lineTextBody {
+    padding-left: 0 !important;
+    margin-left: 0 !important;
+  }
+
+  .fullScreenWrapper .lineTextContent,
+  .viewerParchmentWrapper .lineTextContent,
+  .lineTextContent {
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.3 !important;
+  }
+
+  /* Dense line scaling (6 and 8+ bars per row) on mobile screens */
+  .denseSixBarTrack .chordSymbolRoot {
+    font-size: clamp(0.56rem, 1.8vw, 0.95rem) !important;
+    letter-spacing: -0.025em !important;
+  }
+  .denseSixBarTrack .barSeparatorSymbol {
+    margin: 0 1px !important;
+    font-size: clamp(0.58rem, 1.85vw, 0.95rem) !important;
+  }
+  .denseSixBarTrack .chordSubSpace {
+    width: 3px !important;
+  }
+  .denseSixBarTrack .chordSubSlash {
+    margin: 0 0.1em !important;
+  }
+
+  .denseEightBarTrack .chordSymbolRoot {
+    font-size: clamp(0.48rem, 1.55vw, 0.78rem) !important;
+    letter-spacing: -0.04em !important;
+  }
+  .denseEightBarTrack .barSeparatorSymbol {
+    margin: 0 0.8px !important;
+    font-size: clamp(0.5rem, 1.6vw, 0.82rem) !important;
+  }
+  .denseEightBarTrack .lineStartSeparator {
+    min-width: 6px !important;
+    margin: 0 0.8px !important;
+  }
+  .denseEightBarTrack .barCell {
+    padding: 0 0.5px !important;
+  }
+  .denseEightBarTrack .chordSubSpace {
+    width: 2px !important;
+  }
+  .denseEightBarTrack .chordSubSlash {
+    margin: 0 0.08em !important;
+  }
+
+  /* Multi-chord bars inside dense tracks */
+  .denseEightBarTrack .chordSymbolRoot.multiChordBar {
+    font-size: clamp(0.42rem, 1.35vw, 0.65rem) !important;
+    letter-spacing: -0.05em !important;
+    gap: 1px !important;
+  }
+  .denseEightBarTrack .chordSymbolRoot.denseMultiChordBar {
+    font-size: clamp(0.38rem, 1.2vw, 0.58rem) !important;
+    letter-spacing: -0.06em !important;
+    gap: 0px !important;
+  }
+  .denseSixBarTrack .chordSymbolRoot.multiChordBar {
+    font-size: clamp(0.48rem, 1.5vw, 0.75rem) !important;
+    gap: 1px !important;
+  }
+
+  .denseEightBarTrack .interactiveChordPart,
+  .denseSixBarTrack .interactiveChordPart,
+  .multiChordBar .interactiveChordPart {
+    padding: 1px 1.5px !important;
+    margin: -1px -1.5px !important;
+  }
+
+  .multiChordBar {
+    font-size: clamp(0.55rem, 1.6vw, 0.85em) !important;
+    gap: 1.5px !important;
+    letter-spacing: -0.02em !important;
+  }
+  .denseMultiChordBar {
+    font-size: clamp(0.44rem, 1.25vw, 0.74em) !important;
+    gap: 0.5px !important;
+    letter-spacing: -0.04em !important;
+  }
+  .chordSubSpace {
+    width: clamp(2px, 0.35vw, 4px) !important;
+  }
+  .chordSubSlash {
+    margin: 0 0.06em !important;
+  }
+
+  /* Phone header guarantees 3-dot menu is always visible and never cut off */
+  .mobileHeader {
+    padding: 0.4rem 0.5rem !important;
+    gap: 0.25rem !important;
+  }
+
+  .mobileHeaderLeft {
+    gap: 0.3rem !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+
+  .mobileHeaderLeft .brandLogoImg {
+    max-width: 68px !important;
+    height: 19px !important;
+  }
+
+  .mobileSongTitleText {
+    font-size: 0.8rem !important;
+    max-width: clamp(50px, 18vw, 100px) !important;
+  }
+
+  .mobileHeaderRight {
+    gap: 0.18rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .mobileHeaderRight .topBarToolBtn {
+    padding: 0.2rem 0.3rem !important;
+    font-size: 0.72rem !important;
+    min-width: 22px !important;
+  }
+
+  .mobileHeaderRight .mobileKeypadToggleBtn {
+    padding: 0.22rem 0.38rem !important;
+    font-size: 0.7rem !important;
+  }
+
+  .mobileHeaderRight .saveBtnDark {
+    padding: 0.22rem 0.45rem !important;
+    font-size: 0.72rem !important;
+  }
+
+  .mobileHeaderMoreBtn {
+    width: 26px !important;
+    min-width: 26px !important;
+    height: 26px !important;
+    font-size: 1.15rem !important;
+    flex-shrink: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   EXTRA-NARROW MOBILE SCREENS (<= 480px)
+   Prevents any chord text from colliding with barlines or overlapping
+   ========================================================================== */
+@media (max-width: 480px) {
+  .fullScreenWrapper .lineBadgeCol,
+  .viewerParchmentWrapper .lineBadgeCol,
+  .lineBadgeCol {
+    width: var(--badge-col-width, 42px) !important;
+    max-width: 46px !important;
+    padding: 0 1px 0 0 !important;
+  }
+
+  .fullScreenWrapper .sectionBadge,
+  .viewerParchmentWrapper .sectionBadge,
+  .sectionBadge {
+    font-size: clamp(0.48rem, 1.8vw, 0.65rem) !important;
+    padding: 1px 2px !important;
+  }
+
+  .denseEightBarTrack .chordSymbolRoot {
+    font-size: clamp(0.44rem, 2vw, 0.66rem) !important;
+    letter-spacing: -0.05em !important;
+  }
+
+  .denseEightBarTrack .barSeparatorSymbol {
+    margin: 0 0.5px !important;
+    font-size: clamp(0.46rem, 2vw, 0.7rem) !important;
+  }
+
+  .denseEightBarTrack .chordSymbolRoot.multiChordBar {
+    font-size: clamp(0.38rem, 1.7vw, 0.54rem) !important;
+  }
+
+  .denseSixBarTrack .chordSymbolRoot {
+    font-size: clamp(0.52rem, 2.3vw, 0.82rem) !important;
+  }
+
+  .fullScreenWrapper .barCell,
+  .viewerParchmentWrapper .barCell,
+  .barCell {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}
+
+/* ==========================================================================
+   TABLET & HUB SPECIFIC LAYOUT (769px - 1280px)
+   Larger, more readable chords and bars scaled according to the line size.
+   Removes the fixed left palette column so the chart has plenty of breathing room.
+   The chord keypad appears on the bottom with hide option when editing any bar.
+   ========================================================================== */
+@media (min-width: 769px) and (max-width: 1300px) {
+  /* On Nest Hub, Nest Hub Max, tablets, and 1280px screens: hide left column, chart gets full workspace */
+  .leftPalettePanel {
+    display: none !important;
+  }
+
+  .desktopEditorGrid {
+    grid-template-columns: minmax(0, 1fr) 300px !important;
+  }
+
+  /* Parchment sheet fills tablet viewport with comfortable margins */
+  .parchmentContainer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 1.5rem 1.25rem 2rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .parchmentContainer:not(.cleanPrintSheet) {
+    padding-left: 1.75rem !important;
+    padding-right: 2.85rem !important;
+  }
+
+  .fullScreenWrapper {
+    background: #17120e !important;
+    padding: 0.45rem 0.75rem 0.55rem !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+
+  .fullScreenToolbar {
+    margin-bottom: 0.45rem !important;
+    flex-shrink: 0 !important;
+  }
+
+  .fullScreenWrapper .parchmentContainer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100% !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    padding: 1.25rem clamp(1.25rem, 2.5vw, 2rem) 1.75rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .viewerParchmentWrapper .parchmentContainer {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 100% !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    padding: 1.25rem clamp(1.25rem, 2.5vw, 2rem) 1.75rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .parchmentContainer:not(.cleanPrintSheet),
+  .viewerParchmentWrapper .parchmentContainer:not(.cleanPrintSheet) {
+    padding-right: 2.85rem !important;
+  }
+
+  /* Musical row spans across line size */
+  .chartBody {
+    gap: 0.85rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .musicalLineRow {
+    min-height: 46px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+  }
+
+  .lineBarsCol {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+  }
+
+  .lineBarsRow {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+  }
+
+  .lineCueRow {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    padding: 1px 4px 3px 0 !important;
+  }
+
+  .lineBarsTrack {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    gap: 0 !important;
+  }
+
+  /* Make bars larger according to line size so bars nicely fill the sheet without overflow */
+  .barCell {
+    min-width: 0 !important;
+    width: 100% !important;
+    flex: 1 1 0px !important;
+    height: clamp(38px, 4.4vw, 48px) !important;
+    padding: 0 clamp(4px, 0.8vw, 10px) !important;
+    border-radius: 6px !important;
+    box-sizing: border-box !important;
+  }
+
+  .fullScreenWrapper .barCell {
+    min-width: 0 !important;
+    flex: 1 1 0px !important;
+    width: 100% !important;
+    height: clamp(40px, 4.6vw, 50px) !important;
+    padding: 0 clamp(4px, 0.8vw, 10px) !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Tablet chords sizing */
+  .chordSymbolRoot {
+    font-size: clamp(1.2rem, 2.2vw, 1.75rem) !important;
+    font-weight: 550 !important;
+  }
+
+  .fullScreenWrapper .lineTextContent {
+    font-size: clamp(1.25rem, 2.4vw, 1.85rem) !important;
+  }
+
+  .fullScreenWrapper .chordSymbolRoot {
+    font-size: clamp(1.25rem, 2.4vw, 1.85rem) !important;
+    font-weight: 550 !important;
+  }
+
+  /* Barlines scaled to match chords with generous clearance */
+  .lineStartSeparator,
+  .barSeparatorSymbol {
+    font-size: clamp(1.2rem, 2.2vw, 1.75rem) !important;
+    margin: 0 clamp(3px, 0.5vw, 6px) !important;
+  }
+
+  .lineStartSeparator {
+    min-width: clamp(16px, 2vw, 24px) !important;
+  }
+
+  .fullScreenWrapper .lineStartSeparator,
+  .fullScreenWrapper .barSeparatorSymbol {
+    font-size: clamp(1.25rem, 2.4vw, 1.85rem) !important;
+  }
+
+  /* Section and subsection badges scaled proportionally */
+  .sectionBadge {
+    font-size: clamp(0.9rem, 1.2vw, 1.05rem) !important;
+    padding: 0.25rem 0.85rem !important;
+    border-radius: 14px !important;
+  }
+
+  .lineBadgeCol {
+    width: var(--badge-col-width, 115px) !important;
+    min-width: var(--badge-col-width, 115px) !important;
+    max-width: var(--badge-col-width, 115px) !important;
+    padding-right: 0.5rem !important;
+  }
+
+  /* Chart title & metadata on tablet */
+  .chartTitle,
+  .editableChartTitle {
+    font-size: clamp(1.6rem, 3.2vw, 2.2rem) !important;
+  }
+}
+
+.fullScreenExitBtn {
+  position: fixed;
+  top: 0.75rem;
+  right: 1rem;
+  background: rgba(30, 24, 19, 0.9);
+  backdrop-filter: blur(8px);
+  border: 1px solid #d4af37;
+  color: #fef3c7;
+  padding: 0.38rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), 0 0 1px #d4af37;
+  transition: all 0.2s ease;
+}
+
+.fullScreenExitBtn:hover {
+  background: rgba(45, 35, 25, 0.96);
+  border-color: #f59e0b;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.fullScreenExitIcon {
+  font-size: 0.85rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fullScreenExitLabel {
+  display: inline;
+}
+
+/* Full Screen Interactive Toolbar (Undo/Redo/Zoom/Keypad/Save/Exit) */
+.fullScreenToolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 1200px;
+  background: rgba(30, 24, 19, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 20px;
+  padding: 0.35rem 0.85rem;
+  margin-bottom: 0.75rem;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+/* Minimalist Floating '✕' Close Button: floats top-right so chart uses 100% of top space */
+.fullScreenCloseIconBtn {
+  position: fixed;
+  top: clamp(0.5rem, 1.2vw, 0.9rem);
+  right: clamp(0.6rem, 1.5vw, 1.25rem);
+  z-index: 10002;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(30, 24, 19, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  color: #fef3c7;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  padding: 0;
+}
+
+.fullScreenCloseIconBtn:hover {
+  background: rgba(220, 38, 38, 0.9);
+  border-color: #ef4444;
+  color: #ffffff;
+  transform: scale(1.08);
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.5);
+}
+
+.fullScreenCloseIconBtn:active {
+  transform: scale(0.95);
+}
+
+/* Full Screen Top Bar: Clean top bar with Exit button at top-right, keeps sheet heading unobstructed */
+.fullScreenTopBar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  padding: 0.2rem 0 !important;
+  margin-bottom: 0.5rem !important;
+}
+
+/* Full Screen Floating Zoom Controls (Left Bottom corner, doesn't disturb chords sheet) */
+.fullScreenBottomZoom {
+  position: fixed;
+  bottom: clamp(0.75rem, 2vw, 1.5rem);
+  left: clamp(0.75rem, 2vw, 1.5rem);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(30, 24, 19, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 20px;
+  padding: 0.25rem 0.55rem;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
+  z-index: 10002;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: auto;
+}
+
+.fullScreenBottomZoom:hover {
+  background: rgba(30, 24, 19, 0.98);
+  border-color: rgba(212, 175, 55, 0.65);
+}
+
+.fullScreenBottomZoom .fullScreenToolBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.fullScreenBottomZoom .fullScreenZoomVal {
+  color: #fbbf24;
+  font-size: 0.78rem;
+  font-weight: 750;
+  min-width: 34px;
+  text-align: center;
+  user-select: none;
+}
+
+.fullScreenToolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fullScreenToolBtn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  color: #fef3c7;
+  padding: 0.3rem 0.65rem;
+  border-radius: 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+  line-height: 1.2;
+}
+
+.fullScreenToolBtn:hover:not(:disabled) {
+  background: rgba(212, 175, 55, 0.2);
+  border-color: #d4af37;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.fullScreenToolBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fullScreenToolBtnActive {
+  background: #f59e0b !important;
+  color: #291402 !important;
+  border-color: #d97706 !important;
+  font-weight: 750 !important;
+}
+
+.fullScreenZoomVal {
+  color: #fbbf24;
+  font-size: 0.8rem;
+  font-weight: 750;
+  min-width: 38px;
+  text-align: center;
+  user-select: none;
+}
+
+.fullScreenSaveBtn {
+  background: #f59e0b;
+  border: 1px solid #d97706;
+  color: #291402;
+  font-weight: 750;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+
+.fullScreenSaveBtn:hover:not(:disabled) {
+  background: #fbbf24;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+}
+
+.fullScreenSaveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.fullScreenExitBtnInline {
+  background: rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  color: #fca5a5;
+  padding: 0.3rem 0.75rem;
+  border-radius: 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  transition: all 0.15s ease;
+}
+
+.fullScreenExitBtnInline:hover {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.4);
+}
+
+.fullScreenWrapper .dockedMobileKeypad {
+  z-index: 10002 !important;
+}
+
+/* --------------------------------------------------------------------------
+   PRINT & PDF EXPORT STYLES
+   -------------------------------------------------------------------------- */
+.cleanPrintSheet {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0.75rem 1rem 1rem !important;
+  break-inside: auto !important;
+  page-break-inside: auto !important;
+}
+
+.cleanPrintSheet .chartTitle {
+  color: #000000 !important;
+  font-size: 1.45rem !important;
+  white-space: normal !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  text-align: center !important;
+}
+
+.cleanPrintSheet .chartTitleText {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
+.cleanPrintSheet .lineBadgeCol {
+  width: auto !important;
+  min-width: 78px !important;
+  max-width: 130px !important;
+  flex-shrink: 0 !important;
+}
+
+.cleanPrintSheet .sectionBadge,
+.cleanPrintSheet .printOnlySectionText {
+  background: transparent !important;
+  color: #000000 !important;
+  border: none !important;
+  box-shadow: none !important;
+  font-weight: 800 !important;
+  font-size: 0.92rem !important;
+  line-height: 1.2 !important;
+  padding: 0 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+  word-break: break-word !important;
+}
+
+.cleanPrintSheet .metaPill,
+.cleanPrintSheet .inlineTimeSig,
+.cleanPrintSheet .inlineBpm {
+  border-color: #000000 !important;
+  color: #000000 !important;
+  font-size: 0.9rem !important;
+}
+
+.cleanPrintSheet .chordSymbolRoot,
+.cleanPrintSheet .lineTextContent {
+  font-size: 1.05rem !important;
+  line-height: 1.15 !important;
+  color: #000000 !important;
+}
+
+.cleanPrintSheet .chordSpecial {
+  font-size: 1.05rem !important;
+  color: #000000 !important;
+}
+
+.cleanPrintSheet .denseSixBarTrack .chordSymbolRoot {
+  font-size: 0.98rem !important;
+}
+
+.cleanPrintSheet .denseEightBarTrack .chordSymbolRoot {
+  font-size: 0.92rem !important;
+}
+
+.cleanPrintSheet .chordSymbolRoot.multiChordBar,
+.cleanPrintSheet .denseSixBarTrack .chordSymbolRoot.multiChordBar,
+.cleanPrintSheet .denseEightBarTrack .chordSymbolRoot.multiChordBar {
+  font-size: 0.84rem !important;
+}
+
+.cleanPrintSheet .chordSymbolRoot.denseMultiChordBar,
+.cleanPrintSheet .denseSixBarTrack .chordSymbolRoot.denseMultiChordBar,
+.cleanPrintSheet .denseEightBarTrack .chordSymbolRoot.denseMultiChordBar {
+  font-size: 0.76rem !important;
+}
+
+.cleanPrintSheet .musicalLineRow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  width: 100% !important;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 0.35rem !important;
+}
+
+.cleanPrintSheet .lineBarsCol {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.cleanPrintSheet .lineBarsRow {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.cleanPrintSheet .lineBarsTrackWrapper,
+.cleanPrintSheet .lineBarsTrack {
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 0px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.cleanPrintSheet .barCell {
+  flex: 1 1 auto !important;
+  min-width: max-content !important;
+  height: auto !important;
+  min-height: 30px !important;
+  padding: 2px 4px !important;
+  margin: 0 1px !important;
+}
+
+.cleanPrintSheet .barSeparatorSymbol,
+.cleanPrintSheet .lineStartSeparator {
+  color: #000000 !important;
+  font-size: 1.05rem !important;
+  margin: 0 2px !important;
+}
+
+.cleanPrintSheet .repeatSignWrapper,
+.cleanPrintSheet .repeatSvg {
+  height: 20px !important;
+  color: #000000 !important;
+}
+
+/* Floating minimal zoom controls: Bottom left corner, does not disturb chord charts */
+.floatingZoomControls {
+  position: fixed;
+  bottom: clamp(0.75rem, 2vw, 1.5rem);
+  left: clamp(0.75rem, 2vw, 1.5rem);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: var(--nb-surface);
+  border: var(--nb-border);
+  border-radius: var(--nb-control-radius);
+  padding: 0.3rem;
+  box-shadow: var(--nb-shadow);
+  z-index: 90;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.floatingZoomControls:hover {
+  background: var(--nb-lime-wash);
+}
+
+/* Hide top-bar zoom clutter on mobile/tablet editor */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .topBarZoomWrap,
+  .hideOnMobileTablet {
+    display: none !important;
+  }
+}
+
+.fullScreenNoticeToast {
+  position: fixed;
+  bottom: 3.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(24, 20, 16, 0.96);
+  border: 1px solid #f59e0b;
+  color: #fef3c7;
+  padding: 0.75rem 1.4rem;
+  border-radius: 24px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.75);
+  z-index: 9999;
+  pointer-events: none;
+  animation: fadeInOutToast 2s ease forwards;
+}
+
+@keyframes fadeInOutToast {
+  0% { opacity: 0; transform: translate(-50%, 12px); }
+  15% { opacity: 1; transform: translate(-50%, 0); }
+  80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -10px); }
+}
+
+.printOnlySectionText {
+  display: none !important;
+}
+
+.screenOnlyInputGroup {
+  display: contents;
+}
+
+@media print {
+  @page {
+    margin: 10mm;
+    size: auto;
+  }
+  .editorContainer,
+  .desktopEditorGrid,
+  .editorSheetWidth,
+  .mobileEditorLayout,
+  .centerPreviewArea,
+  .viewerParchmentWrapper,
+  .fullScreenParchmentWrapper {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: transparent !important;
+    width: 100% !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  /* Hide all buttons, navigation, controls, toolbars, keypads, and extra editor chrome */
+  .desktopTopBar,
+  .songSubheader,
+  .leftPalettePanel,
+  .rightControlPanel,
+  .bottomToolbar,
+  .floatingZoomControls,
+  .mobileHeader,
+  .dockedMobileKeypad,
+  .fullScreenExitBtn,
+  .fullScreenNoticeToast,
+  .fullScreenToolbar,
+  .fullScreenTopBar,
+  .fullScreenBottomZoom,
+  .fullScreenCloseIconBtn,
+  .fullScreenExitBtnInline,
+  .sectionAddLineRow,
+  .deleteLineBtn,
+  .addLineCueBtn,
+  .mobileMoreMenuDropdown,
+  .chartModeSwitcher,
+  .screenOnlyInputGroup,
+  .screenOnlyEditor,
+  .decorativeFrame,
+  .decorativeCorner,
+  .goldCorner,
+  .filigreeCorner {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Reveal print-only clean text header and section titles */
+  .printOnlySectionText {
+    display: inline !important;
+    visibility: visible !important;
+  }
+
+  /* Pure Plain-Text Parchment Container: No outer boxes, borders, shadows or parchment backgrounds */
+  .parchmentContainer,
+  .parchmentContainer:not(.cleanPrintSheet),
+  .cleanPrintSheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    box-sizing: border-box !important;
+    transform: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border-radius: 0 !important;
+    padding: 0.25rem 0.5rem !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Chart Header (Matching Full Screen Typography) */
+  .chartHeader {
+    margin-bottom: 1.25rem !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .chartHeaderMain {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    background: transparent !important;
+  }
+
+  .chartTitle {
+    font-size: 2rem !important;
+    font-weight: 800 !important;
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    color: #1a0f03 !important;
+    display: flex !important;
+    align-items: baseline !important;
+    justify-content: center !important;
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+    gap: 0.75rem !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    text-align: center !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .inlineTimeSig,
+  .inlineBpm {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 1.05rem !important;
+    font-weight: 700 !important;
+    color: #4a2808 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 0.2rem !important;
+    letter-spacing: 0.01em !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Section and Subsection Badges: Pure Plain Text (Zero boxes, pills, backgrounds or borders) */
+  .lineBadgeCol {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: var(--badge-col-width, 95px) !important;
+    min-width: var(--badge-col-width, 95px) !important;
+    max-width: var(--badge-col-width, 95px) !important;
+    flex-shrink: 0 !important;
+    text-align: right !important;
+    padding: 0 0.5rem 0 0 !important;
+    box-sizing: border-box !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .sectionBadge,
+  .lineBadgeCol .sectionBadge,
+  div.sectionBadge,
+  span.sectionBadge {
+    display: inline-block !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 1.15rem !important;
+    font-weight: 800 !important;
+    color: #1a0f03 !important;
+    white-space: nowrap !important;
+    letter-spacing: -0.01em !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .sectionBadge input {
+    display: none !important;
+  }
+
+  /* Chords & Bar Grid: Pure Plain Text matching Full Screen View (No boxes or dashed borders) */
+  .chartBody,
+  .sectionRowGroup,
+  .musicalLineRow {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .musicalLineRow {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 0 !important;
+    margin-bottom: 0.35rem !important;
+  }
+
+  .repeatLineCol {
+    background: transparent !important;
+    background-color: transparent !important;
+    border-radius: 0 !important;
+  }
+
+  .lineBarsCol {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .lineBarsRow {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .lineCueRow {
+    display: flex !important;
+    flex-direction: row !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .lineBarsTrackWrapper,
+  .lineBarsTrack {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    min-width: 0 !important;
+    flex: 1 1 0px !important;
+    gap: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  .barCell,
+  .editableBar,
+  .selectedBarCell {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex: 1 1 0px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    height: 42px !important;
+    padding: 0 4px !important;
+    box-sizing: border-box !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+  }
+
+  .chordSymbolRoot {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 1.55rem !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    color: #1a0f03 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .chordNote {
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordMinor {
+    font-weight: 550 !important;
+    font-size: 0.92em !important;
+    line-height: 1 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordAccidental {
+    font-weight: 550 !important;
+    font-size: 0.9em !important;
+    line-height: 1 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordPowerGroup {
+    font-size: 0.72em !important;
+    font-weight: 550 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordQuality,
+  .chordExtension {
+    font-weight: 550 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordSubSlash {
+    font-weight: 500 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordBassNote {
+    font-weight: 600 !important;
+    color: #1a0f03 !important;
+  }
+
+  .chordSpecial {
+    font-weight: 550 !important;
+    font-size: 1.55rem !important;
+    color: #1a0f03 !important;
+  }
+
+  .lineStartSeparator,
+  .barSeparatorSymbol {
+    font-size: 1.55rem !important;
+    font-weight: 600 !important;
+    color: #1a0f03 !important;
+    margin: 0 clamp(3px, 0.5vw, 6px) !important;
+    flex-shrink: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .lineStartSeparator {
+    min-width: clamp(14px, 1.8vw, 22px) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  .repeatSignWrapper,
+  .repeatSvg {
+    color: #1a0f03 !important;
+    height: 30px !important;
+    filter: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* The "txt after each line" (Line Navigation Cue Annotation): Plain Text */
+  .lineEndActions {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.4rem !important;
+    margin: 0 0 0 0.35rem !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .lineCueAnnotation {
+    display: inline-flex !important;
+    align-items: center !important;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-size: 1.05rem !important;
+    font-style: italic !important;
+    font-weight: 700 !important;
+    color: #1a0f03 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 0.4rem !important;
+    margin: 0 0 0 0.35rem !important;
+    white-space: nowrap !important;
+    line-height: 1.2 !important;
+    cursor: default !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* High contrast black text & consistent sizing for clean print sheet */
+  .cleanPrintSheet {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    padding: 0 !important;
+  }
+  .cleanPrintSheet .chartTitle {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    font-size: 1.45rem !important;
+    white-space: normal !important;
+    flex-wrap: wrap !important;
+  }
+  .cleanPrintSheet .chartTitleText {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+  }
+  .cleanPrintSheet .lineBadgeCol {
+    width: auto !important;
+    min-width: 78px !important;
+    max-width: 130px !important;
+  }
+  .cleanPrintSheet .sectionBadge,
+  .cleanPrintSheet .printOnlySectionText {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    font-size: 0.92rem !important;
+    line-height: 1.2 !important;
+    word-break: break-word !important;
+  }
+  .cleanPrintSheet .chordSymbolRoot,
+  .cleanPrintSheet .chordNote,
+  .cleanPrintSheet .lineTextContent {
+    font-family: 'Playfair Display', Georgia, 'Times New Roman', serif !important;
+  }
+  .cleanPrintSheet .chordSymbolRoot,
+  .cleanPrintSheet .lineTextContent {
+    font-size: 1.05rem !important;
+    line-height: 1.15 !important;
+    color: #000000 !important;
+  }
+  .cleanPrintSheet .chordSpecial {
+    font-size: 1.05rem !important;
+  }
+  .cleanPrintSheet .denseSixBarTrack .chordSymbolRoot {
+    font-size: 0.98rem !important;
+  }
+  .cleanPrintSheet .denseEightBarTrack .chordSymbolRoot {
+    font-size: 0.92rem !important;
+  }
+  .cleanPrintSheet .chordSymbolRoot.multiChordBar,
+  .cleanPrintSheet .denseSixBarTrack .chordSymbolRoot.multiChordBar,
+  .cleanPrintSheet .denseEightBarTrack .chordSymbolRoot.multiChordBar {
+    font-size: 0.84rem !important;
+  }
+  .cleanPrintSheet .chordSymbolRoot.denseMultiChordBar,
+  .cleanPrintSheet .denseSixBarTrack .chordSymbolRoot.denseMultiChordBar,
+  .cleanPrintSheet .denseEightBarTrack .chordSymbolRoot.denseMultiChordBar {
+    font-size: 0.76rem !important;
+  }
+  .cleanPrintSheet .barCell {
+    flex: 1 1 auto !important;
+    min-width: max-content !important;
+    height: auto !important;
+    min-height: 30px !important;
+    padding: 2px 4px !important;
+    margin: 0 1px !important;
+  }
+  .cleanPrintSheet .lineStartSeparator,
+  .cleanPrintSheet .barSeparatorSymbol {
+    font-size: 1.05rem !important;
+    margin: 0 2px !important;
+  }
+  .cleanPrintSheet .repeatSignWrapper,
+  .cleanPrintSheet .repeatSvg {
+    height: 20px !important;
+  }
+  .cleanPrintSheet .chordSymbolRoot,
+  .cleanPrintSheet .chordNote,
+  .cleanPrintSheet .chordMinor,
+  .cleanPrintSheet .chordAccidental,
+  .cleanPrintSheet .chordQuality,
+  .cleanPrintSheet .chordExtension,
+  .cleanPrintSheet .chordBassNote,
+  .cleanPrintSheet .chordSpecial,
+  .cleanPrintSheet .lineStartSeparator,
+  .cleanPrintSheet .barSeparatorSymbol,
+  .cleanPrintSheet .repeatSignWrapper,
+  .cleanPrintSheet .repeatSvg,
+  .cleanPrintSheet .repeatLineStart,
+  .cleanPrintSheet .repeatBarSeparator,
+  .cleanPrintSheet .chartTitle,
+  .cleanPrintSheet .inlineTimeSig,
+  .cleanPrintSheet .inlineBpm,
+  .cleanPrintSheet .sectionBadge,
+  .cleanPrintSheet .lineCueAnnotation {
+    color: #000000 !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   LYRICS + CHORDS MODE & TAB STYLING
+   -------------------------------------------------------------------------- */
+.chartModeSwitcher {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 20px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.chartModeBtn {
+  background: transparent;
+  border: none;
+  color: #c4bfc9;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.chartModeBtn:hover {
+  color: #fef3c7;
+}
+
+.chartModeBtnActive {
+  background: #f59e0b;
+  color: #1c150c !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.lyricChordLineRow {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 0.65rem;
+  line-height: 1.6;
+}
+
+.lyricChordLineContent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  font-family: inherit;
+  font-size: 1.05rem;
+  color: #291402;
+  gap: 0;
+  flex: 1;
+}
+
+.lyricSegment {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  vertical-align: bottom;
+  margin-right: 0.35rem;
+  min-width: max-content;
+}
+
+.lyricChordPower {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #b45309;
+  line-height: 1.1;
+  min-height: 1.25em;
+  display: block;
+}
+
+
+
+.lyricWordText {
+  font-size: 1.05rem;
+  font-weight: 400 !important;
+  color: #1f2937;
+  white-space: pre;
+  line-height: 1.5;
+}
+
+
+
+
+
+/* Save Destination Modal */
+.destOptionCard {
+  background: #191410;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 8px;
+  padding: 0.85rem;
+  margin-bottom: 0.65rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.destOptionCard:hover {
+  border-color: rgba(212, 175, 55, 0.5);
+  background: rgba(212, 175, 55, 0.06);
+}
+
+.destOptionCardSelected {
+  border-color: #d4af37 !important;
+  background: rgba(212, 175, 55, 0.12) !important;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.15);
+}
+
+.destOptionHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: #fef3c7;
+}
+
+.destOptionDesc {
+  font-size: 0.8rem;
+  color: #a89e90;
+  padding-left: 1.6rem;
+  line-height: 1.35;
+}
+
+.destOptionInputRow {
+  padding-left: 1.6rem;
+  margin-top: 0.35rem;
+}
+
+.destSelect {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #14100c;
+  color: #fef3c7;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  outline: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.destSelect:focus {
+  border-color: #f59e0b;
+}
+
+.destInput {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #14100c;
+  color: #fef3c7;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  padding: 0.45rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  outline: none;
+}
+
+.destInput:focus {
+  border-color: #f59e0b;
+}
+
+/* --------------------------------------------------------------------------
+   RESPONSIVE UNIFIED CANVAS FOR TABLETS & PHONES (LYRICS + CHORDS & SMALL SCREENS)
+   -------------------------------------------------------------------------- */
+@media screen and (max-width: 900px) {
+  .desktopTopBar {
+    padding: 0.5rem 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .breadcrumbGroup {
+    font-size: 0.78rem;
+  }
+
+  .topBarCenterTools {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .songSubheader {
+    padding: 0.65rem 0.75rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .desktopEditorGrid {
+    display: flex !important;
+    flex-direction: column !important;
+    padding: 0.5rem !important;
+    gap: 0.75rem !important;
+    height: auto !important;
+    overflow-y: auto !important;
+  }
+
+  .leftPalettePanel {
+    display: none;
+  }
+
+  .rightControlPanel {
+    display: none;
+  }
+
+  .leftPalettePanelMobileOpen {
+    display: flex !important;
+    width: 100% !important;
+  }
+
+  .rightControlPanelMobileOpen {
+    display: flex !important;
+    width: 100% !important;
+  }
+
+  .centerPreviewArea {
+    width: 100% !important;
+    padding: 0.25rem !important;
+  }
+
+  .parchmentContainer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 1rem 0.75rem 1.5rem !important;
+  }
+}
+
+.mobileKeypadToggleBtn {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  color: var(--nb-accent-text);
+  border-radius: 6px;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Modals & Dialogs */
+.pasteModalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.pasteModalBox {
+  background: var(--nb-bg);
+  border: 1px solid var(--nb-line);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: var(--nb-shadow);
+  padding: 1.25rem 1.4rem;
+  color: var(--nb-accent-text);
+  position: relative;
+  animation: modalPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pasteModalTitle {
+  font-size: 1.15rem;
+  font-weight: 750;
+  color: var(--nb-accent-text);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.pasteModalDesc {
+  font-size: 0.85rem;
+  color: var(--nb-muted);
+  line-height: 1.45;
+  margin-bottom: 1.1rem;
+}
+
+.pasteModalActions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1.25rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--nb-rule);
+  flex-wrap: wrap;
+}
+
+.modalCancelBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2d9ce;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.48rem 1.05rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modalCancelBtn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+}
+
+.modalDiscardBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.48rem 1.05rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modalDiscardBtn:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fecaca;
+}
+
+.modalSaveBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  border: 1px solid #f59e0b;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 650;
+  padding: 0.48rem 1.25rem;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+  transition: all 0.15s ease;
+}
+
+.modalSaveBtn:hover {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  border-color: #fbbf24;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
+  transform: translateY(-1px);
+}
+
+/* Draft Restored Banner */
+.draftRestoredBanner {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(212, 175, 55, 0.12) 100%);
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 8px;
+  padding: 0.6rem 0.85rem;
+  margin: 0.5rem 0.75rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  animation: bannerSlideDown 0.25s ease-out;
+}
+
+@keyframes bannerSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.draftRestoredBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.84rem;
+  color: #fef3c7;
+}
+
+.draftRestoredIcon {
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fbbf24;
+}
+
+.draftRestoredTime {
+  color: #a89e90;
+  font-size: 0.78rem;
+  margin-left: 0.25rem;
+}
+
+.draftRestoredBannerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.draftKeepBtn {
+  background: #d4af37;
+  color: #14100c;
+  border: none;
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.draftKeepBtn:hover {
+  background: #f59e0b;
+}
+
+.draftHistoryBtn {
+  background: rgba(212, 175, 55, 0.12);
+  color: #fef3c7;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.draftHistoryBtn:hover {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.2);
+}
+
+.draftRevertBtn {
+  background: transparent;
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-weight: 600;
+  font-size: 0.75rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.draftRevertBtn:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+.draftCloseBtn {
+  background: transparent;
+  color: #a89e90;
+  border: none;
+  font-size: 0.95rem;
+  padding: 0.2rem 0.4rem;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.draftCloseBtn:hover {
+  color: #ffffff;
+}
+
+/* Tablet & Phone Clean Print Preview: keep A4 chord rows readable without overlapping chords */
+@media screen and (max-width: 1024px) {
+  .cleanPrintSheet {
+    min-width: 560px !important;
+    width: max-content !important;
+    max-width: none !important;
+    padding: 0.65rem 0.85rem !important;
+  }
+
+  .cleanPrintSheet .chartLine {
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+  }
+
+  .cleanPrintSheet .lineBadgeCol {
+    flex-shrink: 0 !important;
+    min-width: 76px !important;
+    width: auto !important;
+  }
+
+  .cleanPrintSheet .barsTrack {
+    flex-wrap: nowrap !important;
+    min-width: max-content !important;
+    flex: 1 0 auto !important;
+  }
+
+  .cleanPrintSheet .barCell {
+    min-width: max-content !important;
+    width: auto !important;
+    flex: 1 0 auto !important;
+    padding: 2px 5px !important;
+    margin: 0 2px !important;
+  }
+}
+
+
+
+
+/* Chart editing workspace */
+@media screen {
+  .editorContainer,
+  .mobileEditorLayout {
+    --editor-ink: #191822;
+    --editor-paper: #fffdf5;
+    --editor-canvas: #e8e5f0;
+    --editor-lilac: #c9b8ff;
+    --editor-lime: #d4f477;
+    --editor-pink: #ffc4d6;
+    --editor-border: 2px solid var(--editor-ink);
+    --editor-shadow: 4px 4px 0 var(--editor-ink);
+    background: var(--editor-canvas);
+    background-image: none;
+    background-size: 20px 20px;
+  }
+
+  .mobileEditorLayout {
+    height: 100dvh;
+  }
+
+  .mobileEditorLayout .mobileHeader {
+    background: var(--editor-ink);
+    border-bottom: 3px solid var(--editor-lilac);
+    padding-block: 0.65rem;
+  }
+
+  .mobileEditorLayout .mobileSongTitleText {
+    color: var(--editor-paper);
+    font-family: inherit;
+    font-weight: 800;
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) :is(.topBarToolBtn, .mobileHeaderMoreBtn, .mobileKeypadToggleBtn) {
+    background: var(--nb-surface);
+    border: 1px solid var(--nb-line);
+    border-radius: 4px;
+    color: var(--nb-ink);
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) .saveBtnDark {
+    background: var(--editor-lime);
+    color: var(--editor-ink);
+    border: var(--editor-border);
+    border-radius: 4px;
+    box-shadow: none;
+    font-weight: 800;
+  }
+
+  .mobileEditorLayout .mobileScrollArea {
+    gap: 1rem;
+    padding-inline: clamp(0.75rem, 2.5vw, 2rem);
+  }
+
+  .mobileEditorLayout :is(.mobileSongCard, .mobileSectionCard),
+  .editorContainer .editorSheetWidth .parchmentContainer {
+    background: var(--editor-paper);
+    border: var(--editor-border);
+    border-radius: 4px;
+    box-shadow: var(--editor-shadow);
+    color: var(--editor-ink);
+  }
+
+  .mobileEditorLayout .mobileSongCard {
+    background: var(--editor-lilac);
+    padding: clamp(0.75rem, 2vw, 1.25rem);
+  }
+
+  .mobileEditorLayout .mobileSectionCard {
+    padding: clamp(0.75rem, 2vw, 1.25rem);
+  }
+
+  .mobileEditorLayout .mobileControlsCard {
+    background: #272535;
+    color: var(--editor-paper);
+  }
+
+  .mobileEditorLayout :is(.mobileTitleInputRow, .mobileMetaInputWrapper, .sectionBadge),
+  .editorContainer .editorSheetWidth .sectionBadge {
+    border: var(--editor-border);
+    border-radius: 3px !important;
+    box-shadow: 2px 2px 0 var(--editor-ink);
+  }
+
+  .mobileEditorLayout .mobileTitleInput {
+    font-family: inherit;
+    font-size: clamp(1.15rem, 3vw, 1.8rem);
+    line-height: 1.2;
+    font-weight: 850;
+    letter-spacing: -0.035em;
+  }
+
+  .mobileEditorLayout .metaPrefix,
+  .mobileEditorLayout .mobileMetaInput {
+    font-family: inherit;
+    color: var(--editor-ink);
+  }
+
+  .mobileEditorLayout .mobileSectionHeader {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .mobileEditorLayout .mobileSectionCard .editableBar,
+  .editorContainer .editorSheetWidth .editableBar {
+    background: transparent !important;
+    border: 2px solid transparent !important;
+    box-shadow: none !important;
+  }
+
+  .mobileEditorLayout .mobileSectionCard .editableBar.selectedBarCell,
+  .editorContainer .editorSheetWidth .editableBar.selectedBarCell {
+    box-shadow: inset 0 -2px 0 var(--editor-ink) !important;
+  }
+
+  .mobileEditorLayout .mobileSectionCard .editableBar:focus-visible,
+  .editorContainer .editorSheetWidth .editableBar:focus-visible {
+    outline: 2px solid var(--editor-ink);
+    outline-offset: 2px;
+  }
+
+  .mobileEditorLayout .mobileBarsScrollRow {
+    padding-bottom: 7px !important;
+  }
+
+  .mobileEditorLayout .mobileLineBarsStrip {
+    border-top: var(--editor-border);
+    flex-wrap: wrap;
+    row-gap: 0.65rem;
+    padding-top: 0.75rem;
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) :is(
+    .mobileBarChoiceBtn, .mobileNextLineBtn, .mobileAddSectionBtn,
+    .addSubsectionBtn, .addLineCueBtn, .convertLineBtn, .deleteLineBtn, .mobileDeleteLineBtn
+  ) {
+    background: var(--editor-paper);
+    border: var(--editor-border);
+    border-radius: 3px;
+    color: var(--editor-ink);
+    box-shadow: none;
+    font-weight: 750;
+  }
+
+  .mobileEditorLayout :is(.mobileBarChoiceActive, .mobileAddSectionBtn),
+  :is(.editorContainer, .mobileEditorLayout) .addSubsectionBtn {
+    background: var(--editor-lilac);
+  }
+
+  .mobileEditorLayout .mobileNextLineBtn {
+    background: var(--editor-lime);
+  }
+
+  .mobileEditorLayout .mobileTextLineBtn,
+  :is(.editorContainer, .mobileEditorLayout) :is(.deleteLineBtn, .mobileDeleteLineBtn) {
+    background: var(--editor-pink);
+  }
+
+  .mobileEditorLayout .mobileMoreMenuDropdown,
+  :is(.editorContainer, .mobileEditorLayout) .dockedMobileKeypad {
+    background: var(--editor-paper);
+    color: var(--editor-ink);
+    border: var(--editor-border);
+    border-radius: 4px;
+    box-shadow: var(--nb-shadow);
+  }
+
+  .mobileEditorLayout .mobileMoreMenuDropdown {
+    max-width: calc(100vw - 1.75rem);
+  }
+
+  .mobileEditorLayout .mobileMoreMenuItem {
+    color: var(--editor-ink);
+    border-radius: 2px;
+  }
+
+  .mobileEditorLayout .mobileMoreMenuItem:is(:hover, :focus-visible) {
+    background: var(--editor-lilac);
+  }
+
+  .editorContainer :is(.leftPalettePanel, .rightControlPanel) {
+    background: var(--nb-surface);
+    border-color: var(--editor-ink);
+  }
+
+  .editorContainer .controlCard {
+    background: var(--nb-surface);
+    border: 1px solid var(--nb-line);
+    border-radius: 3px;
+    box-shadow: var(--nb-shadow);
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) .dockedMobileKeypad {
+    --editor-paper: #302d3d;
+    --editor-ink: #17151f;
+    color: var(--nb-ink);
+    box-shadow: none;
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) .dockedMobileKeypad button {
+    border-radius: 3px;
+  }
+
+  :is(.editorContainer, .mobileEditorLayout) :is(button, [role="button"]):focus-visible {
+    outline: 2px solid #6948db;
+    outline-offset: 3px;
+  }
+
+  .mobileEditorLayout :is(.mobileTitleInputRow, .mobileMetaInputWrapper):focus-within {
+    border-color: #6948db;
+    box-shadow: 2px 2px 0 #6948db;
+  }
+}
+
+.editorContainer { background: var(--nb-bg); color: var(--nb-ink); }
+.desktopTopBar { background: var(--nb-surface); border-bottom: var(--nb-border); }
+.saveBtnDark { border: 2px solid #171717; border-radius: var(--nb-control-radius); background: var(--nb-lime); color: #171717; min-height: var(--nb-touch); }
+.saveBtnDark:hover { background: var(--nb-lime); box-shadow: 2px 2px 0 var(--nb-line); }
+.saveBtnDark:active { transform: translate(2px, 2px); box-shadow: none; }
+@media screen {
+  .parchmentContainer { box-shadow: none; border-radius: 5px; }
+  .viewerParchmentWrapper { background: var(--nb-bg); }
+  .viewerParchmentWrapper .parchmentContainer, .fullScreenWrapper .parchmentContainer { box-shadow: none; }
+}
+@media (pointer: coarse) {
+  .viewerThreeDotBtn, .backArrowBtn { min-width: var(--nb-touch); min-height: var(--nb-touch); }
+}
+
+@media screen {
+  .controlCardHeader, .paletteHeader, .desktopTopBar .backArrowBtn { color: var(--nb-ink); }
+  .fieldLabel { color: var(--nb-muted); }
+  .barPresetBtn, .barPresetBtn:not(:disabled):hover { color: var(--nb-ink); background: var(--nb-soft); border-color: var(--nb-line); }
+  .activeBarPresetBtn { color: var(--nb-on-accent) !important; background: var(--nb-lime) !important; }
+  .mobileEditorLayout .mobileControlsCard { background: var(--nb-surface); color: var(--nb-ink); }
+  :is(.leftPalettePanel, .rightControlPanel, .mobileControlsCard) :is(.songTitleInput, .metaSelect, .metaInput, .sectionNameInput, .separatorSelect, .bpmStepper, .numberStepper, .segmentedControl) {
+    background: var(--nb-soft);
+    color: var(--nb-ink);
+    border-color: var(--nb-rule);
+  }
+  .numberStepper { background: var(--nb-soft); border-color: var(--nb-rule); }
+  :is(.bpmStepper, .numberStepper, .segmentedControl) :is(.stepBtnSmall, .bpmSidebarInput, .stepBtn, .stepValue, .segmentBtn) { color: var(--nb-ink); }
+  .segmentedControl .segmentBtn.segmentBtnActive { color: var(--nb-on-accent); }
+}
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .controlCard,
+  .mobileSongCard,
+  .mobileMoreMenuDropdown,
+  .voicingModal,
+  .pasteModalBox,
+  .destOptionCard,
+  .draftRestoredBanner { border: var(--nb-border); }
+
+  .searchBox,
+  .songTitleInput,
+  .metaSelect,
+  .metaInput,
+  .sectionNameInput,
+  .separatorSelect,
+  .destSelect,
+  .destInput { border: var(--nb-control-border); }
+}
+
+.searchBox { border-radius: var(--nb-search-radius); }
+
+.revisionHistoryOverlay {
+  z-index: 999999;
+  background: rgba(145, 165, 118, .38);
+  font-family: var(--font-sans);
+}
+
+.mobilePrintSheet { display: none; }
+
+@media print {
+  .desktopEditorGrid {
+    min-height: 0 !important;
+    background: white !important;
+  }
+
+  .mobileEditorLayout > :not(.mobilePrintSheet),
+  .editorContainer .draftRestoredBanner,
+  .pasteModalOverlay {
+    display: none !important;
+  }
+
+  .mobilePrintSheet { display: block !important; }
+}
+
+@media screen {
+  .desktopTopBar { background: var(--nb-lime-wash); }
+}
+

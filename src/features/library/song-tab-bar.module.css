@@ -1,0 +1,495 @@
+.tabBarContainer {
+  background: var(--nb-bg);
+  border-bottom: 1px solid var(--nb-rule);
+  display: flex;
+  align-items: center;
+  padding: 0.35rem 0.75rem 0;
+  gap: 0.4rem;
+  position: relative;
+  z-index: 50;
+  user-select: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.backBtn {
+  background: transparent;
+  border: 1px solid var(--nb-rule);
+  border-radius: 6px;
+  color: var(--nb-muted);
+  padding: 0.32rem 0.55rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.backBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+.tabsScrollArea {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.tabsScrollArea::-webkit-scrollbar {
+  display: none;
+}
+
+.tabItem {
+  border-radius: 9px 9px 0 0;
+  height: 33px;
+  padding: 0 0.55rem 0 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  position: relative;
+  background: transparent;
+  color: var(--nb-muted);
+  font-size: 0.82rem;
+  border: 1px solid transparent;
+  border-bottom: none;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  max-width: 190px;
+  min-width: 90px;
+  flex-shrink: 0;
+}
+
+.tabItem:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.tabItemActive {
+  background: var(--nb-surface);
+  color: var(--nb-ink) !important;
+  font-weight: 600;
+  height: 36px;
+  border-color: var(--nb-rule) var(--nb-rule) transparent;
+  box-shadow: none;
+  border-top: 2px solid var(--nb-line);
+}
+
+.tabIcon {
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.tabTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.tabKeyBadge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--nb-accent-text);
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  padding: 0.08rem 0.3rem;
+  border-radius: 4px;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.tabCloseBtn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--nb-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: all 0.15s;
+  padding: 0;
+}
+
+.tabCloseBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  opacity: 1;
+}
+
+.tabDivider {
+  width: 1px;
+  height: 15px;
+  background: var(--nb-soft);
+  margin: 0 2px 8px;
+  flex-shrink: 0;
+}
+
+.newTabBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--nb-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin-bottom: 4px;
+  transition: all 0.15s;
+}
+
+.newTabBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-accent-text);
+}
+
+.searchTriggerBtn {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 16px;
+  border: 1px solid var(--nb-rule);
+  background: var(--nb-soft);
+  color: var(--nb-muted);
+  font-size: 0.76rem;
+  cursor: pointer;
+  margin-bottom: 4px;
+  margin-left: 0.25rem;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+
+.searchTriggerBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+  border-color: var(--nb-line);
+}
+
+/* ── Search Dropdown Popover ── */
+.searchPopover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 60px;
+  width: 390px;
+  max-width: 92vw;
+  background: var(--nb-surface);
+  border: 1px solid var(--nb-rule);
+  border-radius: 12px;
+  box-shadow: var(--nb-shadow);
+  padding: 0.75rem;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.searchHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.searchInput {
+  flex: 1;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  border-radius: 8px;
+  color: var(--nb-ink);
+  padding: 0.45rem 0.75rem;
+  font-size: 0.84rem;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.searchInput:focus {
+  border-color: var(--nb-line);
+  box-shadow: 0 0 0 2px var(--nb-focus);
+}
+
+.popoverCloseBtn {
+  background: transparent;
+  border: none;
+  color: var(--nb-muted);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  transition: all 0.15s;
+}
+
+.popoverCloseBtn:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.filterPills {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.filterPill {
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  color: var(--nb-muted);
+  font-size: 0.73rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filterPill:hover {
+  background: var(--nb-soft);
+  color: var(--nb-ink);
+}
+
+.filterPillActive {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+  color: var(--nb-accent-text);
+  font-weight: 600;
+}
+
+.resultsList {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resultsList::-webkit-scrollbar {
+  width: 4px;
+}
+
+.resultsList::-webkit-scrollbar-thumb {
+  background: var(--nb-soft);
+  border-radius: 4px;
+}
+
+.resultItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-rule);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.resultItem:hover {
+  background: var(--nb-soft);
+  border-color: var(--nb-line);
+}
+
+.resultLeft {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.resultTitle {
+  font-size: 0.82rem;
+  color: var(--nb-ink);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resultMeta {
+  font-size: 0.72rem;
+  color: var(--nb-muted);
+}
+
+.resultBadges {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.openedPill {
+  font-size: 0.68rem;
+  color: var(--nb-success-text);
+  background: var(--nb-soft);
+  border: 1px solid var(--nb-line);
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+}
+
+.emptyResults {
+  text-align: center;
+  padding: 1.5rem 0.5rem;
+  color: var(--nb-muted);
+  font-size: 0.8rem;
+}
+
+.backArrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.backLabelText {
+  display: inline;
+}
+
+.searchTriggerText {
+  display: inline;
+}
+
+/* ── Responsive Mobile Tab Bar (< 640px) ── */
+@media screen and (max-width: 640px) {
+  .tabBarContainer {
+    padding: 0.2rem 0.35rem 0;
+    gap: 0.25rem;
+  }
+
+  .backBtn {
+    padding: 0.2rem 0.45rem;
+    min-width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    justify-content: center;
+    margin-bottom: 2px;
+  }
+
+  .backLabelText {
+    display: none;
+  }
+
+  .tabsScrollArea {
+    gap: 2px;
+  }
+
+  .tabItem {
+    height: 28px;
+    padding: 0 0.35rem 0 0.4rem;
+    gap: 0.25rem;
+    font-size: 0.72rem;
+    min-width: 60px;
+    max-width: 120px;
+    flex: 1 1 0;
+    border-radius: 6px 6px 0 0;
+  }
+
+  .tabItemActive {
+    height: 30px;
+  }
+
+  .tabIcon {
+    font-size: 0.75rem;
+  }
+
+  .tabTitle {
+    font-size: 0.72rem;
+  }
+
+  .tabKeyBadge {
+    font-size: 0.58rem;
+    padding: 0.04rem 0.2rem;
+    border-radius: 3px;
+  }
+
+  .tabCloseBtn {
+    width: 15px;
+    height: 15px;
+    font-size: 9px;
+  }
+
+  .tabDivider {
+    height: 12px;
+    margin: 0 1px 5px;
+  }
+
+  .newTabBtn {
+    width: 24px;
+    height: 24px;
+    font-size: 16px;
+    margin-bottom: 2px;
+  }
+
+  .searchTriggerBtn {
+    padding: 0.2rem 0.4rem;
+    height: 26px;
+    min-width: 26px;
+    justify-content: center;
+    margin-bottom: 2px;
+    margin-left: 0.15rem;
+  }
+
+  .searchTriggerText {
+    display: none;
+  }
+
+  .searchPopover {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+    top: calc(100% + 4px);
+    padding: 0.55rem;
+  }
+
+  .searchInput {
+    font-size: 0.8rem;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .filterPills {
+    gap: 0.25rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .filterPills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .filterPill {
+    font-size: 0.7rem;
+    padding: 0.18rem 0.45rem;
+    white-space: nowrap;
+  }
+}
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .searchPopover { border: var(--nb-border); }
+
+  .tabItem,
+  .filterPill,
+  .searchInput,
+  .resultItem { border: var(--nb-control-border); }
+}
+
+.searchTriggerBtn, .searchInput { border-radius: var(--nb-search-radius); }

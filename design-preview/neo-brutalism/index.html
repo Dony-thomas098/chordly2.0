@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chordly Studio · Design preview</title>
+<style>
+:root{color-scheme:light;--bg:#f5f3eb;--surface:#fff;--ink:#171717;--line:#171717;--muted:#53524c;--soft:#ebe8df;--lime:#c4f06b;--violet:#b8acf6;--amber:#ffd166;--error:#ff6b6b;--shadow:4px 4px 0 var(--line);--radius:9px;--border:2px solid var(--line);--focus:#4f36b8;--sans:Inter,"Segoe UI",system-ui,sans-serif;--mono:"Cascadia Mono",Consolas,monospace}
+:root.dark{color-scheme:dark;--bg:#121212;--surface:#202020;--ink:#f5f3eb;--line:#e5e5e5;--muted:#c3c0b7;--soft:#30302d;--focus:#c4f06b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans)}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{min-height:44px}button:disabled{opacity:.55;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:3px}button:active:not(:disabled){transform:translate(2px,2px);box-shadow:none}svg{width:20px;height:20px;flex:none;vertical-align:middle}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.06;letter-spacing:-.045em}h1{font-size:clamp(2.45rem,6cqw,4.25rem);font-weight:850}h2{font-size:1.75rem;font-weight:820}h3{font-size:1.15rem;font-weight:790}small,.muted{color:var(--muted)}small{font-size:.82rem}strong{font-weight:760}a{color:inherit}
+.review{height:49px;background:#171717;color:#f5f3eb;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(10px,3vw,36px);gap:8px;font-size:.82rem}.review label{display:flex;align-items:center;gap:8px}.review select{background:#292929;color:#fff;border-color:#737373;min-height:34px;padding:3px 8px}.review strong{letter-spacing:.02em}
+.frame{container:studio / inline-size;margin:auto;width:100%;height:calc(100dvh - 49px);overflow:auto;background:var(--bg);position:relative}.frame:not([data-device=auto]){border-inline:2px solid var(--line)}.frame[data-device=desktop]{width:min(100%,1440px);max-height:900px}.frame[data-device=tablet]{width:min(100%,768px);max-height:1024px}.frame[data-device=tablet-wide]{width:min(100%,1024px);max-height:768px}.frame[data-device=phone]{width:min(100%,390px);max-height:844px}.frame[data-device=phone-wide]{width:min(100%,844px);max-height:390px}
+#app{min-height:100%;display:grid}.shell{display:grid;grid-template-columns:226px minmax(0,1fr);min-height:100%}.sidebar{position:sticky;top:0;align-self:start;height:100%;max-height:calc(100dvh - 49px);overflow:auto;display:flex;flex-direction:column;gap:21px;padding:22px 15px 15px;background:var(--surface);border-right:var(--border)}.brand{display:flex;align-items:center;gap:10px;font-size:1.15rem;font-weight:850;letter-spacing:-.045em;white-space:nowrap}.brandmark{background:var(--lime);color:#171717;width:36px;height:36px;display:grid;place-items:center;border:2px solid #171717;border-radius:7px;flex:none}.brandmark svg{width:23px;height:23px}.brand em{font-style:normal;color:var(--muted);font-weight:650}.sidegroup{display:grid;gap:3px}.sidegroup>.eyebrow{padding:0 10px;margin-bottom:4px}.eyebrow{font:700 .75rem/1.3 var(--mono);text-transform:uppercase;letter-spacing:.095em}.nav{display:flex;width:100%;align-items:center;gap:10px;text-align:left;border:2px solid transparent;background:transparent;border-radius:7px;padding:7px 9px;font-weight:690;font-size:.88rem}.nav:hover,.bare:hover{background:var(--soft)}.nav[aria-current=page]{background:var(--lime);color:#171717;border-color:#171717;box-shadow:2px 2px 0 var(--line)}.sidefoot{margin-top:auto}.workselect{width:100%;text-align:left;justify-content:space-between}.topbar{position:sticky;top:0;z-index:4;display:flex;justify-content:space-between;align-items:center;min-height:66px;gap:10px;padding:8px clamp(16px,3cqw,42px);background:var(--bg);border-bottom:var(--border)}.topbar .brand{display:none}.top-label{font-size:.9rem;font-weight:750}.top-right,.actions,.row,.tabs{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.top-right{flex-wrap:nowrap}.avatar{background:var(--violet);color:#171717;border:2px solid #171717;border-radius:50%;width:44px;height:44px;font:750 .8rem var(--mono);flex:none}.content{padding:28px clamp(16px,3cqw,42px) 36px;max-width:1450px;margin:auto}.heading{display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}.heading p{margin-top:8px}.heading .eyebrow{margin:0 0 6px;color:var(--muted)}.btn,.bare{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 13px;border:var(--border);border-radius:7px;background:var(--surface);font-weight:760;font-size:.88rem;text-decoration:none;line-height:1.15}.btn:hover{box-shadow:2px 2px 0 var(--line)}.btn.primary,.tag.lime{background:var(--lime);color:#171717;border-color:#171717}.btn.secondary,.tag.violet{background:var(--violet);color:#171717;border-color:#171717}.btn.danger{background:var(--error);color:#171717;border-color:#171717}.btn[aria-pressed=true]{background:var(--lime);color:#171717;border-color:#171717}.iconbtn{width:44px;padding:0}.bare{border-color:transparent;background:transparent}.tag{display:inline-flex;align-items:center;gap:6px;border:var(--border);border-radius:5px;padding:3px 7px;font:700 .76rem/1.2 var(--mono);white-space:nowrap}.tag.amber{background:var(--amber);color:#171717;border-color:#171717}
+.homegrid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:16px}.panel{min-width:0;background:var(--surface);border:var(--border);border-radius:var(--radius);padding:18px}.raised{box-shadow:var(--shadow)}.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,32%);min-height:233px;gap:16px;align-items:center;background:var(--violet);color:#171717;border:var(--border);border-radius:var(--radius);padding:21px;box-shadow:var(--shadow);overflow:hidden}.hero h2{font-size:clamp(2rem,4.2cqw,3.85rem);margin:9px 0}.hero p{margin-bottom:17px}.hero .btn:not(.primary){background:#fff;color:#171717;border-color:#171717}.score-art{display:grid;grid-template-columns:1fr 1fr;gap:0;transform:rotate(-8deg);border:2px solid #171717;border-radius:7px;box-shadow:5px 5px 0 #171717;background:#f5f3eb;overflow:hidden}.score-art span{display:grid;place-items:center;aspect-ratio:1.38;font:800 clamp(.9rem,2cqw,1.65rem) var(--mono);border:1px solid #171717}.score-art span:first-child{background:var(--lime)}.score-art span:last-child{background:var(--amber)}.livecard{display:grid;align-content:space-between;gap:11px}.tileicon{display:grid;place-items:center;width:38px;height:38px;border:2px solid #171717;background:var(--violet);color:#171717;border-radius:6px;flex:none}.tileicon.lime{background:var(--lime)}.tileicon.amber{background:var(--amber)}.sectionhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}.quick{display:grid;gap:8px}.quick .nav{border-color:var(--line);padding:9px}.quick .nav .tileicon{width:31px;height:31px}.expand{margin-left:auto}.stack{display:grid;gap:15px}.split{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.grid .panel{display:grid;align-content:start;gap:10px}.list{display:grid}.item{display:flex;align-items:center;gap:10px;padding:8px 0;min-width:0}.item+.item{border-top:1px solid var(--line)}.item-main{flex:1;min-width:0;overflow-wrap:anywhere}.item-main .bare{text-align:left;justify-content:flex-start;padding:3px 0;display:block;width:100%;font-size:1rem}.item-main small{display:block}.toolbar{display:flex;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-bottom:16px}.toolbar input{flex:1;min-width:min(100%,200px)}.empty{padding:16px;color:var(--muted)}.mobile{display:none}
+input,select,textarea{border:var(--border);border-radius:6px;background:var(--surface);min-height:44px;padding:8px 10px;max-width:100%}textarea{width:100%;min-height:105px;resize:vertical}label.field{display:grid;gap:5px;font-weight:700;font-size:.9rem}input[type=checkbox]{min-height:0;width:20px;height:20px;accent-color:#577323}input[type=range]{padding:0;accent-color:#577323}form{display:grid;gap:13px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields input,.fields select,.field input{width:100%}.menu{position:relative}.menu summary{list-style:none}.menu summary::-webkit-details-marker{display:none}.menu-pop{position:absolute;right:0;top:calc(100% + 5px);width:210px;max-width:80vw;z-index:8;background:var(--surface);border:var(--border);border-radius:7px;box-shadow:var(--shadow);padding:5px}.menu-pop .nav{font-size:.86rem}.doc{max-width:1050px;margin:auto}.score{background:var(--surface);padding:clamp(14px,3cqw,34px);border:1px solid var(--line);border-radius:5px;display:grid;gap:23px}.score h3{font:700 .79rem var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-bottom:9px}.score section{min-width:0}.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line)}.bar{min-height:54px;display:grid;place-items:center;padding:6px 3px;font:700 var(--notation,1.25rem) var(--mono);overflow-wrap:anywhere;min-width:0}.bar+.bar{border-left:1px solid var(--line)}.lyrics{white-space:pre-line;font-size:var(--notation,1.25rem);line-height:1.6}.cue{border-left:5px solid #799e33;padding-left:10px}.stage{display:flex;flex-direction:column;min-height:100%;background:var(--bg);color:var(--ink)}.stage .topbar{padding-inline:14px}.stage .content{width:100%;padding-top:16px;margin:0 auto;flex:1}.stage .heading{margin-bottom:12px}.stage .heading h1{font-size:clamp(1.75rem,5cqw,3.65rem)}.stage .score{border-color:var(--muted);grid-template-columns:repeat(2,minmax(0,1fr))}.stagefooter{position:sticky;bottom:0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:8px 14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.stagefooter .btn{min-height:48px}.upnext{align-self:center;font-size:.85rem}.beats{display:flex;gap:10px;margin-block:12px;flex-wrap:wrap}.beat{width:28px;height:28px;border:var(--border);border-radius:50%}.beat.on{background:var(--lime)}.readout{font:800 clamp(2rem,8cqw,4rem) var(--mono)}.auth{min-height:100%;display:grid;place-items:center;padding:24px}.authlayout{width:min(100%,850px);display:grid;grid-template-columns:1fr 1fr;gap:18px}.authpromo{background:var(--violet);color:#171717;display:grid;align-content:center;gap:15px}.authpromo h1{font-size:clamp(2rem,5cqw,3.7rem)}.authpromo .brand em{color:#302b46}.auth .panel{padding:24px}.auth h2{margin:10px 0 15px}
+dialog{background:var(--surface);color:var(--ink);border:var(--border);border-radius:var(--radius);box-shadow:6px 6px 0 var(--line);width:min(500px,calc(100vw - 32px));max-height:85dvh;padding:18px}dialog::backdrop{background:#0009}.toast{position:fixed;z-index:10;right:16px;bottom:16px;max-width:calc(100vw - 32px);padding:10px 14px;border:var(--border);border-radius:7px;background:var(--surface);box-shadow:var(--shadow);font-weight:750}.toast:empty{display:none}.item .iconbtn[aria-pressed=true] svg,.grid .iconbtn[aria-pressed=true] svg{fill:currentColor}.tool-meter{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-width:360px}.tool-meter span{height:12px;border:var(--border);border-radius:4px}.tool-meter .active{background:var(--lime)}.result{padding:10px;border:var(--border);border-radius:6px}.folders{margin-bottom:16px}.folders .btn{min-height:48px}.legend{margin-top:10px}
+@container studio (max-width:1090px){.shell{grid-template-columns:186px minmax(0,1fr)}.sidebar{padding-inline:11px}.homegrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.hero{grid-template-columns:minmax(0,1fr) 26%;padding:17px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container studio (max-width:860px){.shell{display:block}.sidebar{display:none}.topbar .brand{display:flex}.top-label{display:none}.mobile{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--surface);border-top:var(--border);padding:4px 5px max(4px,env(safe-area-inset-bottom));gap:3px}.mobile .nav{display:grid;justify-items:center;gap:3px;padding:5px 2px;text-align:center;font-size:.73rem;line-height:1.1;min-height:49px}.content{min-height:calc(100dvh - 170px)}.toast{bottom:68px}}
+@container studio (max-width:590px){.homegrid,.split,.authlayout{grid-template-columns:1fr}.authpromo{display:none}.hero{min-height:194px}.stage .score{grid-template-columns:1fr}.content{padding-top:20px}.top-search{display:none}.heading{margin-bottom:16px}.panel{padding:13px}.grid{gap:8px}.stage .topbar .btn{padding:6px}.stage .topbar{flex-wrap:wrap}.upnext{width:100%;text-align:center}.item .tag{display:none}}
+@media(max-height:550px) and (orientation:landscape){.frame[data-device=auto] .topbar{min-height:48px}.frame[data-device=auto] .mobile .nav{display:flex;justify-content:center;min-height:44px}.frame[data-device=auto] .content{padding-top:13px;min-height:0}}
+.frame[data-device=phone-wide] .topbar{min-height:48px}.frame[data-device=phone-wide] .mobile .nav{display:flex;justify-content:center;min-height:44px}.frame[data-device=phone-wide] .content{min-height:230px;padding-top:13px}.frame[data-device=phone-wide] .hero{min-height:168px}
+@container studio (max-width:860px){
+  .frame[data-device=phone-wide] .stage .heading .eyebrow{display:none}
+  .frame[data-device=phone-wide] .stage .heading h1{font-size:2rem}
+  .frame[data-device=phone-wide] .stage .score{gap:10px;padding:10px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  .frame[data-device=auto] .stage .heading .eyebrow{display:none}
+  .frame[data-device=auto] .stage .heading h1{font-size:2rem}
+  .frame[data-device=auto] .stage .score{gap:10px;padding:10px}
+}
+@media(max-width:520px){.review select{max-width:126px}}
+@media print{.review,.sidebar,.topbar,.mobile,.stagefooter,.no-print,.heading,dialog,.toast{display:none!important}.frame,.shell,.content{display:block!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;border:0!important}.score{color:#111;background:#fff;border:0}.score section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="review"><strong>Chordly Studio · Design preview</strong><label for="device">Layout <select id="device"><option value="auto">Auto</option><option value="desktop">Desktop</option><option value="tablet">Tablet portrait</option><option value="tablet-wide">Tablet landscape</option><option value="phone">Mobile portrait</option><option value="phone-wide">Mobile landscape</option></select></label></header>
+<div id="frame" class="frame" data-device="auto"><div id="app"></div></div>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog><div id="toast" class="toast" role="status"></div>
+<script>
+'use strict';
+const app=document.querySelector('#app'), frame=document.querySelector('#frame'), dialog=document.querySelector('#dialog');
+const icons={pulse:'M2 12h4l3-7 4 14 3-7h6',home:'m3 10 9-7 9 7v10H3z M9 20v-6h6v6',folder:'M3 6h7l2 2h9v12H3z',music:'M9 18V5l11-2v13 M9 18a3 2 0 1 1-6 0 3 2 0 1 1 6 0 M20 16a3 2 0 1 1-6 0 3 2 0 1 1 6 0',lyrics:'M4 5h16M4 10h16M4 15h12M4 20h10',list:'M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1',heart:'M12 21S3 15 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12z',bookmark:'M6 3h12v18l-6-4-6 4z',tool:'M14 6a5 5 0 0 0-6 6l-5 5 4 4 5-5a5 5 0 0 0 6-6l-3 3-4-4z',print:'M6 8V3h12v5 M6 17H3V8h18v9h-3 M6 14h12v7H6z',settings:'M4 5h16M4 12h16M4 19h16M8 3v4M15 10v4M10 17v4',sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z',search:'M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-2 4 6 6',plus:'M12 4v16M4 12h16',chev:'m9 5 7 7-7 7',down:'m5 9 7 7 7-7',play:'m8 4 13 8-13 8z',grid:'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',more:'M4 12h2m5 0h2m5 0h2',band:'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-6 9v-2a6 6 0 0 1 12 0v2m1-15a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 5v1',close:'m5 5 14 14M19 5 5 19',edit:'m4 16 12-12 4 4L8 20H4z',check:'m4 12 5 5 11-11'};
+const icon=(name)=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[name]+'"/></svg>';
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const songs=[
+ {id:'morning',title:'Morning Mercy',artist:'Northline Worship',key:'G',bpm:76,folder:'sunday',chords:'G D Em7 Cadd9\nG/B C Dsus4 D\nEm7 C G D',lyrics:'Morning breaks above the hills\nMercy meets the waiting still\n\nAll our voices rise as one\nHope is here, the day has come'},
+ {id:'hold',title:'Hold the Light',artist:'Northline Worship',key:'D',bpm:92,folder:'sunday',chords:'D A/C# Bm7 G\nD G A D\nBm7 G D A',lyrics:'Hold the light across the water\nGuide us home through rising tide\n\nWe will sing into the silence\nYou are standing by our side'},
+ {id:'river',title:'River of Grace',artist:'Northline Worship',key:'A',bpm:68,folder:'acoustic',chords:'A E F#m7 D\nA D Esus4 E\nF#m7 D A E',lyrics:'There is a river deep and wide\nWe lay our burdens by its side\n\nGrace like water, steady and clear\nDraw every weary singer near'},
+ {id:'still',title:'Still, Small Voice',artist:'Northline Worship',key:'C',bpm:64,folder:'acoustic',chords:'C G Am7 F\nC/E F G C\nAm7 F C G',lyrics:'In the hush before the dawn\nA quiet voice will lead us on\n\nWe turn our ears to hear you speak\nYour strength is near when we are weak'}
+];
+const folders=[{id:'sunday',name:'Sunday repertoire',parent:''},{id:'acoustic',name:'Acoustic arrangements',parent:''},{id:'archive',name:'Previous arrangements',parent:'sunday'}];
+const sets=[{name:'Sunday Gathering',date:'Sunday · 9:30 AM',songs:['morning','hold','river']},{name:'Acoustic Night',date:'Wednesday · 7:00 PM',songs:['still','river']}];
+const labels={home:['Studio','home'],library:['Library','folder'],lyrics:['Lyrics','lyrics'],setlists:['Setlists','list'],favorites:['Favourites','heart'],bookmarks:['Bookmarks','bookmark'],live:['Live Sync','pulse'],tools:['Tools','tool'],print:['Printer','print'],band:['Band workspace','band'],settings:['Settings','settings']};
+const valid=['home','library','lyrics','setlists','favorites','bookmarks','live','tools','print','band','settings','song','editor','set','rehearse','present','live-stage','login','register','metronome','tuner','capo','pitch','finder'];
+function getRoute(){const [view,id]=location.hash.slice(1).split('/');return [valid.includes(view)?view:'home',id||''];}
+let [page,id]=getRoute();
+const state={dark:false,workspace:'Northline Worship',area:'Chords',layout:'list',favorites:new Set(['morning','river']),bookmarks:new Set(['hold']),set:0,position:0,cue:0,stageLyrics:false,zoom:1,semitones:0,bpm:76,beat:0,signature:4,click:false,tuning:'Standard',note:'A',mic:false,filter:'',searchAll:false,live:false,joining:false,follow:true,print:'Chords',settings:'My Profile',profile:'Alex Morgan',stageNote:'',draftUndo:[],draftRedo:[],archived:new Set()};
+let confirmAction, audioContext, timer, taps=[], toastTimer;
+const sectionNames=['Verse','Chorus','Bridge','Outro'];
+const keys=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+function transpose(chord,step){return chord.replace(/(^|\/)([A-G])([#b]?)/g,(match,lead,n,acc)=>{const i=keys.indexOf(n);return lead+keys[(i+(acc==='#'?1:acc==='b'?-1:0)+step+24)%12];});}
+const act=(label,action,ico='',style='',attrs='')=>'<button type="button" class="btn '+style+'" data-action="'+esc(action)+'" '+attrs+'>'+ (ico?icon(ico):'')+esc(label)+'</button>';
+const ico=(label,action,name)=>act('',action,name,'iconbtn',(action.startsWith('favorite:')?'aria-pressed="'+state.favorites.has(action.split(':')[1])+'" ':'')+'aria-label="'+esc(label)+'" title="'+esc(label)+'"');
+const nav=(name,action,glyph,active=false)=>'<button type="button" class="nav" data-action="'+esc(action)+'"'+(active?' aria-current="page"':'')+'>'+icon(glyph)+esc(name)+'</button>';
+const tag=(value,color='')=>'<span class="tag '+color+'">'+esc(value)+'</span>';
+const brand=()=>'<div class="brand"><span class="brandmark">'+icon('pulse')+'</span><span>Chordly <em>Studio</em></span></div>';
+const go=(name,label,ic='',style='')=>act(label,'go:'+name,ic,style);
+const head=(title,desc='',actions='',eyebrow='')=>'<div class="heading"><div>'+(eyebrow?'<p class="eyebrow">'+esc(eyebrow)+'</p>':'')+'<h1 tabindex="-1">'+esc(title)+'</h1>'+(desc?'<p class="muted">'+esc(desc)+'</p>':'')+'</div>'+(actions?'<div class="actions">'+actions+'</div>':'')+'</div>';
+const panel=(content,cls='')=>'<section class="panel '+cls+'">'+content+'</section>';
+const drop=(label,content,glyph='down')=>'<details class="menu"><summary class="btn" aria-label="'+esc(label)+'">'+esc(label)+icon(glyph)+'</summary><div class="menu-pop">'+content+'</div></details>';
+const pick=(label,name,options,value)=>'<label class="field">'+esc(label)+'<select name="'+name+'">'+options.map(x=>'<option'+(String(x)===String(value)?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>';
+const field=(label,name,value='',type='text',required=true)=>'<label class="field">'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';
+const area=(label,name,value='')=>'<label class="field">'+esc(label)+'<textarea name="'+name+'">'+esc(value)+'</textarea></label>';
+const songBy=(sid)=>songs.find(s=>s.id===sid)||songs[0];
+const selectedSet=()=>sets[state.set]||sets[0];
+function route(to){if(location.hash==='#'+to){render(true);return;}location.hash=to;}
+addEventListener('hashchange',()=>{[page,id]=getRoute();state.filter='';render(true);});
+function navigate(to){if(dialog.open)dialog.close();route(to);}
+function render(focus=false){
+ document.documentElement.classList.toggle('dark',state.dark);
+ const primary=({song:'library',editor:'library',set:'setlists',metronome:'tools',tuner:'tools',pitch:'tools',capo:'tools',finder:'tools'})[page]||page;
+ const n=(key)=>nav(labels[key][0],'go:'+key,labels[key][1],primary===key);
+ if(page==='login'||page==='register')app.innerHTML=auth();
+ else if(['rehearse','present','live-stage'].includes(page))app.innerHTML=stage();
+ else app.innerHTML='<div class="shell"><aside class="sidebar" aria-label="Studio navigation">'+brand()+'<div class="sidegroup"><span class="eyebrow muted">Workspace</span>'+['home','library','lyrics','setlists','favorites','bookmarks'].map(n).join('')+'</div><div class="sidegroup"><span class="eyebrow muted">Utilities</span>'+['live','tools','print','band','settings'].map(n).join('')+'</div><div class="sidefoot">'+act(state.workspace,'modal:workspace','band','workselect')+'</div></aside><div><header class="topbar">'+brand()+'<span class="top-label">'+esc(state.workspace)+' <span class="muted">/ '+esc(labels[primary]?.[0]||'Studio')+'</span></span><div class="top-right">'+act('Search','modal:search','search','bare top-search')+ico(state.dark?'Light mode':'Dark mode','theme',state.dark?'sun':'moon')+'<button type="button" class="avatar" aria-label="Account menu" data-action="modal:account">'+esc(state.profile.split(' ').map(x=>x[0]).join('').slice(0,2)||'AM')+'</button></div></header><main class="content" id="main">'+view()+'</main><nav class="mobile" aria-label="Mobile navigation">'+['home','library','lyrics','setlists'].map(n).join('')+nav('More','modal:more','more',['tools','live','print','settings','band','favorites','bookmarks'].includes(primary))+'</nav></div></div>';
+ if(focus){frame.scrollTop=0;app.querySelector('h1')?.focus({preventScroll:true});}
+}
+function home(){
+ const set=sets[0];
+ return head('Studio','Your charts, sets and band in one place.',go('library','Open library','folder'),'Workspace')+
+ '<div class="homegrid"><section class="hero"><div><span class="eyebrow">'+esc(set.date)+'</span><h2>'+esc(set.name)+'</h2><p>'+set.songs.length+' songs in the set</p><div class="actions">'+act('Rehearse','stage:rehearse:0','play','primary')+go('set/0','View setlist','list')+'</div></div><div class="score-art" aria-hidden="true"><span>G</span><span>D</span><span>Em7</span><span>C</span></div></section>'+
+ panel('<div class="tileicon lime">'+icon('pulse')+'</div><div><h2>Live Sync</h2><p class="muted">'+(state.live?'Band rehearsal is active.':'Share song changes and section cues with your band.')+'</p></div><div class="actions">'+act(state.live?'Open session':'Host session',state.live?'go:live-stage':'modal:host','play','primary')+act('Join','modal:join')+'</div>','raised livecard')+
+ panel('<div class="sectionhead"><h2>Recent charts</h2>'+go('library','View library')+'</div>'+songList(songs.filter(s=>!state.archived.has(s.id)).slice(0,3)),'raised')+
+ panel('<div class="sectionhead"><h2>Quick access</h2></div><div class="quick">'+[['metronome','Metronome','pulse','amber'],['tuner','Instrument tuner','music','lime'],['print','Print studio','print','']].map(([to,label,glyph,tone])=>'<button type="button" class="nav" data-action="go:'+to+'"><span class="tileicon '+tone+'">'+icon(glyph)+'</span>'+label+'<span class="expand">'+icon('chev')+'</span></button>').join('')+'</div>','raised')+'</div>';
+}
+function songList(items,kind='song',grid=false){
+ if(!items.length)return '<p class="empty">No songs match this view.</p>';
+ if(grid)return '<div class="grid">'+items.map(s=>panel('<span class="tileicon">'+icon(kind==='lyrics'?'lyrics':'music')+'</span><h3>'+esc(s.title)+'</h3><small>'+esc(s.artist)+' · '+esc(s.key)+' · '+s.bpm+' BPM</small><div class="actions">'+go(kind+'/'+s.id,'Open')+ico(state.favorites.has(s.id)?'Remove favourite':'Add favourite','favorite:'+s.id,'heart')+'</div>')).join('')+'</div>';
+ return '<div class="list">'+items.map(s=>'<div class="item"><span class="tileicon '+(kind==='lyrics'?'lime':'')+'">'+icon(kind==='lyrics'?'lyrics':'music')+'</span><div class="item-main"><button type="button" class="bare" data-action="go:'+kind+'/'+esc(s.id)+'">'+esc(s.title)+'</button><small>'+esc(s.artist)+' · '+s.bpm+' BPM</small></div>'+tag(s.key)+ico(state.favorites.has(s.id)?'Remove favourite':'Add favourite','favorite:'+s.id,'heart')+'</div>').join('')+'</div>';
+}
+function library(lyrics=false){
+ const folder=folders.find(f=>f.id===id), detail=lyrics&&id&&!folder;
+ if(detail)return documentView(songBy(id),true);
+ const origin=lyrics?'lyrics':'library';
+ const label=lyrics?'Lyrics':'Library';
+ const all=songs.filter(s=>state.searchAll||(!state.archived.has(s.id)&&(!folder||s.folder===id)));
+ const list=all.filter(s=>(s.title+' '+s.artist+' '+s.key).toLowerCase().includes(state.filter.toLowerCase()));
+ return head(folder?.name||label,folder?'Browse charts in this folder.':lyrics?'Vocal lead sheets and linked chord charts.':'Browse and organise your band’s chord charts.',(lyrics?act('New lyric sheet','modal:lyric','plus','primary'):go('editor','New chart','plus','primary'))+drop('Manage',nav('New folder','modal:folder','folder')+nav('Import chart','modal:import','music')+nav(state.searchAll?'Back to library':'Recently deleted','trash','folder')),folder?label:'Workspace')+
+ (folder?'<div class="folders">'+go(origin+(folder.parent?'/'+folder.parent:''),folder.parent?folders.find(f=>f.id===folder.parent).name:'All folders','folder')+'</div>':'')+
+ '<div class="toolbar"><input id="filter" type="search" aria-label="Search songs" placeholder="Search by song, artist or key" value="'+esc(state.filter)+'"><div class="actions">'+act('List','layout:list','list','','aria-pressed="'+(state.layout==='list')+'"')+act('Grid','layout:grid','grid','','aria-pressed="'+(state.layout==='grid')+'"')+'</div></div>'+
+ '<div class="row folders">'+folders.filter(f=>f.parent===(folder?.id||'')).map(f=>go(origin+'/'+f.id,f.name,'folder')).join('')+'</div>'+
+ '<div id="songResults">'+libraryResults(state.searchAll?list.filter(s=>state.archived.has(s.id)):list,origin)+'</div>';
+}
+function libraryResults(list,origin){
+ if(state.searchAll)return panel(list.length?list.map(s=>'<div class="item"><strong class="item-main">'+esc(s.title)+'</strong>'+act('Restore','restore:'+s.id)+'</div>').join(''):'<p class="empty">Recently deleted is empty.</p>');
+ const markup=songList(list,origin==='lyrics'?'lyrics':'song',state.layout==='grid');return state.layout==='grid'?markup:panel(markup,'raised');
+}
+function score(s,lyric=false,stageMode=false){
+ const parts=lyric?s.lyrics.split(/\n\s*\n/):s.chords.split('\n').filter(Boolean);
+ return '<div class="score" style="--notation:'+Math.round((stageMode?23:20)*state.zoom)+'px">'+parts.map((part,i)=>'<section class="'+(stageMode&&state.cue===i?'cue':'')+'"><h3>'+esc(sectionNames[i]||'Section '+(i+1))+'</h3>'+(lyric?'<div class="lyrics">'+esc(part)+'</div>':'<div class="bars">'+part.trim().split(/\s+/).map(ch=>'<span class="bar">'+esc(state.semitones?transpose(ch,state.semitones):ch)+'</span>').join('')+'</div>')+'</section>').join('')+'</div>';
+}
+function documentView(s,lyric=false){
+ const key=state.semitones?transpose(s.key,state.semitones):s.key;
+ return '<div class="doc">'+head(s.title,s.artist+' · '+key+' · '+s.bpm+' BPM',go('editor/'+s.id,lyric?'Edit lyrics':'Edit chart','edit','primary')+drop('Actions',nav(state.bookmarks.has(s.id)?'Remove bookmark':'Add bookmark','bookmark:'+s.id,'bookmark')+nav(state.favorites.has(s.id)?'Remove favourite':'Add favourite','favorite:'+s.id,'heart')+nav('Print preview','printSong:'+s.id,'print')+nav('Add to setlist','modal:addSet:'+s.id,'list')+nav('Move to folder','modal:move:'+s.id,'folder')+nav('Move to trash','modal:trash:'+s.id,'folder')),lyric?'Vocal lead sheet':'Chord chart')+
+ '<div class="toolbar"><div class="tabs">'+go('song/'+s.id,'Chords','music',lyric?'':'primary')+go('lyrics/'+s.id,'Lyrics','lyrics',lyric?'primary':'')+'</div><div class="actions">'+(lyric?'':act('Key −','transpose:-1')+act('Key +','transpose:1'))+act('A−','zoom:-1')+act('A+','zoom:1')+'</div></div>'+score(s,lyric)+'</div>';
+}
+function editor(){
+ const s=id?songBy(id):{title:'',artist:'',key:'G',bpm:76,chords:'G D Em7 C\nG C D G',lyrics:'',folder:''};
+ return head(id?'Edit '+s.title:'New chord chart','Edit bars, section lyrics and song details.',go(id?'song/'+id:'library','Cancel'))+
+ '<div class="split">'+panel('<form data-form="chart"><div class="fields">'+field('Title','title',s.title)+field('Artist','artist',s.artist)+pick('Key','key',keys,s.key)+field('Tempo (BPM)','bpm',s.bpm,'number')+pick('Folder','folder',['Unfiled',...folders.map(f=>f.name)],folders.find(f=>f.id===s.folder)?.name||'Unfiled')+'</div>'+area('Chord bars · one section per line','chords',s.chords)+area('Lyrics · blank line between sections','lyrics',s.lyrics)+'<div class="actions">'+act('Undo','undo')+act('Redo','redo')+'<button class="btn primary">Save chart</button></div></form>','raised')+panel('<div class="sectionhead"><h2>Chart preview</h2></div><div id="chartDraft">'+score(s)+'</div>')+'</div>';
+}
+function setlists(){
+ if(page==='set'){
+  const index=Number(id)||0,s=sets[index]||sets[0];
+  return head(s.name,s.date,act('Rehearse','stage:rehearse:'+index,'play','primary')+act('Present','stage:present:'+index,'play')+act('Live Sync','modal:host:'+index,'pulse'),'Setlists')+
+  panel('<div class="sectionhead"><h2>Running order</h2>'+act('Add song','modal:queue:'+index,'plus')+'</div>'+s.songs.map((sid,i)=>{const song=songBy(sid);return '<div class="item"><span class="tag">'+(i+1)+'</span><div class="item-main"><button class="bare" data-action="go:song/'+esc(sid)+'">'+esc(song.title)+'</button><small>'+esc(song.key)+' · '+song.bpm+' BPM</small></div><div class="actions">'+act('Up','reorder:'+index+':'+i+':-1','','',i===0?'disabled':'')+act('Down','reorder:'+index+':'+i+':1','','',i===s.songs.length-1?'disabled':'')+ico('Remove song','remove:'+index+':'+i,'close')+'</div></div>';}).join('')+'</div>','raised');
+ }
+ return head('Setlists','Build and organise your running order.',act('New setlist','modal:set','plus','primary'),'Workspace')+'<div class="grid">'+sets.map((s,i)=>panel('<span class="tileicon">'+icon('list')+'</span><h3>'+esc(s.name)+'</h3><p class="muted">'+esc(s.date)+' · '+s.songs.length+' songs</p>'+go('set/'+i,'Open setlist'),'raised')).join('')+'</div>';
+}
+function stage(){
+ const live=page==='live-stage', title=live?'Live Sync':page==='rehearse'?'Rehearse':'Present', set=selectedSet();
+ const song=set.songs.length?songBy(set.songs[state.position]):null, next=set.songs[state.position+1];
+ return '<main class="stage"><header class="topbar"><div class="actions">'+go(live?'live':'set/'+state.set,'Exit '+title)+tag(title,live?'lime':'')+(live?tag(state.joining?'Guest':'Host'):'')+'</div><div class="actions">'+act(state.stageLyrics?'Show chords':'Show lyrics','stageLyrics',state.stageLyrics?'music':'lyrics')+act('A−','zoom:-1')+act('A+','zoom:1')+ico(state.dark?'Light mode':'Dark mode','theme',state.dark?'sun':'moon')+'</div></header><div class="content doc">'+(song?head(song.title,transpose(song.key,state.semitones)+' · '+song.bpm+' BPM · '+(state.position+1)+' of '+set.songs.length,'',set.name)+score(song,state.stageLyrics,true):head('Setlist is empty','Add a song before starting a performance.'))+'</div><footer class="stagefooter">'+(song?(state.joining&&live?act(state.follow?'Following host':'Follow host','follow','pulse','','aria-pressed="'+state.follow+'"'):'')+act('Previous song','step:-1','','',(state.position===0||live&&state.joining&&state.follow)?'disabled':'')+act('Next section','cue','','',(live&&state.joining&&state.follow)?'disabled':'')+act('Next song','step:1','play','primary',(!next||live&&state.joining&&state.follow)?'disabled':'')+(live&&state.joining?act('Simulate host cue','hostCue'):live?act('Session controls','modal:liveControls'):'')+(next?'<span class="upnext">Up next · '+esc(songBy(next).title)+'</span>':''):'')+'</footer></main>';
+}
+function livePage(){
+ return head('Live Sync','Share the running order and section cues across devices.',act('Join by code','modal:join','band'),'Performance')+'<div class="split">'+panel('<div class="stack"><span class="tileicon lime">'+icon('pulse')+'</span><h2>'+(state.live?'Active band rehearsal':'Host a session')+'</h2><p class="muted">'+(state.live?'Sunday stage · 3 sample participants':'Choose a setlist, start a Quick Set or join as a guest.')+'</p><div class="actions">'+(state.live?go('live-stage','Open performance','play','primary')+act('End session','endLive','','danger'):act('Host from setlist','modal:host','play','primary')+act('Quick Set','modal:quick','plus'))+'</div></div>','raised')+panel('<div class="stack"><h2>Session access</h2><p class="muted">Preview guest code</p><div>'+tag('NLINE824','violet')+'</div><p class="muted">Guest mode follows the host by default.</p></div>')+'</div>';
+}
+const toolCards=[['metronome','Metronome','pulse','Set tempo, tap a beat and practise with a click.'],['tuner','Instrument tuner','music','Reference tones, alternate tunings and chromatic display.'],['capo','Capo finder','music','Find a fret for your preferred chord shapes.'],['pitch','Pitch pipe','pulse','Play a reference note for vocal warm-ups.'],['finder','Chord finder','grid','Explore roots, qualities and notes.']];
+const tunings={Standard:['E2','A2','D3','G3','B3','E4'],'Drop D':['D2','A2','D3','G3','B3','E4'],DADGAD:['D2','A2','D3','G3','A3','D4'],'Half step down':['Eb2','Ab2','Db3','Gb3','Bb3','Eb4'],'Open G':['D2','G2','D3','G3','B3','D4'],'Open D':['D2','A2','D3','Gb3','A3','D4']};
+function tools(){
+ if(page==='tools')return head('Tools','Tuning, timing and chord references.','','Utilities')+'<div class="grid">'+toolCards.map(([to,t,g,d])=>panel('<span class="tileicon">'+icon(g)+'</span><h3>'+t+'</h3><p class="muted">'+d+'</p>'+go(to,'Open tool'),'raised')).join('')+'</div>';
+ const [,title,glyph]=toolCards.find(x=>x[0]===page);
+ const heading=head(title,'',go('tools','All tools','tool'),'Utilities');
+ if(page==='metronome')return heading+panel('<div class="stack"><div><output class="readout" id="tempo">'+state.bpm+'</output> <strong>BPM</strong></div><input type="range" id="bpm" min="30" max="240" value="'+state.bpm+'" aria-label="Tempo"><div class="actions">'+act('− 1','bpm:-1')+act('+ 1','bpm:1')+act('Tap tempo','tap')+act(state.click?'Stop click':'Start click','click',glyph,'primary')+'</div>'+pick('Time signature','signature',['4/4','3/4','6/8','2/4'],state.signature+(state.signature===6?'/8':'/4'))+'<div class="beats">'+Array.from({length:state.signature},(_,i)=>'<span class="beat '+(state.click&&i===state.beat?'on':'')+'"></span>').join('')+'</div></div>','raised');
+ if(page==='tuner')return heading+panel('<div class="stack">'+pick('Guitar tuning','tuning',Object.keys(tunings),state.tuning)+'<div><div class="readout">'+esc(state.note)+'</div><p class="muted">'+(state.mic?'Simulated input · '+(state.cents||0)+' cents':'Choose a string to hear its reference tone.')+'</p></div>'+(state.mic?'<div aria-hidden="true" class="tool-meter">'+Array.from({length:5},(_,i)=>'<span class="'+(i===2+state.cents/4?'active':'')+'"></span>').join('')+'</div>':'')+'<div class="actions">'+tunings[state.tuning].map(n=>act(n,'tone:'+n,'music')).join('')+'</div><div class="actions">'+act(state.mic?'Stop simulation':'Simulate mic tuner','mic','pulse','primary')+(state.mic?act('Change sample pitch','cents'):'')+'</div></div>','raised');
+ if(page==='pitch')return heading+panel('<div class="stack"><div class="readout">'+esc(state.note)+'</div><div class="actions">'+keys.map(n=>act(n,'tone:'+n+'4','music')).join('')+'</div>'+pick('Concert pitch','concert',['440','432'],state.concert||'440')+'</div>','raised');
+ return heading+panel('<form data-form="'+page+'">'+pick(page==='capo'?'Song key':'Chord root','root',keys,'G')+pick(page==='capo'?'Preferred shape':'Quality','shape',page==='capo'?keys:['Major','Minor','Dominant 7','Suspended 4'],page==='capo'?'D':'Major')+'<button class="btn primary">Calculate</button><output class="result" id="toolResult">Choose your options to see the result.</output></form>','raised');
+}
+function printer(){
+ const s=songBy(id||state.printSong);
+ return head('Print studio','Prepare a clean, readable handout.',act('Print','print','print','primary'),'Utilities')+'<div class="split no-print">'+panel('<div class="stack">'+pick('Song','printSong',songs.map(s=>s.title),s.title)+pick('Document','printMode',['Chords','Lyrics'],state.print)+pick('Text size','printZoom',['Compact','Standard','Large'],state.zoom>1?'Large':state.zoom<1?'Compact':'Standard')+'</div>')+panel('<div class="stack"><h2>Print preview</h2><p class="muted">Song title and score appear on the printed page.</p></div>')+'</div><div class="doc legend"><h2>'+esc(s.title)+'</h2><p class="muted">'+esc(s.artist)+' · '+esc(s.key)+'</p>'+score(s,state.print==='Lyrics')+'</div>';
+}
+const memberList=[['Alex Morgan','Owner · Instrumentalist'],['Elena Park','Member · Singer'],['Noah James','Member · Instrumentalist']];
+let bandNames=['Northline Worship','Personal'];
+function band(){
+ return head('Band workspace','Manage the workspace and its members.',act('Switch workspace','modal:workspace','band','primary'),'Workspace')+'<div class="split">'+panel('<div class="stack"><h2>'+esc(state.workspace)+'</h2>'+pick('Active area','workspaceArea',['Chords','Lyrics'],state.area)+'<div class="actions">'+act('Create band','modal:createBand','plus')+act('Join band','modal:joinBand','band')+'</div></div>','raised')+panel('<div class="sectionhead"><h2>Members</h2>'+(state.workspace==='Personal'?'':act('Invite','modal:invite','plus'))+'</div>'+(state.workspace==='Personal'?memberList.slice(0,1):memberList).map(([name,role])=>'<div class="item"><span class="tileicon">'+icon('band')+'</span><div class="item-main"><strong>'+esc(name)+'</strong><small>'+esc(role)+'</small></div></div>').join(''))+'</div>';
+}
+const categories=['My Profile','Chord Charts','Live Sync','Data & Offline','Account & Privacy','About','Appearance'];
+const rights=['Instrumentalist','Singer','Both'];
+function settings(){
+ const category=state.settings;
+ const switches=(items)=>items.map(label=>'<label class="row"><input type="checkbox" name="'+esc(label)+'" '+(state[label]!==false?'checked':'')+'>'+esc(label)+'</label>').join('');
+ const controls={
+ 'My Profile':field('Display name','profile',state.profile)+pick('Musical role','role',rights,state.role||rights[0])+'<button class="btn primary">Save profile</button>'+go('login','Sign out'),
+ 'Chord Charts':pick('Default chart size','chartSize',['Compact','Standard','Large'],state.chartSize||'Standard')+switches(['Show chord diagrams','Show capo shapes']),
+ 'Live Sync':switches(['Prompt before rejoining','Keep screen awake','Show current section cue']),
+ 'Data & Offline':'<p>Last synced just now in this preview.</p>'+act('Clear preview cache','modal:cache'),
+ 'Account & Privacy':act('Export sample account data','export')+act('Account deletion preview','modal:accountDelete','','danger'),
+ 'Appearance':act(state.dark?'Use light theme':'Use dark theme','theme',state.dark?'sun':'moon','primary'),
+ 'About':'<p>Chordly Studio design preview</p>'+act('Privacy and terms','modal:about')
+ };
+ return head('Settings','Preferences for your charts, workspace and account.','','Utilities')+'<div class="split">'+panel('<div class="sidegroup">'+categories.map(c=>nav(c,'setting:'+c,'settings',c===category)).join('')+'</div>')+panel('<div class="stack"><h2>'+esc(category)+'</h2><form data-form="profile">'+controls[category]+'</form></div>','raised')+'</div>';
+}
+function auth(){
+ const signUp=page==='register';
+ return '<main class="auth"><div class="authlayout">'+panel(brand()+'<h1>Your music, ready for the room.</h1><p>Prepare chord charts and lyric sheets, build setlists and keep your band on the same song.</p>','authpromo raised')+panel(brand()+'<h2>'+(signUp?'Create your account':'Sign in')+'</h2><form data-form="auth">'+(signUp?field('Display name','profile'):'' )+field('Email','email','','email')+field('Password','password','','password')+'<button class="btn primary">'+(signUp?'Create preview account':'Sign in to preview')+'</button></form><div class="actions legend">'+(signUp?go('login','Back to sign in'):go('register','Create an account')+act('Reset password','modal:reset'))+go('home','Open demo')+'</div>','raised')+'</div></main>';
+}
+function view(){
+ switch(page){
+ case 'home':return home();
+ case 'library':return library();
+ case 'lyrics':return library(true);
+ case 'song':return documentView(songBy(id));
+ case 'editor':return editor();
+ case 'setlists':case 'set':return setlists();
+ case 'live':return livePage();
+ case 'favorites':case 'bookmarks':return head(page==='favorites'?'Favourites':'Bookmarks',page==='favorites'?'Your favourite songs across the workspace.':'Saved shortcuts back to your charts.','','Workspace')+panel(songList(songs.filter(s=>state[page].has(s.id)&&!state.archived.has(s.id))),'raised');
+ case 'print':return printer();
+ case 'band':return band();
+ case 'settings':return settings();
+ default:return tools();
+ }
+}
+function announce(message){
+ const toast=document.querySelector('#toast');
+ toast.textContent=message;
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.textContent='',2800);
+}
+function openDialog(title,body){
+ dialog.innerHTML='<div class="sectionhead"><h2 id="dialog-title">'+esc(title)+'</h2>'+ico('Close dialog','close','close')+'</div>'+body;
+ if(!dialog.open)dialog.showModal();
+}
+function form(name,body,button){return '<form data-form="'+name+'">'+body+'<button class="btn primary">'+esc(button)+'</button></form>';}
+function modal(which,arg){
+ const allTitles=songs.filter(s=>!state.archived.has(s.id)).map(s=>s.title);
+ switch(which){
+ case 'search':return openDialog('Search studio','<label class="field">Song title<input id="globalSearch" type="search" placeholder="Search charts and lyrics"></label><div id="globalResults">'+songList(songs.slice(0,3))+'</div>');
+ case 'more':return openDialog('More destinations',['favorites','bookmarks','live','tools','print','band','settings'].map(k=>nav(labels[k][0],'go:'+k,labels[k][1])).join('')+nav('Search studio','modal:search','search'));
+ case 'account':return openDialog('Account',nav(state.profile,'go:settings','band')+nav('Switch workspace','modal:workspace','folder')+nav('Sign in preview','go:login','home')+nav('Registration preview','go:register','plus'));
+ case 'workspace':return openDialog('Switch workspace',bandNames.map((n,i)=>nav(n,'workspace:'+i,'band',n===state.workspace)).join('')+nav('Manage bands','go:band','settings'));
+ case 'folder':return openDialog('New folder',form('folder',field('Folder name','name'),'Create folder'));
+ case 'lyric':return openDialog('New lyric sheet',form('lyric',field('Title','title')+field('Artist','artist')+area('Lyrics','lyrics'),'Save lyric sheet'));
+ case 'import':return openDialog('Import sample chart',form('import',field('Chart title','title')+area('Chord bars','chords','G D Em7 C\nG C D G'),'Import chart'));
+ case 'set':return openDialog('New setlist',form('set',field('Setlist name','name')+field('Schedule','date'),'Create setlist'));
+ case 'queue':return openDialog('Add song to setlist',form('queue',pick('Song','song',allTitles,'')+'<input type="hidden" name="index" value="'+Number(arg)+'">','Add song'));
+ case 'addSet':return openDialog('Add to setlist',form('addSet',pick('Setlist','set',sets.map(s=>s.name),'')+'<input type="hidden" name="songId" value="'+esc(arg)+'">','Add song'));
+ case 'move':return openDialog('Move chart',form('move',pick('Folder','folder',['Unfiled',...folders.map(f=>f.name)],folders.find(f=>f.id===songBy(arg).folder)?.name||'Unfiled')+'<input type="hidden" name="songId" value="'+esc(arg)+'">','Move chart'));
+ case 'trash':confirmAction=()=>{state.archived.add(arg);navigate('library');announce('Chart moved to recently deleted');};return openDialog('Move chart to trash','<p>You can restore this chart from Recently deleted.</p>'+act('Move to trash','confirm','','danger'));
+ case 'host':return openDialog('Host a session',form('host',pick('Setlist','set',sets.map(s=>s.name),sets[Number(arg)||0]?.name),'Start session'));
+ case 'quick':return openDialog('Start a Quick Set',form('quick',pick('Opening song','song',allTitles,''),'Start Quick Set'));
+ case 'join':return openDialog('Join Live Sync',form('join',field('Eight-character guest code','code','NLINE824')+'<p class="muted" id="joinHint">Sample guest code · NLINE824</p>','Join session'));
+ case 'liveControls':return openDialog('Session controls','<div class="stack"><p>Guest code '+tag('NLINE824','violet')+'</p><p>3 simulated participants</p>'+form('appendLive',pick('Append setlist','set',sets.map(s=>s.name),''),'Append to queue')+act('Add song to queue','modal:queue:'+state.set)+act('Assign backup host','backup','band')+act('End session','endLive','','danger')+'</div>');
+ case 'createBand':return openDialog('Create band',form('createBand',field('Band name','name'),'Create band'));
+ case 'joinBand':return openDialog('Join a band',form('joinBand',field('Invitation code','code','NORTHLINE'),'Request to join'));
+ case 'invite':return openDialog('Invite band member',form('invite',field('Name','name')+field('Email','email','','email')+pick('Musical area','role',rights,rights[0]),'Create sample invitation'));
+ case 'reset':return openDialog('Reset password',form('reset',field('Email','email','','email'),'Preview reset request'));
+ case 'cache':case 'accountDelete':
+   confirmAction=()=>announce(which==='cache'?'Preview cache cleared':'Sample deletion confirmed');
+   return openDialog(which==='cache'?'Clear cache':'Delete account','<p>This action is simulated in the design preview.</p>'+act('Confirm','confirm','','danger'));
+ case 'about':return openDialog('Privacy and terms','<p>All charts, accounts and sessions shown here are sample data.</p>');
+ }
+}
+function tone(hz,length=.22){
+ try{
+  audioContext ||= new (window.AudioContext||window.webkitAudioContext)();
+  if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+  const oscillator=audioContext.createOscillator(), gain=audioContext.createGain(), now=audioContext.currentTime;
+  oscillator.frequency.value=hz;gain.gain.setValueAtTime(.1,now);gain.gain.exponentialRampToValueAtTime(.001,now+length);
+  oscillator.connect(gain).connect(audioContext.destination);oscillator.start();oscillator.stop(now+length);
+ }catch{announce('Audio unavailable in this browser');}
+}
+function tick(start=false){
+ clearInterval(timer);
+ if(!state.click)return;
+ function beat(){
+  tone(state.beat===0?1150:810,.075);
+  app.querySelectorAll('.beat').forEach((el,i)=>el.classList.toggle('on',i===state.beat));
+  state.beat=(state.beat+1)%state.signature;
+ }
+ if(start)beat();
+ timer=setInterval(beat,60000/state.bpm);
+}
+function startStage(mode,index){
+ state.set=index;state.position=0;state.cue=0;state.semitones=0;state.zoom=1;state.stageLyrics=state.area==='Lyrics';state.follow=true;navigate(mode);
+}
+function setBeat(bpm){
+ state.bpm=Math.max(30,Math.min(240,Number(bpm)||76));tick();
+ const output=app.querySelector('#tempo'),range=app.querySelector('#bpm');
+ if(output)output.value=state.bpm;
+ if(range)range.value=state.bpm;
+}
+function snapshot(f){return Object.fromEntries(new FormData(f));}
+let previousDraft;
+function draft(f){
+ const values=snapshot(f);
+ document.querySelector('#chartDraft').innerHTML=score(values);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-action]');
+ if(!b)return;
+ const [type,a,c,d]=b.dataset.action.split(':');
+ b.closest('details')?.removeAttribute('open');
+ const same=()=>render();
+ switch(type){
+ case 'go':state.searchAll=false;return navigate(a);
+ case 'modal':return modal(a,c);
+ case 'close':return dialog.close();
+ case 'confirm':dialog.close();return confirmAction?.();
+ case 'theme':state.dark=!state.dark;return same();
+ case 'layout':state.layout=a;return same();
+ case 'trash':state.searchAll=!state.searchAll;return same();
+ case 'restore':state.archived.delete(a);announce('Chart restored');return same();
+ case 'favorite':case 'bookmark':{
+  const set=state[type==='favorite'?'favorites':'bookmarks'], wasSaved=set.delete(a);
+  if(!wasSaved)set.add(a);
+  announce(wasSaved?'Removed from saved items':'Saved to '+(type==='favorite'?'favourites':'bookmarks'));
+  if(dialog.open){b.setAttribute('aria-label',(wasSaved?'Add':'Remove')+' favourite');b.setAttribute('aria-pressed',String(!wasSaved));return;}
+  return same();
+ }
+ case 'printSong':state.printSong=a;return navigate('print/'+a);
+ case 'print':return window.print();
+ case 'stage':return startStage(a,Number(c));
+ case 'zoom':state.zoom=Math.max(.75,Math.min(1.6,state.zoom+Number(a)*.1));return same();
+ case 'transpose':state.semitones=(state.semitones+Number(a))%12;return same();
+ case 'stageLyrics':state.stageLyrics=!state.stageLyrics;state.cue=0;return same();
+ case 'cue':case 'hostCue':{
+  const s=songBy(selectedSet().songs[state.position]);
+  const count=state.stageLyrics?s.lyrics.split(/\n\s*\n/).length:s.chords.split('\n').filter(Boolean).length;
+  state.cue=(state.cue+1)%Math.max(1,count);same();app.querySelector('.cue')?.scrollIntoView({block:'nearest'});return;
+ }
+ case 'step':state.position=Math.max(0,Math.min(selectedSet().songs.length-1,state.position+Number(a)));state.cue=0;render(true);return;
+ case 'reorder':{const arr=sets[Number(a)].songs,i=Number(c),j=i+Number(d);[arr[i],arr[j]]=[arr[j],arr[i]];return same();}
+ case 'remove':sets[Number(a)].songs.splice(Number(c),1);return same();
+ case 'follow':state.follow=!state.follow;return same();
+ case 'backup':return announce('Elena Park assigned as sample backup host');
+ case 'endLive':state.live=false;state.joining=false;return navigate('live');
+ case 'bpm':return setBeat(state.bpm+Number(a));
+ case 'tap':{
+  const now=performance.now();
+  if(now-taps.at(-1)>2500)taps=[];
+  taps.push(now);taps=taps.slice(-5);
+  return taps.length>1?setBeat(Math.round(60000*(taps.length-1)/(now-taps[0]))):announce('Tap again to estimate tempo');
+ }
+ case 'click':state.click=!state.click;state.beat=0;tick(true);return same();
+ case 'tone':{
+  const note=a.slice(0,-1), octave=Number(a.at(-1));
+  state.note=a;tone(Number(state.concert||440)*2**((keys.indexOf(note)-9+(octave-4)*12)/12),.65);return same();
+ }
+ case 'mic':state.mic=!state.mic;state.cents=state.mic?-8:0;return same();
+ case 'cents':state.cents=state.cents>=8?-8:state.cents+4;return same();
+ case 'workspace':state.workspace=bandNames[Number(a)];dialog.close();announce('Workspace switched');return same();
+ case 'setting':state.settings=a;return same();
+ case 'export':{
+  const link=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({profile:state.profile,workspace:state.workspace},null,2)],{type:'application/json'}));
+  link.href=url;link.download='chordly-preview.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;
+ }
+ case 'undo':case 'redo':{
+  const f=b.closest('form'), from=type==='undo'?state.draftUndo:state.draftRedo,to=type==='undo'?state.draftRedo:state.draftUndo;
+  if(!from.length)return announce('No changes to '+type);
+  to.push(snapshot(f));const values=from.pop();
+  for(const [name,value] of Object.entries(values))f.elements[name].value=value;
+  previousDraft=values;return draft(f);
+ }
+ }
+});
+document.addEventListener('focusin',e=>{
+ const f=e.target.closest('form[data-form=chart]');
+ if(f&&!previousDraft)previousDraft=snapshot(f);
+});
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.id==='filter'){
+  state.filter=el.value;
+  const origin=page==='lyrics'?'lyrics':'library';
+  const list=songs.filter(s=>(state.searchAll?state.archived.has(s.id):!state.archived.has(s.id)&&(!id||s.folder===id))&&(s.title+' '+s.artist+' '+s.key).toLowerCase().includes(state.filter.toLowerCase()));
+  document.querySelector('#songResults').innerHTML=libraryResults(list,origin);
+ }
+ if(el.id==='globalSearch')document.querySelector('#globalResults').innerHTML=songList(songs.filter(s=>!state.archived.has(s.id)&&s.title.toLowerCase().includes(el.value.toLowerCase())));
+ if(el.id==='bpm')setBeat(el.value);
+ const f=el.closest('form[data-form=chart]');
+ if(f){if(previousDraft)state.draftUndo.push(previousDraft);state.draftRedo=[];previousDraft=snapshot(f);draft(f);}
+});
+document.addEventListener('change',e=>{
+ const el=e.target,v=el.value;
+ if(el.id==='device'){frame.dataset.device=v;return;}
+ if(el.name==='signature'){state.signature=Number(v[0]);state.beat=0;tick();render();}
+ if(el.name==='tuning'){state.tuning=v;render();}
+ if(el.name==='concert')state.concert=v;
+ if(el.name==='workspaceArea'){state.area=v;announce(v+' area selected');}
+ if(el.name==='printSong'){state.printSong=songs.find(s=>s.title===v).id;route('print/'+state.printSong);}
+ if(el.name==='printMode'){state.print=v;render();}
+ if(el.name==='printZoom'){state.zoom=({Compact:.8,Standard:1,Large:1.25})[v];render();}
+ if(el.type==='checkbox')state[el.name]=el.checked;
+ if(el.name==='chartSize')state.chartSize=v;
+});
+document.addEventListener('submit',e=>{
+ const f=e.target;
+ if(!f.dataset.form)return;
+ e.preventDefault();
+ const data=snapshot(f), name=f.dataset.form;
+ const saveSong=(values)=>{
+  const s={id:'chart-'+Date.now(),title:values.title,artist:values.artist||'Northline Worship',key:values.key||'G',bpm:Number(values.bpm)||76,chords:values.chords||'G D Em7 C',lyrics:values.lyrics||'',folder:values.folder||''};
+  songs.push(s);return s;
+ };
+ const close=()=>{if(dialog.open)dialog.close();};
+ switch(name){
+ case 'auth':if(data.profile)state.profile=data.profile;announce('Preview account opened');return navigate('home');
+ case 'reset':close();return announce('Password reset simulated');
+ case 'profile':state.profile=data.profile||state.profile;state.role=data.role||state.role;render();return announce('Profile saved');
+ case 'folder':{
+  const folder={id:'folder-'+Date.now(),name:data.name,parent:folders.some(x=>x.id===id)?id:''};
+  folders.push(folder);return navigate((page==='lyrics'?'lyrics':'library')+'/'+folder.id);
+ }
+ case 'import':return navigate('song/'+saveSong(data).id);
+ case 'lyric':return navigate('lyrics/'+saveSong(data).id);
+ case 'chart':{
+  data.folder=folders.find(x=>x.name===data.folder)?.id||'';
+  const s=id?songBy(id):saveSong(data);
+  if(id)Object.assign(s,data,{bpm:Number(data.bpm)||76});
+  previousDraft=null;state.draftUndo=[];state.draftRedo=[];
+  announce('Chart saved');return navigate('song/'+s.id);
+ }
+ case 'set':sets.push({name:data.name,date:data.date,songs:[]});return navigate('set/'+(sets.length-1));
+ case 'queue':{
+  const s=songs.find(s=>s.title===data.song);
+  if(s)sets[Number(data.index)].songs.push(s.id);
+  close();render();return announce('Running order updated');
+ }
+ case 'addSet':sets.find(s=>s.name===data.set)?.songs.push(data.songId);close();return announce('Added to setlist');
+ case 'move':songBy(data.songId).folder=folders.find(x=>x.name===data.folder)?.id||'';close();return announce('Chart moved');
+ case 'appendLive':selectedSet().songs.push(...(sets.find(s=>s.name===data.set)?.songs||[]));close();render();return announce('Setlist appended');
+ case 'quick':{
+  const s=songs.find(s=>s.title===data.song);
+  if(!s)return;
+  sets.push({name:'Quick Set',date:'Live session',songs:[s.id]});state.joining=false;state.live=true;return startStage('live-stage',sets.length-1);
+ }
+ case 'host':state.joining=false;state.live=true;return startStage('live-stage',sets.findIndex(s=>s.name===data.set));
+ case 'join':
+  if(data.code.trim().toUpperCase()!=='NLINE824'){document.querySelector('#joinHint').textContent='Use the sample code NLINE824 to join.';return;}
+  state.joining=true;return startStage('live-stage',state.live?state.set:0);
+ case 'createBand':if(!bandNames.includes(data.name))bandNames.push(data.name);state.workspace=data.name;close();render();return announce('Sample band created');
+ case 'joinBand':close();return announce('Sample join request submitted');
+ case 'invite':close();return announce('Sample invitation created for '+data.name);
+ case 'capo':document.querySelector('#toolResult').value='Capo fret '+((keys.indexOf(data.root)-keys.indexOf(data.shape)+12)%12)+' · '+data.shape+' shapes sound in '+data.root;return;
+ case 'finder':{
+  const steps=({'Major':[0,4,7],'Minor':[0,3,7],'Dominant 7':[0,4,7,10],'Suspended 4':[0,5,7]})[data.shape];
+  document.querySelector('#toolResult').value=steps.map(n=>keys[(keys.indexOf(data.root)+n)%12]).join(' · ');return;
+ }
+ }
+});
+addEventListener('hashchange',()=>{previousDraft=null;state.draftUndo=[];state.draftRedo=[];});
+render();
+</script>
+</body>
+</html>

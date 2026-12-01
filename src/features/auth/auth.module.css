@@ -1,0 +1,889 @@
+/* ==========================================================================
+   Chordly Studio - Elegant Glassmorphism Sign-In Experience
+   Uses pristine background: /assets/login_background.png
+   ========================================================================== */
+
+/* Main Full-Viewport Container with ambient studio backdrop */
+.authContainer {
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+
+  /* Safe-area insets & minimum 16px side spacing */
+  padding-top: max(1.5rem, env(safe-area-inset-top));
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+
+  background-color: var(--nb-bg);
+  background-image:
+    none;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: scroll;
+
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--nb-ink);
+  position: relative;
+}
+
+.authContainer::-webkit-scrollbar {
+  display: none;
+}
+
+/* Warm ambient gold glow behind card */
+.authContainer::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 560px);
+  height: min(90vh, 700px);
+  background: var(--nb-surface);
+  pointer-events: none;
+  filter: blur(50px);
+  z-index: 0;
+}
+
+/* Luxurious Frosted Glass Sign-in Card */
+.authCard {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 27.5rem; /* ~440px across tablet, laptop, desktop */
+  box-sizing: border-box;
+  margin: auto; /* Centers horizontally and vertically, scrolls cleanly from top on short screens */
+
+  background: var(--nb-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--nb-line);
+  border-radius: 1.5rem;
+  padding: clamp(1.4rem, 4.5vw, 2.35rem);
+  box-shadow:
+    var(--nb-shadow);
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cardHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.musicIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.5rem;
+  filter: drop-shadow(0 2px 12px rgba(245, 195, 130, 0.5));
+  transition: transform 0.2s ease;
+}
+
+.logoImage {
+  display: block;
+  max-width: 13.5rem;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  margin-bottom: 1rem;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65));
+}
+
+.title {
+  margin: 0 0 0.35rem;
+  font-size: clamp(1.35rem, 3.5vw, 1.6rem);
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: var(--nb-ink);
+  text-shadow: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.25;
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--nb-muted);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  scroll-margin-top: 1.5rem;
+  scroll-margin-bottom: 1.5rem;
+}
+
+.label {
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--nb-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.inputWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 1rem;
+  color: var(--nb-muted);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.18s ease;
+}
+
+.inputWrapper:focus-within .inputIcon {
+  color: var(--nb-accent-text);
+}
+
+.input {
+  width: 100%;
+  min-height: 46px; /* Accessible touch target >= 44px */
+  box-sizing: border-box;
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  border: 1px solid var(--nb-line);
+  border-radius: 0.85rem;
+  padding: 0.8rem 1rem 0.8rem 2.85rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  box-shadow: none;
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
+  scroll-margin-top: 1.5rem;
+  scroll-margin-bottom: 1.5rem;
+}
+
+.inputWithToggle {
+  padding-right: 3.25rem;
+}
+
+.input::placeholder {
+  color: var(--nb-muted);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--nb-line);
+  background: var(--nb-surface);
+  box-shadow:
+    0 0 0 2px var(--nb-focus);
+}
+
+.toggleButton {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px; /* Touch target >= 44px */
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--nb-muted);
+  padding: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.toggleButton:hover {
+  color: var(--nb-accent-text);
+  background: var(--nb-soft);
+}
+
+.toggleButton:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 2px;
+}
+
+.fieldMeta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: -0.25rem;
+  width: 100%;
+}
+
+.forgotLink {
+  background: none;
+  border: none;
+  padding: 0.4rem 0.25rem;
+  min-height: 44px; /* Touch target >= 44px */
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--nb-accent-text);
+  cursor: pointer;
+  text-decoration: none;
+  font-family: inherit;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: color 0.18s ease, text-decoration 0.18s ease;
+}
+
+.forgotLink:hover {
+  color: var(--nb-accent-text);
+  text-decoration: underline;
+}
+
+.forgotLink:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.hintText {
+  font-size: 0.8125rem;
+  color: var(--nb-muted);
+  margin: -0.2rem 0 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Primary Amber Button with Gold Metallic Gradient */
+.primaryButton {
+  width: 100%;
+  min-height: 46px; /* Touch target >= 44px */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.825rem 1.35rem;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  border: 1px solid var(--nb-line);
+  border-radius: 0.85rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow:
+    none;
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
+  margin-top: 0.35rem;
+  scroll-margin-top: 1.5rem;
+  scroll-margin-bottom: 1.5rem;
+}
+
+.primaryButton:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    none;
+  transform: translateY(-1px);
+}
+
+.primaryButton:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.primaryButton:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 3px;
+}
+
+/* Elegant Divider with Fading Gold Lines */
+.divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin: 1.25rem 0;
+  width: 100%;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--nb-line);
+}
+
+.divider span {
+  padding: 0 0.85rem;
+  color: var(--nb-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: lowercase;
+}
+
+/* Outlined Google Button with Refined Glass Style */
+.googleButton {
+  width: 100%;
+  min-height: 46px; /* Touch target >= 44px */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1.35rem;
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  border: 1px solid var(--nb-line);
+  border-radius: 0.85rem;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.googleButton:hover:not(:disabled) {
+  background: var(--nb-surface);
+  border-color: var(--nb-line);
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+.googleButton:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.googleButton:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.googleButton:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 3px;
+}
+
+.secondaryActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.35rem;
+  font-size: 0.875rem;
+  color: var(--nb-muted);
+  width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.secondaryActions > div {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 44px; /* Touch target >= 44px */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.linkButton {
+  background: none;
+  border: none;
+  padding: 0.4rem 0.5rem;
+  min-height: 44px; /* Touch target >= 44px */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nb-accent-text);
+  font-size: 0.875rem;
+  font-family: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  text-decoration: none;
+  border-radius: 0.35rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: color 0.18s ease, text-decoration 0.18s ease;
+}
+
+.linkButton:hover {
+  color: var(--nb-accent-text);
+  text-decoration: underline;
+}
+
+.linkButton:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 2px;
+}
+
+.mutedLinkButton {
+  background: none;
+  border: none;
+  padding: 0.4rem 0.5rem;
+  min-height: 44px; /* Touch target >= 44px */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nb-muted);
+  font-size: 0.8125rem;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 0.35rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: color 0.18s ease;
+}
+
+.mutedLinkButton:hover {
+  color: var(--nb-ink);
+  text-decoration: underline;
+}
+
+.mutedLinkButton:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 2px;
+}
+
+.detailsSection {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--nb-line);
+  padding-top: 0.5rem;
+}
+
+.detailsSummary {
+  font-size: 0.8125rem;
+  color: var(--nb-muted);
+  cursor: pointer;
+  user-select: none;
+  min-height: 44px; /* Touch target >= 44px */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.5rem;
+  transition: color 0.18s ease;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.detailsSummary:hover {
+  color: var(--nb-ink);
+}
+
+.detailsSummary:focus-visible {
+  outline: 2px solid var(--nb-line);
+  outline-offset: 3px;
+  border-radius: 0.35rem;
+}
+
+.detailsForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  width: 100%;
+}
+
+/* Refined Alerts with Frosted Finish */
+.alertBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  margin-bottom: 1.15rem;
+  box-sizing: border-box;
+  width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  scroll-margin-top: 1.5rem;
+  scroll-margin-bottom: 1.5rem;
+}
+
+.alertIcon {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.alertNotice {
+  background: var(--nb-surface);
+  border: 1px solid rgba(89, 165, 120, 0.55);
+  color: var(--nb-ink);
+  box-shadow: none;
+}
+
+.alertFailure {
+  background: var(--nb-error);
+  border: 1px solid rgba(210, 75, 95, 0.6);
+  color: var(--nb-ink);
+  box-shadow: none;
+}
+
+.alertFailure a,
+.alertFailure button {
+  color: var(--nb-accent-text);
+  text-decoration: underline;
+  font-weight: 600;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+/* ==========================================================================
+   Screen Adaptation Media Queries (Phone Portrait, Landscape, Short Window, 
+   Tablet, Desktop, 320px, 200% Zoom)
+   ========================================================================== */
+
+/* 1. Phone Portrait (max-width: 640px)
+   - Single-column card
+   - At least 16px of side spacing
+   - Fields and action buttons full-width
+   - Touch targets at least 44px tall
+   - Crop the studio image around the card
+*/
+@media screen and (max-width: 640px) {
+  .authContainer {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+    background-image:
+      none;
+    background-position: center center;
+  }
+
+  .authCard {
+    max-width: 100%;
+    border-radius: 1.25rem;
+    padding: 1.5rem 1.15rem;
+  }
+
+  .title {
+    font-size: 1.35rem;
+  }
+
+  .logoImage {
+    max-width: 11.5rem;
+  }
+}
+
+/* 2. Compact Viewport: Phone Landscape or Short Window (max-height: 640px)
+   - Let page scroll smoothly from top
+   - Compact vertical spacing
+   - Keep focused field, alerts, and submit button reachable with soft keyboard open
+*/
+@media screen and (max-height: 640px) {
+  .authContainer {
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    justify-content: flex-start;
+  }
+
+  .authCard {
+    margin: 0.5rem auto;
+    padding: 1.15rem 1.25rem;
+    border-radius: 1rem;
+  }
+
+  .cardHeader {
+    margin-bottom: 0.75rem;
+  }
+
+  .musicIcon {
+    margin-bottom: 0.25rem;
+    transform: scale(0.85);
+  }
+
+  .logoImage {
+    max-width: 9.5rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .title {
+    font-size: 1.2rem;
+    margin-bottom: 0.15rem;
+  }
+
+  .subtitle {
+    font-size: 0.8rem;
+  }
+
+  .form {
+    gap: 0.75rem;
+  }
+
+  .fieldGroup {
+    gap: 0.25rem;
+    scroll-margin-top: 0.75rem;
+    scroll-margin-bottom: 0.75rem;
+  }
+
+  .input {
+    padding-top: 0.65rem;
+    padding-bottom: 0.65rem;
+    scroll-margin-top: 0.75rem;
+    scroll-margin-bottom: 0.75rem;
+  }
+
+  .primaryButton {
+    margin-top: 0.2rem;
+    scroll-margin-top: 0.75rem;
+    scroll-margin-bottom: 0.75rem;
+  }
+
+  .divider {
+    margin: 0.75rem 0;
+  }
+
+  .alertBox {
+    margin-bottom: 0.75rem;
+    padding: 0.6rem 0.85rem;
+    scroll-margin-top: 0.75rem;
+    scroll-margin-bottom: 0.75rem;
+  }
+
+  .secondaryActions {
+    margin-top: 0.85rem;
+    gap: 0.35rem;
+  }
+
+  .detailsSection {
+    margin-top: 0.35rem;
+    padding-top: 0.35rem;
+  }
+}
+
+/* Extreme Short Height (max-height: 480px, e.g. Phone Landscape with soft keyboard open) */
+@media screen and (max-height: 480px) {
+  .musicIcon {
+    display: none; /* Hide decorative note icon to maximize form visibility */
+  }
+
+  .logoImage {
+    max-width: 7.5rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .subtitle {
+    display: none; /* Hide subtitle so inputs and submit are immediately reachable */
+  }
+
+  .cardHeader {
+    margin-bottom: 0.5rem;
+  }
+
+  .authCard {
+    padding: 0.85rem 1rem;
+  }
+}
+
+/* 3. Small Width screens (width <= 360px down to 320px)
+   - Full responsiveness down to 320px (e.g. iPhone SE)
+   - Zero horizontal scroll, graceful text wrapping
+*/
+@media screen and (max-width: 360px) {
+  .authContainer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .authCard {
+    padding: 1.25rem 0.85rem;
+  }
+
+  .title {
+    font-size: 1.25rem;
+  }
+
+  .logoImage {
+    max-width: 10rem;
+  }
+
+  .input {
+    font-size: 0.875rem;
+    padding-left: 2.5rem;
+  }
+
+  .inputIcon {
+    left: 0.75rem;
+  }
+
+  .primaryButton,
+  .googleButton {
+    font-size: 0.875rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .secondaryActions {
+    font-size: 0.8125rem;
+  }
+}
+
+/* 4. Tablet (min-width: 641px and max-width: 1024px)
+   - Center single-column card with maximum width of about 440px
+   - Show more studio image around it
+*/
+@media screen and (min-width: 641px) and (max-width: 1024px) {
+  .authCard {
+    max-width: 27.5rem; /* 440px */
+  }
+}
+
+/* 5. Laptop and Desktop (min-width: 1025px)
+   - Card centered at maximum width ~440px
+   - Backdrop fills viewport, framing piano and guitar around form
+*/
+@media screen and (min-width: 1025px) {
+  .authContainer {
+    padding: 2.5rem 2rem;
+  }
+
+  .authCard {
+    max-width: 27.5rem; /* 440px */
+  }
+}
+
+.authContainer {
+  --auth-canvas: light-dark(#f0efcf, #1e2112);
+  --auth-paper: light-dark(#fffbea, #292719);
+  --auth-tint: light-dark(#eff4cd, #343c21);
+  --auth-lime: #d7ed79;
+  background: var(--auth-canvas);
+}
+.authContainer::before, .authCard::before, .authCard::after { display: none; }
+.authLayout { width: min(100%, 55rem); margin: auto; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 1rem; }
+.authIntro, .authLayout .authCard { margin: 0; max-width: none; border: var(--nb-border); border-radius: var(--nb-radius); box-shadow: var(--nb-shadow); }
+.authCard { background: var(--auth-paper); }
+.authIntro { display: grid; align-content: center; gap: 1rem; background: var(--auth-tint); color: var(--nb-ink); padding: clamp(1.25rem, 4vw, 2.5rem); }
+.authIntro :global(.studio-brand) { color: inherit; }
+.authIntro p { margin: 0; font-size: clamp(2rem, 5vw, 3.75rem); font-weight: 850; letter-spacing: -.055em; line-height: 1.02; }
+.authIntro > span:last-child { font-size: 1rem; }
+.appearance { display: flex; justify-content: flex-end; }
+.title { font-family: var(--font-sans); letter-spacing: -.045em; color: var(--nb-ink); }
+.input, .primaryButton, .googleButton { min-height: var(--nb-touch); border: var(--nb-border); border-radius: var(--nb-control-radius); }
+.input { background: var(--auth-paper); color: var(--nb-ink); }
+.input:-webkit-autofill {
+  -webkit-text-fill-color: var(--nb-ink);
+  box-shadow: 0 0 0 100px var(--auth-tint) inset;
+}
+.primaryButton, .primaryButton:hover { background: var(--auth-lime); color: #171717; border-color: #171717; }
+.googleButton, .googleButton:hover { background: var(--auth-paper); color: var(--nb-ink); }
+
+.cardHeader {
+  gap: .3rem;
+  padding: clamp(.8rem, 3vw, 1.3rem);
+  background: var(--auth-lime);
+  color: var(--nb-on-accent);
+  border: 2px solid var(--nb-on-accent);
+  border-radius: var(--nb-control-radius);
+  box-shadow: 3px 3px 0 var(--nb-line);
+}
+
+.cardHeader :is(.title, .subtitle),
+.cardHeader :global(.studio-brand) { color: inherit; }
+.cardHeader .title { margin: .2rem 0 0; }
+.cardHeader .subtitle { margin: 0; }
+.appearance { margin-bottom: .65rem; }
+
+.testAccounts {
+  margin-top: 1.15rem;
+  padding: .75rem;
+  background: var(--auth-tint);
+  border: var(--nb-control-border);
+  border-radius: var(--nb-control-radius);
+  color: var(--nb-ink);
+}
+
+.testAccountsHeader {
+  display: grid;
+  gap: .2rem;
+  margin-bottom: .55rem;
+  font-size: .85rem;
+  font-weight: 750;
+}
+
+.testAccountsHint, .testAccountEmail {
+  color: var(--nb-muted);
+  font-size: .75rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.testAccountsList { display: grid; gap: .4rem; }
+
+.testAccount {
+  display: grid;
+  gap: .2rem;
+  min-height: var(--nb-touch);
+  padding: .45rem .65rem;
+  background: var(--auth-paper);
+  color: var(--nb-ink);
+  border: var(--nb-control-border);
+  border-radius: var(--nb-control-radius);
+  text-align: left;
+  cursor: pointer;
+}
+
+.testAccount:hover:not(:disabled) { background: var(--nb-lime-emphasis); }
+.testAccount:disabled { cursor: wait; }
+.testAccountName { font-size: .8rem; font-weight: 700; }
+
+@media (max-width: 700px) { .authLayout { grid-template-columns: minmax(0, 29rem); justify-content: center; } .authIntro { display: none; } }
+@media (max-height: 500px) and (orientation: landscape) { .authLayout { align-items: start; } }
+
+/* Keep surfaces and controls distinct in both studio themes. */
+@media screen {
+  .alertBox,
+  .detailsSection { border: var(--nb-border); }
+
+  .input,
+  .googleButton { border: var(--nb-control-border); }
+}

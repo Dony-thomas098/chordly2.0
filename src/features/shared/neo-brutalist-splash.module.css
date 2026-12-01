@@ -1,0 +1,248 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: #f5f1df;
+  overflow: hidden;
+}
+
+.paperGrain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.045;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.cardFrame {
+  position: relative;
+  width: min(760px, 100%);
+  /* Heavy Neo-Brutalist offset shadow underneath and to the right */
+  filter: drop-shadow(10px 12px 0 #171717) drop-shadow(0 18px 28px rgba(23, 23, 23, 0.14));
+}
+
+.card {
+  position: relative;
+  background-color: #f5f1df;
+  border: 3.5px solid #171717;
+  border-radius: 6px;
+  /* Clipped geometric edges on top-left and bottom-right corners */
+  clip-path: polygon(
+    28px 0%,
+    100% 0%,
+    100% calc(100% - 28px),
+    calc(100% - 28px) 100%,
+    0% 100%,
+    0% 28px
+  );
+  padding: 40px 44px 28px;
+  overflow: hidden;
+}
+
+/* Crisp inner border lines along the clipped 45-deg corners */
+.card::before,
+.card::after {
+  content: '';
+  position: absolute;
+  width: 44px;
+  height: 4px;
+  background-color: #171717;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.card::before {
+  top: 10px;
+  left: -9px;
+  transform: rotate(-45deg);
+}
+
+.card::after {
+  bottom: 10px;
+  right: -9px;
+  transform: rotate(-45deg);
+}
+
+/* Subtle paper grain inside card */
+.cardGrain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Lime-green geometric stripes in top-left & bottom-right corners */
+.cornerStripesTopLeft,
+.cornerStripesBottomRight {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cornerStripesTopLeft {
+  top: 0;
+  left: 0;
+}
+
+.cornerStripesBottomRight {
+  bottom: 0;
+  right: 0;
+}
+
+/* Thin lime accent line along the bottom & right edge */
+.bottomLimeAccent {
+  position: absolute;
+  left: 0;
+  right: 28px;
+  bottom: 0;
+  height: 4px;
+  background-color: #b7ef16;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.rightLimeAccent {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 28px;
+  width: 4px;
+  background-color: #b7ef16;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.brandRow {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 6px 8px 26px;
+}
+
+.waveformWrap {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.waveformImg {
+  display: block;
+  width: 112px;
+  height: auto;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+
+.verticalDivider {
+  flex: 0 0 2px;
+  width: 2px;
+  height: 96px;
+  background-color: #171717;
+}
+
+.wordmarkCrop {
+  flex: 0 1 auto;
+  width: 320px;
+  max-width: 100%;
+  aspect-ratio: 552 / 237;
+  overflow: hidden;
+  position: relative;
+}
+
+.wordmarkImg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  mix-blend-mode: multiply;
+  user-select: none;
+  pointer-events: none;
+}
+
+.horizontalDivider {
+  position: relative;
+  z-index: 4;
+  width: 100%;
+  height: 1.5px;
+  background-color: #171717;
+  margin-bottom: 18px;
+}
+
+.statusRow {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.limeSquare {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background-color: #b7ef16;
+  border: 1.5px solid #171717;
+  flex-shrink: 0;
+  animation: pulseSquare 1.3s ease-in-out infinite;
+}
+
+@keyframes pulseSquare {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+}
+
+.statusText {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-size: 0.98rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #171717;
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: 32px 24px 22px;
+  }
+
+  .brandRow {
+    gap: 16px;
+    padding-bottom: 20px;
+  }
+
+  .waveformImg {
+    width: 72px;
+  }
+
+  .verticalDivider {
+    height: 64px;
+  }
+
+  .wordmarkCrop {
+    width: 200px;
+  }
+
+  .statusText {
+    font-size: 0.85rem;
+  }
+}
