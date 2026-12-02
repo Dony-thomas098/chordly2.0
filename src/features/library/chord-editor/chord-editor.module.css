@@ -5497,9 +5497,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #e2d9ce;
+  background: var(--nb-surface);
+  border: var(--nb-control-border);
+  color: var(--nb-ink);
   font-size: 0.85rem;
   font-weight: 600;
   padding: 0.48rem 1.05rem;
@@ -5509,9 +5509,9 @@
 }
 
 .modalCancelBtn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.3);
-  color: #ffffff;
+  background: var(--nb-soft);
+  border-color: var(--nb-ink);
+  color: var(--nb-ink);
 }
 
 .modalDiscardBtn {
@@ -5519,9 +5519,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  color: #fca5a5;
+  background: light-dark(#fee2e2, rgba(239, 68, 68, 0.18));
+  border: 1.5px solid light-dark(#dc2626, rgba(248, 113, 113, 0.65));
+  color: light-dark(#991b1b, #fecaca);
   font-size: 0.85rem;
   font-weight: 600;
   padding: 0.48rem 1.05rem;
@@ -5531,9 +5531,9 @@
 }
 
 .modalDiscardBtn:hover {
-  background: rgba(239, 68, 68, 0.22);
-  border-color: rgba(239, 68, 68, 0.65);
-  color: #fecaca;
+  background: light-dark(#fecaca, rgba(239, 68, 68, 0.3));
+  border-color: light-dark(#b91c1c, #f87171);
+  color: light-dark(#7f1d1d, #ffffff);
 }
 
 .modalSaveBtn {
@@ -5541,22 +5541,20 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
-  border: 1px solid #f59e0b;
-  color: #ffffff;
+  background: var(--nb-lime);
+  border: var(--nb-control-border);
+  color: #171717;
   font-size: 0.85rem;
   font-weight: 650;
   padding: 0.48rem 1.25rem;
   border-radius: 8px;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.25);
+  box-shadow: 2px 2px 0 var(--nb-line);
   transition: all 0.15s ease;
 }
 
 .modalSaveBtn:hover {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  border-color: #fbbf24;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
+  background: var(--nb-lime-emphasis);
   transform: translateY(-1px);
 }
 
