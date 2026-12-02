@@ -797,11 +797,12 @@
   --auth-tint: light-dark(#eff4cd, #343c21);
   --auth-lime: #d7ed79;
   background: var(--auth-canvas);
+  padding: clamp(0.75rem, 2vh, 1.5rem) clamp(1rem, 2vw, 1.5rem);
 }
 .authContainer::before, .authCard::before, .authCard::after { display: none; }
 .authLayout { width: min(100%, 55rem); margin: auto; display: grid; grid-template-columns: 1fr 1fr; align-items: stretch; gap: 1rem; }
 .authIntro, .authLayout .authCard { margin: 0; max-width: none; border: var(--nb-border); border-radius: var(--nb-radius); box-shadow: var(--nb-shadow); }
-.authCard { background: var(--auth-paper); }
+.authCard { background: var(--auth-paper); padding: clamp(1rem, 2.2vh, 1.5rem) clamp(1.15rem, 2.5vw, 1.75rem); }
 .authIntro { display: grid; align-content: center; gap: 1rem; background: var(--auth-tint); color: var(--nb-ink); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .authIntro :global(.studio-brand) { color: inherit; }
 .authIntro p { margin: 0; font-size: clamp(2rem, 5vw, 3.75rem); font-weight: 850; letter-spacing: -.055em; line-height: 1.02; }
@@ -818,8 +819,9 @@
 .googleButton, .googleButton:hover { background: var(--auth-paper); color: var(--nb-ink); }
 
 .cardHeader {
-  gap: .3rem;
-  padding: clamp(.8rem, 3vw, 1.3rem);
+  gap: .25rem;
+  margin-bottom: clamp(0.65rem, 1.8vh, 1rem);
+  padding: clamp(.6rem, 1.8vh, 1rem) 1rem;
   background: var(--auth-lime);
   color: var(--nb-on-accent);
   border: 2px solid var(--nb-on-accent);
@@ -829,9 +831,12 @@
 
 .cardHeader :is(.title, .subtitle),
 .cardHeader :global(.studio-brand) { color: inherit; }
-.cardHeader .title { margin: .2rem 0 0; }
+.cardHeader .title { margin: .15rem 0 0; }
 .cardHeader .subtitle { margin: 0; }
-.appearance { margin-bottom: .65rem; }
+.appearance { margin-bottom: .4rem; }
+.form { gap: clamp(0.6rem, 1.5vh, 0.9rem); }
+.fieldGroup { gap: 0.3rem; }
+.secondaryActions { margin-top: clamp(0.65rem, 1.6vh, 1rem); gap: 0.3rem; }
 
 .testAccounts {
   margin-top: 1.15rem;
