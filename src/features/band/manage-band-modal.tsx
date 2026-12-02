@@ -152,58 +152,26 @@ export function ManageBandModal({
       const data = await api<BandMember[]>(`workspaces/${workspace.id}/member-directory`);
       setMembers(data);
     } catch {
-      // In demo mode or fallback
-      const demoMembers: BandMember[] = [
-        {
-          user_id: account?.userId || 'usr-dony-worship',
-          role: 'owner',
-          musical_role: 'instrument',
-          instrument: 'Keyboard / Piano',
-          display_name: 'Dony Varghese (You)',
-          email: account?.email || 'dony@chordly.studio',
-          chords_access: true,
-          lyrics_access: true,
-          chords_admin: true,
-          lyrics_admin: true,
-        },
-        {
-          user_id: 'usr-sarah-guitar',
-          role: 'admin',
-          musical_role: 'instrument',
-          instrument: 'Acoustic Guitar',
-          display_name: 'Sarah Jenkins',
-          email: 'sarah@worship.org',
-          chords_access: true,
-          chords_admin: true,
-          lyrics_access: false,
-          lyrics_admin: false,
-        },
-        {
-          user_id: 'usr-marcus-bass',
-          role: 'editor',
-          musical_role: 'instrument',
-          instrument: 'Bass Guitar',
-          display_name: 'Marcus Bell',
-          email: 'marcus@worship.org',
-          chords_access: true,
-          lyrics_access: true,
-          chords_admin: false,
-          lyrics_admin: false,
-        },
-        {
-          user_id: 'usr-anna-vocal',
-          role: 'viewer',
-          musical_role: 'singer',
-          instrument: null,
-          display_name: 'Anna Mathew',
-          email: 'anna@worship.org',
-          chords_access: false,
-          chords_admin: false,
-          lyrics_access: true,
-          lyrics_admin: true,
-        },
-      ];
-      setMembers(demoMembers);
+      // Fallback to only the current user if member-directory is temporarily unavailable (never inject fake demo members)
+      if (account?.userId) {
+        setMembers([
+          {
+            user_id: account.userId,
+            role: workspace.member_role || 'owner',
+            musical_role: account.musicProfile?.role || 'instrument',
+            instrument: account.musicProfile?.role === 'instrument' ? account.musicProfile.instrument : null,
+            display_name: account.displayName || account.email || 'You',
+            email: account.email || undefined,
+            chords_access: workspace.chords_access ?? true,
+            lyrics_access: workspace.lyrics_access ?? true,
+            chords_admin: workspace.chords_admin ?? true,
+            lyrics_admin: workspace.lyrics_admin ?? true,
+          },
+        ]);
+      } else {
+        setMembers([]);
+      }
+      setMemberActionError('Could not load full band member directory. Please refresh.');
     } finally {
       setLoadingMembers(false);
     }
