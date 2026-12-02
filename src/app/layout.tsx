@@ -2,6 +2,7 @@ import './globals.css';
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { ClientErrorReporter } from '../components/client-error-reporter';
+import { NetworkStatusBanner } from '../components/network-status-banner';
 import { PwaRegister } from '../components/pwa-register';
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ClientErrorReporter />
+        <NetworkStatusBanner />
         <PwaRegister />
         {children}
       </body>

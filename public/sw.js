@@ -1,8 +1,22 @@
-const CACHE_NAME = 'chordly-studio-v2';
-const NAV_TIMEOUT_MS = 5000;
+const CACHE_NAME = 'chordly-studio-v3';
+const NAV_TIMEOUT_MS = 4000;
+const PRECACHE_ROUTES = ['/', '/library', '/favorites', '/bookmarks', '/tools'];
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_ROUTES.map((route) =>
+            fetch(route)
+              .then((res) => (res.ok ? cache.put(route, res) : undefined))
+              .catch(() => {})
+          )
+        )
+      )
+      .finally(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -42,7 +56,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with timeout for page navigations so stalled mobile connections don't hang the PWA
+  // Network-first with fast timeout for page navigations so weak mobile connections fall back quickly
   if (request.mode === 'navigate') {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
@@ -54,7 +68,10 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(async () => {
-          const cached = (await caches.match(request)) || (await caches.match('/'));
+          const cached =
+            (await caches.match(request)) ||
+            (await caches.match(url.pathname)) ||
+            (await caches.match('/'));
           if (cached) return cached;
           return new Response(
             '<!doctype html><html><body style="font-family:sans-serif;padding:2rem;text-align:center;background:#f0efcf;color:#171717"><h2>Offline</h2><p>Unable to reach Chordly Studio. Check your connection and try again.</p><button onclick="location.reload()" style="padding:10px 18px;border:2px solid #171717;background:#d7ed79;font-weight:700;border-radius:8px">Retry</button></body></html>',

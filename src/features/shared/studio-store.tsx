@@ -52,17 +52,61 @@ export class RequestError extends Error {
   }
 }
 
+function emitNetworkStatus(degraded: boolean) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent('chordly:network-status', { detail: { degraded } }));
+  } catch {}
+}
+
 export async function api<T>(path: string, input?: object, method: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
-  const response = await fetch('/api/' + path, method === 'DELETE' ? { method } : input === undefined ? { cache: 'no-store' } : {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-  if (!response.ok) {
-    const result = await response.json().catch(() => null);
-    throw new RequestError(response.status, result?.error?.code);
+  const isGet = method !== 'DELETE' && input === undefined;
+  const maxAttempts = isGet ? 3 : 1;
+  const timeoutMs = 10000;
+
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch('/api/' + path, {
+        ...(method === 'DELETE'
+          ? { method }
+          : input === undefined
+            ? { cache: 'no-store' as RequestCache }
+            : {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(input),
+              }),
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (timer) clearTimeout(timer);
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        if (isGet && response.status >= 500 && attempt < maxAttempts - 1) {
+          emitNetworkStatus(true);
+          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          continue;
+        }
+        throw new RequestError(response.status, result?.error?.code);
+      }
+      emitNetworkStatus(false);
+      return (await response.json()).data;
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      lastError = err;
+      if (err instanceof RequestError) {
+        throw err;
+      }
+      emitNetworkStatus(true);
+      if (attempt < maxAttempts - 1) {
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        continue;
+      }
+    }
   }
-  return (await response.json()).data;
+  throw lastError instanceof Error ? lastError : new Error('Network request failed');
 }
 
 export const DEMO_ACCOUNT: Account = {
