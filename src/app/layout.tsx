@@ -2,14 +2,21 @@ import './globals.css';
 import type { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { ClientErrorReporter } from '../components/client-error-reporter';
+import { PwaRegister } from '../components/pwa-register';
 
 export const metadata: Metadata = {
   title: 'Chordly Studio',
   description: 'Music studio chords and lyrics collaboration',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    title: 'Chordly Studio',
+    statusBarStyle: 'default',
+  },
   icons: {
-    icon: '/assets/chordly_symbol.png',
-    shortcut: '/assets/chordly_symbol.png',
-    apple: '/assets/chordly_symbol.png',
+    icon: '/pwa-icon-192.png',
+    shortcut: '/pwa-icon-192.png',
+    apple: '/pwa-icon-512.png',
   },
 };
 
@@ -17,6 +24,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  themeColor: '#17120e',
 };
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -28,6 +36,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ClientErrorReporter />
+        <PwaRegister />
         {children}
       </body>
     </html>
