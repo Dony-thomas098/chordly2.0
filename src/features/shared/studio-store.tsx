@@ -148,20 +148,45 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
 
     const merged = [...(workspaces || [])];
     const seen = new Set(merged.map((w) => w.id));
+    let migratedLocalCache = false;
+    const cleanedLocal: Workspace[] = [];
     for (const lw of localWorkspaces) {
-      if (!seen.has(lw.id) && lw.id !== 'ws-infant-jesus' && !isTestWorkspace(lw.name, lw.id) && !dismissed.has(lw.id)) {
+      if (lw.id === 'ws-infant-jesus' || isTestWorkspace(lw.name, lw.id) || dismissed.has(lw.id)) {
+        migratedLocalCache = true;
+        continue;
+      }
+      if (!res.mockAuthEnabled && lw.kind === 'band' && lw.id.startsWith('ws-band-')) {
+        migratedLocalCache = true;
+        if (lw.owner_id === res.profile.id || lw.member_role === 'owner') {
+          const alreadyExists = merged.some((w) => w.kind === 'band' && w.name.toLowerCase() === lw.name.toLowerCase());
+          if (!alreadyExists) {
+            try {
+              const created = await api<Workspace>('workspaces', {
+                name: lw.name,
+                musicalRole: lw.musical_role || 'instrument',
+                organization: lw.organization,
+                description: lw.description,
+              }, 'POST');
+              if (created?.id && !seen.has(created.id)) {
+                merged.push(created);
+                seen.add(created.id);
+                cleanedLocal.push(created);
+              }
+            } catch {}
+          }
+        }
+        continue;
+      }
+      cleanedLocal.push(lw);
+      if (!seen.has(lw.id)) {
         merged.push(lw);
         seen.add(lw.id);
-        if (lw.kind === 'band' && lw.id.startsWith('ws-band-') && (lw.owner_id === res.profile.id || lw.member_role === 'owner')) {
-          void api('workspaces', {
-            id: lw.id,
-            name: lw.name,
-            musicalRole: lw.musical_role || 'instrument',
-            organization: lw.organization,
-            description: lw.description,
-          }, 'POST').catch(() => {});
-        }
       }
+    }
+    if (migratedLocalCache && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('chordly_user_workspaces_' + res.profile.id, JSON.stringify(cleanedLocal));
+      } catch {}
     }
 
     const validWorkspaces = merged.filter(

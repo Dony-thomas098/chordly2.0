@@ -193,12 +193,13 @@ export function CreateJoinBandModal({
   }
 
   function handleCodeChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const val = e.target.value.replace(/[^a-fA-F0-9]/g, '').slice(0, 32);
+    const val = e.target.value.replace(/[^a-zA-Z0-9-]/g, '').toUpperCase().slice(0, 32);
     setInviteCode(val);
     setJoinSuccessState(null);
     setJoinError('');
-    if (val.length === 32) {
-      lookupInviteCode(val);
+    const clean = val.replace(/-/g, '');
+    if (clean.length === 10 || clean.length === 32) {
+      lookupInviteCode(clean);
     } else {
       setPreviewData(null);
       setPreviewError('');
@@ -225,21 +226,7 @@ export function CreateJoinBandModal({
         additionalInstruments: creatorRole === 'instrument' && creatorAdditional.length > 0 ? creatorAdditional : undefined,
       };
 
-      let newWorkspace: Workspace;
-      try {
-        const res = await api<Workspace>('workspaces', payload);
-        newWorkspace = res;
-      } catch {
-        // Fallback for client-side demo mode
-        newWorkspace = {
-          id: 'ws-band-' + Date.now(),
-          name: trimmed,
-          kind: 'band',
-          owner_id: account?.userId || 'usr-creator',
-          member_role: 'owner',
-          musical_role: creatorRole,
-        };
-      }
+      const newWorkspace = await api<Workspace>('workspaces', payload);
       onBandCreated(newWorkspace);
       onClose();
     } catch (err: any) {
@@ -810,7 +797,7 @@ export function CreateJoinBandModal({
                     <input
                       type="text"
                       required
-                      placeholder="Paste 32-character hex code (e.g. 7f8a4b2c...)"
+                      placeholder="Enter 10-character code (e.g. K7M9P4X2Q8)"
                       value={inviteCode}
                       onChange={handleCodeChange}
                       style={{

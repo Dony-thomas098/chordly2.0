@@ -706,7 +706,7 @@ function dispatch(request: Request, context: Context) {
     if (root === 'workspaces') {
       const authUser = await requireUser(client, mockUser);
       if (id) entityId.parse(id);
-      if (!id && method === 'POST') {
+      if (!id && method === 'POST' && mockUser) {
         const raw = serverWorkspaceCreate.parse(await body(request));
         const wsId = raw.id && raw.id !== 'ws-infant-jesus' ? raw.id : 'ws-band-' + Date.now();
         const wsName = raw.name;
@@ -1034,7 +1034,8 @@ function dispatch(request: Request, context: Context) {
           }
           if (method === 'POST') {
             const crypto = await import('node:crypto');
-            const code = crypto.randomBytes(16).toString('hex');
+            const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+            const code = Array.from({ length: 10 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
             const codeHash = crypto.createHash('sha256').update(code.toLowerCase()).digest('hex');
             const raw = serverInviteCreate.parse(await body(request));
             const maxUses = raw.maxUses ?? 100;
