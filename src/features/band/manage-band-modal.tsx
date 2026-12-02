@@ -15,13 +15,16 @@ interface ManageBandModalProps {
   onLeaveWorkspace?: (workspaceId: string) => void;
 }
 
-const REVOKED_INVITE_RETENTION_MS = 60 * 60 * 1000;
-
-function isInvitationVisible(inv: { revoked_at?: string | null }, now = Date.now()): boolean {
-  if (!inv.revoked_at) return true;
-  const revokedAtMs = new Date(inv.revoked_at).getTime();
-  if (Number.isNaN(revokedAtMs)) return false;
-  return now - revokedAtMs < REVOKED_INVITE_RETENTION_MS;
+function isInvitationVisible(
+  inv: { revoked_at?: string | null; expires_at?: string | null },
+  now = Date.now(),
+): boolean {
+  if (inv.revoked_at) return false;
+  if (inv.expires_at) {
+    const expMs = new Date(inv.expires_at).getTime();
+    if (!Number.isNaN(expMs) && expMs <= now) return false;
+  }
+  return true;
 }
 
 function getStoredInviteCodes(workspaceId: string): Record<string, string> {
@@ -62,6 +65,7 @@ export function ManageBandModal({
   const [confirmRemoveMember, setConfirmRemoveMember] = useState<BandMember | null>(null);
   const [confirmTransferOwner, setConfirmTransferOwner] = useState<BandMember | null>(null);
   const [confirmLeaveBand, setConfirmLeaveBand] = useState(false);
+  const [leaveConfirmText, setLeaveConfirmText] = useState('');
   const [expandedMemberIds, setExpandedMemberIds] = useState<Record<string, boolean>>({});
 
   // Requests State
@@ -253,34 +257,17 @@ export function ManageBandModal({
         }
       }
 
-      const listToNormalize = (data && data.length > 0) ? data : [
-        {
-          id: 'inv-active-1',
-          workspace_id: workspace.id,
-          code: '8f2b3a1c4e9d0f7a6b5c4d3e2f1a0b9c',
-          max_uses: 100,
-          uses: 0,
-          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-          revoked_at: null,
-        },
-      ];
-
-      const normalized = listToNormalize.map((inv) => normalizeInvitation(inv, workspace.id));
+      const listToNormalize = Array.isArray(data) ? data : [];
+      const now = Date.now();
+      const normalized = listToNormalize
+        .map((inv) => normalizeInvitation(inv, workspace.id))
+        .filter((inv) => isInvitationVisible(inv, now));
       setInvitations(normalized);
       if (workspace.id.startsWith('ws-') || workspace.id.startsWith('demo-')) {
         localStorage.setItem(`chordly_demo_invites_${workspace.id}`, JSON.stringify(normalized));
       }
     } catch {
-      const fallbackInvite = normalizeInvitation({
-        id: 'inv-active-1',
-        workspace_id: workspace.id,
-        code: '8f2b3a1c4e9d0f7a6b5c4d3e2f1a0b9c',
-        max_uses: 100,
-        uses: 0,
-        expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        revoked_at: null,
-      }, workspace.id);
-      setInvitations([fallbackInvite]);
+      setInvitations([]);
     } finally {
       setLoadingInvitations(false);
     }
@@ -1216,21 +1203,43 @@ export function ManageBandModal({
                   <div style={{ color: 'var(--nb-danger-text)', fontWeight: 700, fontSize: '0.92rem', marginBottom: '0.35rem' }}>
                     Leave Band Workspace
                   </div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--nb-ink)', marginBottom: '0.85rem' }}>
-                    Are you sure you want to leave {workspace.name}? You will lose access to its library and setlists.
+                  <div style={{ fontSize: '0.85rem', color: 'var(--nb-ink)', marginBottom: '0.65rem' }}>
+                    Are you sure you want to leave <strong>{workspace.name}</strong>? You will lose access to its library and setlists.
                   </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--nb-ink)', marginBottom: '0.4rem' }}>
+                    Type <strong>{workspace.name}</strong> to confirm:
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={workspace.name}
+                    value={leaveConfirmText}
+                    onChange={(e) => setLeaveConfirmText(e.target.value)}
+                    style={{
+                      width: '100%',
+                      background: 'var(--nb-soft)',
+                      border: '1px solid #ef4444',
+                      borderRadius: '6px',
+                      padding: '0.55rem 0.8rem',
+                      color: 'var(--nb-ink)',
+                      fontSize: '0.9rem',
+                      marginBottom: '0.75rem',
+                      boxSizing: 'border-box',
+                    }}
+                  />
                   <div style={{ display: 'flex', gap: '0.6rem' }}>
                     <button
                       type="button"
+                      disabled={leaveConfirmText.trim().toLowerCase() !== workspace.name.trim().toLowerCase()}
                       onClick={handleLeaveBand}
                       style={{
                         background: '#dc2626',
                         border: 'none',
-                        color: 'var(--nb-ink)',
+                        color: '#ffffff',
                         padding: '0.45rem 1rem',
                         borderRadius: '6px',
-                        fontWeight: 650,
-                        cursor: 'pointer',
+                        fontWeight: 700,
+                        cursor: leaveConfirmText.trim().toLowerCase() !== workspace.name.trim().toLowerCase() ? 'not-allowed' : 'pointer',
+                        opacity: leaveConfirmText.trim().toLowerCase() !== workspace.name.trim().toLowerCase() ? 0.5 : 1,
                         fontSize: '0.85rem',
                       }}
                     >
@@ -1238,7 +1247,10 @@ export function ManageBandModal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setConfirmLeaveBand(false)}
+                      onClick={() => {
+                        setConfirmLeaveBand(false);
+                        setLeaveConfirmText('');
+                      }}
                       style={{
                         background: 'transparent',
                         border: '1px solid rgba(255, 255, 255, 0.2)',
@@ -1783,7 +1795,7 @@ export function ManageBandModal({
                         padding: '1rem',
                       }}
                     >
-                      <div style={{ fontSize: '0.82rem', color: '#fca5a5', marginBottom: '0.5rem' }}>
+                      <div style={{ fontSize: '0.82rem', color: 'var(--nb-danger-text)', marginBottom: '0.5rem' }}>
                         To confirm deletion, type <strong>{workspace.name}</strong> below:
                       </div>
                       <input
@@ -1811,7 +1823,7 @@ export function ManageBandModal({
                           style={{
                             background: '#dc2626',
                             border: 'none',
-                            color: 'var(--nb-ink)',
+                            color: '#ffffff',
                             padding: '0.5rem 1rem',
                             borderRadius: '6px',
                             fontWeight: 700,
