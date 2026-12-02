@@ -15,6 +15,15 @@ interface ManageBandModalProps {
   onLeaveWorkspace?: (workspaceId: string) => void;
 }
 
+const REVOKED_INVITE_RETENTION_MS = 60 * 60 * 1000;
+
+function isInvitationVisible(inv: { revoked_at?: string | null }, now = Date.now()): boolean {
+  if (!inv.revoked_at) return true;
+  const revokedAtMs = new Date(inv.revoked_at).getTime();
+  if (Number.isNaN(revokedAtMs)) return false;
+  return now - revokedAtMs < REVOKED_INVITE_RETENTION_MS;
+}
+
 function getStoredInviteCodes(workspaceId: string): Record<string, string> {
   if (typeof window === 'undefined') return {};
   try {
@@ -70,6 +79,18 @@ export function ManageBandModal({
   const [copyFeedback, setCopyFeedback] = useState('');
   const [revealedCodes, setRevealedCodes] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'invitations') return;
+    setNowTick(Date.now());
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setNowTick(now);
+      setInvitations((prev) => prev.filter((inv) => isInvitationVisible(inv, now)));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [isOpen, activeTab]);
 
   function handleCopyInvite(code: string, id: string) {
     copyToClipboard(code, 'Code Copied!');
@@ -138,6 +159,8 @@ export function ManageBandModal({
   useEffect(() => {
     if (!isOpen || activeTab !== 'requests' || !isAdmin) return;
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       loadRequestsData();
     }, 2500);
     return () => clearInterval(interval);
@@ -191,7 +214,7 @@ export function ManageBandModal({
 
   function normalizeInvitation(inv: any, workspaceId: string): BandInvitation {
     const storedCodes = typeof window !== 'undefined' ? getStoredInviteCodes(workspaceId) : {};
-    let code = typeof inv?.code === 'string' && inv.code.length >= 16 ? inv.code : storedCodes[inv?.id];
+    let code = typeof inv?.code === 'string' && inv.code.length >= 8 ? inv.code : storedCodes[inv?.id];
     if (!code) {
       const base = String(inv?.id || Math.random().toString());
       code = Array.from({ length: 32 }, (_, i) => ((base.charCodeAt(i % base.length) * 17 + i * 31) % 16).toString(16)).join('');
@@ -475,8 +498,9 @@ export function ManageBandModal({
         'POST'
       );
 
-      const randomHex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-      const code = res?.code && res.code.length >= 16 ? res.code : randomHex;
+      const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const fallbackCode = Array.from({ length: 10 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]).join('');
+      const code = res?.code && res.code.length >= 8 ? res.code : fallbackCode;
       const id = res?.id || 'inv-' + Date.now();
       const max_uses = typeof res?.max_uses === 'number' ? res.max_uses : inviteMaxUses;
       const uses = typeof res?.uses === 'number' ? res.uses : 0;
@@ -531,10 +555,28 @@ export function ManageBandModal({
     } catch {
       // Graceful offline or demo handling
     }
+    setNewlyCreatedInvite((prev) => (prev?.id === invitationId ? null : prev));
+    setRevealedCodes((prev) => {
+      if (!prev[invitationId]) return prev;
+      const next = { ...prev };
+      delete next[invitationId];
+      return next;
+    });
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = getStoredInviteCodes(workspace.id);
+        if (stored[invitationId]) {
+          delete stored[invitationId];
+          localStorage.setItem(`chordly_invites_${workspace.id}`, JSON.stringify(stored));
+        }
+      } catch {}
+    }
     setInvitations((prev) => {
-      const updated = prev.map((inv) =>
-        inv.id === invitationId ? { ...inv, revoked_at: new Date().toISOString() } : inv
-      );
+      const updated = prev
+        .map((inv) =>
+          inv.id === invitationId ? { ...inv, revoked_at: new Date().toISOString() } : inv
+        )
+        .filter((inv) => isInvitationVisible(inv));
       if (workspace.id.startsWith('ws-') || workspace.id.startsWith('demo-')) {
         localStorage.setItem(`chordly_demo_invites_${workspace.id}`, JSON.stringify(updated));
       }
@@ -1497,7 +1539,9 @@ export function ManageBandModal({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                  {invitations.map((inv) => {
+                  {invitations
+                    .filter((inv) => isInvitationVisible(inv, nowTick))
+                    .map((inv) => {
                     const isRevoked = Boolean(inv.revoked_at);
                     const expTime = inv.expires_at ? new Date(inv.expires_at).getTime() : NaN;
                     const isExpired = !isNaN(expTime) && expTime <= Date.now();
@@ -1507,11 +1551,15 @@ export function ManageBandModal({
                     const isValid = !isRevoked && !isExpired && !isExhausted;
 
                     const storedCodes = typeof window !== 'undefined' ? getStoredInviteCodes(workspace.id) : {};
-                    const secretCode = inv.code || storedCodes[inv.id] || '8f2b3a1c4e9d0f7a6b5c4d3e2f1a0b9c';
-                    const isRevealed = Boolean(revealedCodes[inv.id]);
-                    const displayCode = isRevealed
-                      ? secretCode
-                      : secretCode.slice(0, 8) + '••••••••' + secretCode.slice(-6);
+                    const secretCode = isRevoked ? '' : (inv.code || storedCodes[inv.id] || '');
+                    const isRevealed = !isRevoked && Boolean(revealedCodes[inv.id]);
+                    const displayCode = isRevoked
+                      ? '••••••••••'
+                      : isRevealed
+                        ? secretCode
+                        : secretCode.length <= 14
+                          ? secretCode.slice(0, 3) + '••••' + secretCode.slice(-3)
+                          : secretCode.slice(0, 8) + '••••••••' + secretCode.slice(-6);
 
                     const expFormatted = !isNaN(expTime) ? new Date(expTime).toLocaleDateString() : '7 Days';
 
@@ -1544,7 +1592,7 @@ export function ManageBandModal({
                                 borderRadius: '4px',
                                 wordBreak: 'break-all',
                               }}
-                              title={secretCode}
+                              title={isValid ? (isRevealed ? secretCode : 'Reveal to view code') : 'Invitation revoked or inactive'}
                             >
                               {displayCode}
                             </span>
@@ -1567,58 +1615,64 @@ export function ManageBandModal({
                         </div>
 
                         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRevealedCodes((prev) => ({ ...prev, [inv.id]: !prev[inv.id] }))
-                            }
-                            title={isRevealed ? 'Hide secret' : 'Reveal secret'}
-                            style={{
-                              background: 'var(--nb-soft)',
-                              border: '1px solid var(--nb-rule)',
-                              color: 'var(--nb-ink)',
-                              padding: '0.3rem 0.6rem',
-                              borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {isRevealed ? 'Hide' : 'Reveal'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyInvite(secretCode, inv.id)}
-                            style={{
-                              background: copiedId === inv.id ? '#10b981' : 'var(--nb-soft)',
-                              border: copiedId === inv.id ? '1px solid #10b981' : '1px solid var(--nb-rule)',
-                              color: copiedId === inv.id ? '#ffffff' : 'var(--nb-ink)',
-                              padding: '0.3rem 0.6rem',
-                              borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              cursor: 'pointer',
-                              fontWeight: copiedId === inv.id ? 700 : 400,
-                              transition: 'all 0.15s ease',
-                            }}
-                          >
-                            {copiedId === inv.id ? '✓ Copied' : 'Copy'}
-                          </button>
-                          {isValid && (
-                            <button
-                              type="button"
-                              onClick={() => handleRevokeInvitation(inv.id)}
-                              style={{
-                                background: 'rgba(239, 68, 68, 0.12)',
-                                border: '1px solid rgba(239, 68, 68, 0.25)',
-                                color: 'var(--nb-danger-text)',
-                                padding: '0.3rem 0.6rem',
-                                borderRadius: '6px',
-                                fontSize: '0.75rem',
-                                cursor: 'pointer',
-                              }}
-                            >
-                              Revoke
-                            </button>
+                          {isValid ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setRevealedCodes((prev) => ({ ...prev, [inv.id]: !prev[inv.id] }))
+                                }
+                                title={isRevealed ? 'Hide secret' : 'Reveal secret'}
+                                style={{
+                                  background: 'var(--nb-soft)',
+                                  border: '1px solid var(--nb-rule)',
+                                  color: 'var(--nb-ink)',
+                                  padding: '0.3rem 0.6rem',
+                                  borderRadius: '6px',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {isRevealed ? 'Hide' : 'Reveal'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyInvite(secretCode, inv.id)}
+                                style={{
+                                  background: copiedId === inv.id ? '#10b981' : 'var(--nb-soft)',
+                                  border: copiedId === inv.id ? '1px solid #10b981' : '1px solid var(--nb-rule)',
+                                  color: copiedId === inv.id ? '#ffffff' : 'var(--nb-ink)',
+                                  padding: '0.3rem 0.6rem',
+                                  borderRadius: '6px',
+                                  fontSize: '0.75rem',
+                                  cursor: 'pointer',
+                                  fontWeight: copiedId === inv.id ? 700 : 400,
+                                  transition: 'all 0.15s ease',
+                                }}
+                              >
+                                {copiedId === inv.id ? '✓ Copied' : 'Copy'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeInvitation(inv.id)}
+                                style={{
+                                  background: 'rgba(239, 68, 68, 0.12)',
+                                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                                  color: 'var(--nb-danger-text)',
+                                  padding: '0.3rem 0.6rem',
+                                  borderRadius: '6px',
+                                  fontSize: '0.75rem',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Revoke
+                              </button>
+                            </>
+                          ) : (
+                            <span style={{ fontSize: '0.72rem', color: 'var(--nb-muted)', fontStyle: 'italic' }}>
+                              {isRevoked ? 'Disabled • Clears in 1h' : 'Inactive'}
+                            </span>
                           )}
                         </div>
                       </div>

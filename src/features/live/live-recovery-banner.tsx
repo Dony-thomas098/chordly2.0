@@ -72,6 +72,8 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
 
     async function checkLive() {
       if (cancelled || !wsId) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       try {
         const endpoint = canChords
           ? `workspaces/${wsId}/live`
@@ -147,8 +149,19 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
 
     checkLive();
     timer = setInterval(checkLive, POLL_MS);
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void checkLive();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisible);
+    }
     return () => {
       stopPolling();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisible);
+      }
     };
   }, [wsId, isBand, canChords, canLyrics, api, activeWorkspace?.name]);
 
