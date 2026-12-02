@@ -428,7 +428,8 @@ function dispatch(request: Request, context: Context) {
       let invitation: any = null;
       let error: any = null;
       try {
-        const queryRes = await client
+        const dbClient = adminClient() ?? client;
+        const queryRes = await dbClient
           .from('band_invitations')
           .select('id, workspace_id, expires_at, revoked_at, max_uses, uses, workspaces(id, name, kind)')
           .eq('code_hash', '\\x' + hashed.toString('hex'))
@@ -548,6 +549,61 @@ function dispatch(request: Request, context: Context) {
         }
       } catch (rpcErr: any) {
         if (rpcErr?.status === 429) throw rpcErr;
+      }
+
+      // Check Supabase band_invitations directly via adminClient (handles compact 10-char codes even before SQL migration)
+      const adminDb = adminClient();
+      if (adminDb) {
+        try {
+          const crypto = await import('node:crypto');
+          const hashedHex = crypto.createHash('sha256').update(code.toLowerCase()).digest('hex');
+          const { data: dbInv } = await adminDb
+            .from('band_invitations')
+            .select('id, workspace_id, expires_at, revoked_at, max_uses, uses, workspaces(id, name, kind)')
+            .eq('code_hash', '\\x' + hashedHex)
+            .maybeSingle();
+          if (dbInv) {
+            if (dbInv.revoked_at || (dbInv.expires_at && new Date(dbInv.expires_at) <= new Date())) {
+              await recordInviteFailure(request, authUser.id);
+              throw new ApiError(410, 'invitation_expired_or_revoked');
+            }
+            if (dbInv.uses >= dbInv.max_uses) {
+              await recordInviteFailure(request, authUser.id);
+              throw new ApiError(410, 'invitation_exhausted');
+            }
+            const wsObj = Array.isArray(dbInv.workspaces) ? dbInv.workspaces[0] : dbInv.workspaces;
+            const bandName = wsObj?.name || 'Band Workspace';
+            const { data: existingMember } = await adminDb
+              .from('workspace_members')
+              .select('user_id')
+              .eq('workspace_id', dbInv.workspace_id)
+              .eq('user_id', authUser.id)
+              .maybeSingle();
+            if (existingMember) {
+              return reply({ outcome: 'already_member', workspaceId: dbInv.workspace_id, bandName });
+            }
+            const { data: existingReq } = await adminDb
+              .from('membership_requests')
+              .select('id')
+              .eq('workspace_id', dbInv.workspace_id)
+              .eq('user_id', authUser.id)
+              .eq('state', 'pending')
+              .maybeSingle();
+            if (existingReq) {
+              return reply({ outcome: 'pending', requestId: existingReq.id, workspaceId: dbInv.workspace_id, bandName });
+            }
+            const roleToStore = musicalRole === 'instrument' ? 'instrument' : 'singer';
+            const { data: newReq } = await adminDb
+              .from('membership_requests')
+              .insert({ workspace_id: dbInv.workspace_id, user_id: authUser.id, requested_musical_role: roleToStore })
+              .select('id')
+              .single();
+            await adminDb.from('band_invitations').update({ uses: dbInv.uses + 1 }).eq('id', dbInv.id);
+            return reply({ outcome: 'pending', requestId: newReq?.id, workspaceId: dbInv.workspace_id, bandName });
+          }
+        } catch (err: any) {
+          if (err instanceof ApiError) throw err;
+        }
       }
 
       // Check server stored invitations

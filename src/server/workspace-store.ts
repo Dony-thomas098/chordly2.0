@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { BULK_DEFAULT_FOLDERS, BULK_DEFAULT_SONGS } from '../features/library/bulk-library-data';
 import { adminClient } from '../lib/supabase/admin';
 import { deleteLiveSessionsForWorkspace } from './live-store';
 
@@ -232,46 +231,12 @@ function sha256Hex(code: string): string {
 }
 
 export function getInitialWorkspaceData(workspaceId: string): WorkspaceData {
-  const isPersonal =
-    workspaceId === 'ws-personal' || workspaceId.startsWith('ws-personal');
-  if (!isPersonal) {
-    return {
-      workspaceId,
-      revision: 1,
-      lastModified: Date.now(),
-      folders: [],
-      charts: [],
-    };
-  }
   return {
     workspaceId,
     revision: 1,
     lastModified: Date.now(),
-    folders: BULK_DEFAULT_FOLDERS.map((f) => ({
-      id: f.id,
-      name: f.name,
-      parent_id: f.parent_id || null,
-      themeId: f.themeId || 'worship',
-      manualOrder: f.manualOrder || 1,
-      updatedAt: f.updatedAt || 'Recently',
-      updatedTimestamp: Date.now(),
-      mode: f.mode || 'chords',
-    })),
-    charts: BULK_DEFAULT_SONGS.map((s) => ({
-      id: s.id,
-      folder_id: s.folder_id,
-      title: s.title,
-      key: s.key || undefined,
-      bpm: s.bpm || undefined,
-      timeSignature: s.timeSignature || undefined,
-      revision: 1,
-      mode: s.mode || 'chords',
-      content: s.content,
-      lyrics: s.lyrics,
-      updatedAt: s.updatedAt || 'Recently',
-      updatedTimestamp: Date.now(),
-      trashed_at: null,
-    })),
+    folders: [],
+    charts: [],
   };
 }
 
@@ -1501,7 +1466,8 @@ export function listServerInvitations(workspaceId: string): StoredInvitation[] {
     return [];
   }
 
-  const code = crypto.randomBytes(16).toString('hex');
+  const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const code = Array.from({ length: 10 }, () => alphabet[crypto.randomInt(alphabet.length)]).join('');
 
   const defaultInv: StoredInvitation = {
     id: crypto.randomUUID(),

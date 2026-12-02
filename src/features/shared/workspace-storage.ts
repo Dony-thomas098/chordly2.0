@@ -1,4 +1,5 @@
 import type { Account, SongBookmark, SongFavorite, Workspace } from './types';
+import { loadDeletedFolderIds } from './deleted-folder-tombstones';
 import {
   clearMirrorByPrefix,
   getMirrorItem,
@@ -44,9 +45,9 @@ export const BULK_CHART_IDS = new Set([
   's-1794851376261', 's-1795403791729', 's-1795413374142-omn8j',
 ]);
 
-// Dedicated isolated default presets for workspaces
-const PERSONAL_DEFAULT_FOLDERS: LibraryFolder[] = DEFAULT_FOLDERS;
-const PERSONAL_DEFAULT_SONGS: LibrarySong[] = DEFAULT_SONGS;
+// Dedicated isolated default presets for workspaces (start empty so new users create their own folders)
+const PERSONAL_DEFAULT_FOLDERS: LibraryFolder[] = [];
+const PERSONAL_DEFAULT_SONGS: LibrarySong[] = [];
 const PERSONAL_DEFAULT_SETLISTS: LibrarySetlist[] = [];
 
 export function getWorkspaceStorageKey(
@@ -185,14 +186,16 @@ export function loadWorkspaceFolders(
   if (typeof window === 'undefined') return [];
   const workspace = resolveWorkspace(account, workspaceOrId);
 
+  const deletedIds = loadDeletedFolderIds(account, workspace.id, area);
+
   if (area) {
     const areaKey = getWorkspaceStorageKey(account, workspace.id, 'folders', area);
     try {
       const raw = localStorage.getItem(areaKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((f: LibraryFolder) => !deletedIds.has(f.id));
         }
       }
     } catch {}
@@ -203,21 +206,23 @@ export function loadWorkspaceFolders(
     const raw = localStorage.getItem(generalKey);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        if (area === 'lyrics') return parsed.filter((f: LibraryFolder) => f.mode === 'lyrics');
-        if (area === 'chords') return parsed.filter((f: LibraryFolder) => f.mode !== 'lyrics');
-        return parsed;
+      if (Array.isArray(parsed)) {
+        const filtered = parsed.filter((f: LibraryFolder) => !deletedIds.has(f.id));
+        if (area === 'lyrics') return filtered.filter((f: LibraryFolder) => f.mode === 'lyrics');
+        if (area === 'chords') return filtered.filter((f: LibraryFolder) => f.mode !== 'lyrics');
+        return filtered;
       }
     }
   } catch {}
 
   if (workspace.id === 'ws-personal' || workspace.kind === 'personal') {
+    const base = PERSONAL_DEFAULT_FOLDERS.filter((f) => !deletedIds.has(f.id));
     if (area === 'lyrics') {
-      return PERSONAL_DEFAULT_FOLDERS.filter((f) => f.mode === 'lyrics');
+      return base.filter((f) => f.mode === 'lyrics');
     } else if (area === 'chords') {
-      return PERSONAL_DEFAULT_FOLDERS.filter((f) => f.mode !== 'lyrics');
+      return base.filter((f) => f.mode !== 'lyrics');
     }
-    return PERSONAL_DEFAULT_FOLDERS;
+    return base;
   }
 
   return [];

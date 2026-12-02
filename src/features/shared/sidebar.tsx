@@ -5,6 +5,7 @@ import { StudioBrand } from './studio-appearance';
 import { capitalizeName } from './display-name';
 import { MobileBottomNav } from './mobile-bottom-nav';
 import React, { createContext, useContext, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './sidebar.module.css';
 import type { Account, Workspace } from './types';
 import { isTestWorkspace } from './types';
@@ -98,6 +99,9 @@ export function Sidebar({
   const onNavigateTools = navigateTools ?? navigation?.onNavigateTools;
   const onPrint = openPrint ?? navigation?.onPrint;
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
+  const [bandConfirmModal, setBandConfirmModal] = useState<{ action: 'delete' | 'leave'; band: Workspace } | null>(null);
+  const [bandConfirmText, setBandConfirmText] = useState('');
+  const [bandConfirmBusy, setBandConfirmBusy] = useState(false);
 
   const rawWorkspaces = account?.workspaces && account.workspaces.length > 0 ? account.workspaces : [activeWorkspace];
   const workspaces = rawWorkspaces.filter((w) => !isTestWorkspace(w.name, w.id));
@@ -398,10 +402,9 @@ export function Sidebar({
                             title={`Delete ${band.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Are you sure you want to permanently delete "${band.name}"? This action cannot be undone.`)) {
-                                setIsWorkspaceMenuOpen(false);
-                                if (onDeleteBand) onDeleteBand(band);
-                              }
+                              setIsWorkspaceMenuOpen(false);
+                              setBandConfirmText('');
+                              setBandConfirmModal({ action: 'delete', band });
                             }}
                           >
                             Delete
@@ -413,10 +416,9 @@ export function Sidebar({
                             title={`Leave ${band.name}`}
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (window.confirm(`Are you sure you want to leave "${band.name}"?`)) {
-                                setIsWorkspaceMenuOpen(false);
-                                if (onLeaveBand) onLeaveBand(band);
-                              }
+                              setIsWorkspaceMenuOpen(false);
+                              setBandConfirmText('');
+                              setBandConfirmModal({ action: 'leave', band });
                             }}
                           >
                             Leave
@@ -501,6 +503,150 @@ export function Sidebar({
           </button>
         </div>
       </aside>
+
+      {bandConfirmModal && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sidebar-band-confirm-title"
+          onClick={() => {
+            if (!bandConfirmBusy) {
+              setBandConfirmModal(null);
+              setBandConfirmText('');
+            }
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1200,
+            background: 'rgba(12, 10, 9, 0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (bandConfirmBusy) return;
+              const target = bandConfirmModal.band;
+              if (bandConfirmText.trim().toLowerCase() !== target.name.trim().toLowerCase()) return;
+              setBandConfirmBusy(true);
+              try {
+                if (bandConfirmModal.action === 'delete') {
+                  if (onDeleteBand) await onDeleteBand(target);
+                } else {
+                  if (onLeaveBand) await onLeaveBand(target);
+                }
+                setBandConfirmModal(null);
+                setBandConfirmText('');
+              } finally {
+                setBandConfirmBusy(false);
+              }
+            }}
+            style={{
+              width: '100%',
+              maxWidth: '420px',
+              background: 'var(--nb-paper, #fffefb)',
+              color: 'var(--nb-ink, #17120e)',
+              border: '1px solid rgba(239, 68, 68, 0.45)',
+              borderRadius: '14px',
+              padding: '1.25rem 1.35rem',
+              boxShadow: '0 20px 56px rgba(0, 0, 0, 0.42)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem',
+            }}
+          >
+            <div id="sidebar-band-confirm-title" style={{ fontWeight: 750, fontSize: '1.05rem', color: 'var(--nb-danger-text, #b91c1c)' }}>
+              {bandConfirmModal.action === 'delete'
+                ? `Delete "${bandConfirmModal.band.name}"?`
+                : `Leave "${bandConfirmModal.band.name}"?`}
+            </div>
+            <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--nb-muted, #57534e)', lineHeight: 1.45 }}>
+              {bandConfirmModal.action === 'delete'
+                ? 'This will permanently delete this band workspace and all its charts, setlists, and invitations. Personal Workspace content is not affected.'
+                : 'You will lose access to this band workspace’s shared charts, lyrics, and setlists until re-invited.'}
+            </p>
+            <div style={{ fontSize: '0.84rem', color: 'var(--nb-ink, #17120e)' }}>
+              Type <strong>{bandConfirmModal.band.name}</strong> to confirm:
+            </div>
+            <input
+              type="text"
+              autoFocus
+              placeholder={bandConfirmModal.band.name}
+              value={bandConfirmText}
+              onChange={(e) => setBandConfirmText(e.target.value)}
+              style={{
+                width: '100%',
+                minHeight: '42px',
+                padding: '0.55rem 0.8rem',
+                borderRadius: '8px',
+                border: '1px solid #ef4444',
+                background: 'var(--nb-soft, #fafaf9)',
+                color: 'var(--nb-ink, #17120e)',
+                fontSize: '0.92rem',
+                boxSizing: 'border-box',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '0.2rem' }}>
+              <button
+                type="button"
+                disabled={bandConfirmBusy}
+                onClick={() => {
+                  setBandConfirmModal(null);
+                  setBandConfirmText('');
+                }}
+                style={{
+                  background: 'var(--nb-soft, #f5f5f4)',
+                  border: '1px solid var(--nb-rule, #d6d3d1)',
+                  color: 'var(--nb-ink, #17120e)',
+                  padding: '0.5rem 0.95rem',
+                  borderRadius: '8px',
+                  fontWeight: 600,
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  bandConfirmBusy ||
+                  bandConfirmText.trim().toLowerCase() !== bandConfirmModal.band.name.trim().toLowerCase()
+                }
+                style={{
+                  background: '#dc2626',
+                  border: 'none',
+                  color: '#ffffff',
+                  padding: '0.5rem 1.05rem',
+                  borderRadius: '8px',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  cursor:
+                    bandConfirmBusy ||
+                    bandConfirmText.trim().toLowerCase() !== bandConfirmModal.band.name.trim().toLowerCase()
+                      ? 'not-allowed'
+                      : 'pointer',
+                  opacity:
+                    bandConfirmBusy ||
+                    bandConfirmText.trim().toLowerCase() !== bandConfirmModal.band.name.trim().toLowerCase()
+                      ? 0.5
+                      : 1,
+                }}
+              >
+                {bandConfirmBusy
+                  ? (bandConfirmModal.action === 'delete' ? 'Deleting…' : 'Leaving…')
+                  : (bandConfirmModal.action === 'delete' ? 'Permanently Delete Band' : 'Confirm Leave Band')}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body
+      )}
     </>
   );
 }

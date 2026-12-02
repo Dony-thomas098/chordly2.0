@@ -47,6 +47,7 @@ import {
   clearDraftHistory,
 } from './chord-editor/draft-history';
 import { getSavedNavState, saveNavState } from '../shared/nav-state';
+import { loadDeletedFolderIds, markFoldersDeleted } from '../shared/deleted-folder-tombstones';
 import { VocalLeadSheet, type LyricsContrastMode } from './vocal-lead-sheet';
 import { canLinkLyricsToChordChartRule } from '../../lib/area-access-rules';
 
@@ -1385,6 +1386,8 @@ export function LibraryView({
   // Multi-select state
   const [isMultiSelectMode, setIsMultiSelectMode] = useState(false);
   const [selectedSongIds, setSelectedSongIds] = useState<string[]>([]);
+  const [isFolderMultiSelectMode, setIsFolderMultiSelectMode] = useState(false);
+  const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
 
   // Modals & Popups
   const [activeMenuFolderId, setActiveMenuFolderId] = useState<string | null>(null);
@@ -1402,7 +1405,7 @@ export function LibraryView({
     left: number;
     right: number;
   } | null>(null);
-  const [modalType, setModalType] = useState<'newFolder' | 'renameFolder' | 'changeCover' | 'newSong' | 'moveToFolder' | 'editLyrics' | null>(() => {
+  const [modalType, setModalType] = useState<'newFolder' | 'renameFolder' | 'changeCover' | 'newSong' | 'moveToFolder' | 'moveFoldersToFolder' | 'editLyrics' | null>(() => {
     if (initialAction === 'newFolder') return 'newFolder';
     if (initialAction === 'newSong' && mode === 'lyrics') return 'newSong';
     if (initialSongTitle && initialAction !== 'newSong') return null; // Opening a song takes precedence over showing new song modal!
@@ -2598,9 +2601,10 @@ export function LibraryView({
         if (!active || !syncRes || version !== librarySyncVersion.current || pendingTrash.current) return;
 
         if (Array.isArray(syncRes.folders) && syncRes.folders.length > 0) {
+          const deletedFolderIds = loadDeletedFolderIds(account, activeWorkspace.id, mode);
           setFolders((prev) => {
             const mappedFolders: LibraryFolder[] = syncRes.folders
-              .filter((f) => !f.deleted_at && (f.mode ? f.mode === mode : mode === 'chords'))
+              .filter((f) => !f.deleted_at && !deletedFolderIds.has(f.id) && (f.mode ? f.mode === mode : mode === 'chords'))
               .map((f: any, i: number) => ({
                 id: f.id,
                 name: f.name,
@@ -3155,6 +3159,7 @@ export function LibraryView({
         }
       }
 
+      markFoldersDeleted(account, activeWorkspace.id, [...descendantIds], mode);
       setFolders((prev) => prev.filter((f) => !descendantIds.has(f.id)));
       setSongs((prev) =>
         prev.map((s) => (s.folder_id && descendantIds.has(s.folder_id) && !s.trashed_at ? { ...s, trashed_at: trashedAt } : s))
@@ -3578,6 +3583,134 @@ export function LibraryView({
     showToast(`Moved ${selectedSongIds.length} songs to ${target}`);
     setSelectedSongIds([]);
     setIsMultiSelectMode(false);
+    setModalType(null);
+  }
+
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didLongPressRef = useRef(false);
+
+  function cancelTouchLongPress() {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  }
+
+  function startTouchLongPress(e: React.PointerEvent<HTMLElement>, onHold: () => void) {
+    if (e.pointerType === 'mouse') return;
+    cancelTouchLongPress();
+    didLongPressRef.current = false;
+    longPressStartRef.current = { x: e.clientX, y: e.clientY };
+    longPressTimerRef.current = setTimeout(() => {
+      longPressTimerRef.current = null;
+      didLongPressRef.current = true;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(15);
+        }
+      } catch {}
+      onHold();
+    }, 480);
+  }
+
+  function moveTouchLongPress(e: React.PointerEvent<HTMLElement>) {
+    if (!longPressStartRef.current || !longPressTimerRef.current) return;
+    const dx = Math.abs(e.clientX - longPressStartRef.current.x);
+    const dy = Math.abs(e.clientY - longPressStartRef.current.y);
+    if (dx > 10 || dy > 10) {
+      cancelTouchLongPress();
+    }
+  }
+
+  function enterFolderMultiSelectWith(folderId: string) {
+    if (!canEdit) return;
+    setIsFolderMultiSelectMode(true);
+    setSelectedFolderIds((prev) => (prev.includes(folderId) ? prev : [...prev, folderId]));
+  }
+
+  function enterSongMultiSelectWith(songId: string) {
+    setIsMultiSelectMode(true);
+    setSelectedSongIds((prev) => (prev.includes(songId) ? prev : [...prev, songId]));
+  }
+
+  function handleToggleSelectFolder(folderId: string, e?: React.MouseEvent | React.ChangeEvent) {
+    if (e) e.stopPropagation();
+    setSelectedFolderIds((prev) =>
+      prev.includes(folderId) ? prev.filter((id) => id !== folderId) : [...prev, folderId]
+    );
+  }
+
+  async function handleBatchDeleteFolders() {
+    if (!canEdit || selectedFolderIds.length === 0) return;
+    const count = selectedFolderIds.length;
+    if (!confirm(`Move ${count} ${count === 1 ? 'folder' : 'folders'} and all their contents to trash?`)) {
+      return;
+    }
+
+    const allFolderIds = new Set<string>();
+    for (const fId of selectedFolderIds) {
+      allFolderIds.add(fId);
+      for (const descId of getAllDescendantFolderIds(fId, folders)) {
+        allFolderIds.add(descId);
+      }
+    }
+
+    const trashedAt = new Date().toISOString();
+    if (activeWorkspace?.id) {
+      librarySyncVersion.current += 1;
+      pendingTrash.current += 1;
+      try {
+        for (const song of songs) {
+          if (song.folder_id && allFolderIds.has(song.folder_id) && !song.trashed_at) {
+            await api(`workspaces/${activeWorkspace.id}/charts/${song.id}`, { title: song.title, mode, trashed_at: trashedAt }, 'PATCH');
+          }
+        }
+        for (const folderId of [...allFolderIds].reverse()) {
+          await api(`workspaces/${activeWorkspace.id}/folders/${folderId}`, undefined, 'DELETE');
+        }
+      } catch {
+        showToast('Could not move all selected folders to Trash. Try again.');
+        return;
+      } finally {
+        pendingTrash.current -= 1;
+      }
+      markFoldersDeleted(account, activeWorkspace.id, [...allFolderIds], mode);
+    }
+
+    const remainingFolders = folders.filter((f) => !allFolderIds.has(f.id));
+    setFolders(remainingFolders);
+    setSongs((prev) =>
+      prev.map((s) => (s.folder_id && allFolderIds.has(s.folder_id) && !s.trashed_at ? { ...s, trashed_at: trashedAt } : s))
+    );
+    if (allFolderIds.has(selectedFolderId)) {
+      const nextTop = remainingFolders.filter((f) => !f.parent_id && (!f.mode || f.mode === mode));
+      setSelectedFolderId(nextTop[0]?.id ?? '__unfiled__');
+    }
+    setSelectedFolderIds([]);
+    setIsFolderMultiSelectMode(false);
+    showToast(`Moved ${count} ${count === 1 ? 'folder' : 'folders'} to Trash`);
+  }
+
+  function handleBatchMoveFolders(targetParentId: string | null) {
+    if (!canEdit || selectedFolderIds.length === 0) return;
+    if (activeWorkspace?.id) {
+      for (const fId of selectedFolderIds) {
+        void api(`workspaces/${activeWorkspace.id}/folders/${fId}`, { parentId: targetParentId, mode }, 'PATCH').catch(() => {});
+      }
+    }
+    setFolders((prev) =>
+      prev.map((f) =>
+        selectedFolderIds.includes(f.id)
+          ? { ...f, parent_id: targetParentId, revision: (f.revision || 1) + 1, updatedAt: 'Just now' }
+          : f
+      )
+    );
+    const targetName = targetParentId ? (folders.find((f) => f.id === targetParentId)?.name || 'Folder') : 'Library Root';
+    showToast(`Moved ${selectedFolderIds.length} ${selectedFolderIds.length === 1 ? 'folder' : 'folders'} to ${targetName}`);
+    setSelectedFolderIds([]);
+    setIsFolderMultiSelectMode(false);
     setModalType(null);
   }
 
@@ -4123,17 +4256,32 @@ export function LibraryView({
                 </div>
 
                 {canEdit && (
-                  <button
-                    type="button"
-                    className={styles.paneActionBtn}
-                    onClick={() => {
-                      setNewFolderNameInput('');
-                      setSelectedThemeInput(DEFAULT_THEME_ID);
-                      setModalType('newFolder');
-                    }}
-                  >
-                    <span>+ New Folder</span>
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    {displayedFolders.length > 0 && (
+                      <button
+                        type="button"
+                        className={`${styles.batchBtn} ${isFolderMultiSelectMode ? styles.activeBatchBtn : ''}`}
+                        onClick={() => {
+                          setIsFolderMultiSelectMode(!isFolderMultiSelectMode);
+                          setSelectedFolderIds([]);
+                        }}
+                        style={{ padding: '0.45rem 0.75rem' }}
+                      >
+                        {isFolderMultiSelectMode ? 'Cancel' : 'Select'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={styles.paneActionBtn}
+                      onClick={() => {
+                        setNewFolderNameInput('');
+                        setSelectedThemeInput(DEFAULT_THEME_ID);
+                        setModalType('newFolder');
+                      }}
+                    >
+                      <span>+ New Folder</span>
+                    </button>
+                  </div>
                 )}
 
 
@@ -4309,6 +4457,49 @@ export function LibraryView({
 
 
 
+              {isFolderMultiSelectMode && displayedFolders.length > 0 && (
+                <div className={styles.multiSelectActionBar} style={{ marginBottom: '0.75rem' }}>
+                  <span className={styles.multiSelectCount}>
+                    {selectedFolderIds.length} {selectedFolderIds.length === 1 ? 'folder' : 'folders'} selected
+                  </span>
+                  <div className={styles.multiSelectActions}>
+                    <button
+                      type="button"
+                      className={styles.batchBtn}
+                      onClick={() => setSelectedFolderIds(displayedFolders.map((f) => f.id))}
+                    >
+                      Select All
+                    </button>
+                    {selectedFolderIds.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.batchBtn}
+                          onClick={() => setModalType('moveFoldersToFolder')}
+                        >
+                          Move to Folder
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.batchBtn}
+                          style={{ color: '#ef4444', borderColor: 'rgba(239,68,68,0.4)' }}
+                          onClick={handleBatchDeleteFolders}
+                        >
+                          Move to Trash
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.batchBtn}
+                          onClick={() => setSelectedFolderIds([])}
+                        >
+                          Deselect All
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {folderSearchScope === 'files' ? null : displayedFolders.length === 0 ? (
                 <div className={styles.emptyStateContainer}>
                   <div className={styles.emptyStateIcon}>📁</div>
@@ -4389,6 +4580,7 @@ export function LibraryView({
                     }).length;
                     const subfolderCount = descendantIds.length;
                     const folderTheme = FOLDER_THEMES[folder.themeId] || FOLDER_THEMES.worship;
+                    const isFolderChecked = selectedFolderIds.includes(folder.id);
 
                     return (
                       <div
@@ -4396,13 +4588,35 @@ export function LibraryView({
                         data-folder-index={index}
                         data-is-dragging={draggingFolderIndex === index ? 'true' : undefined}
                         data-is-drag-over={dragOverFolderIndex === index && draggingFolderIndex !== index ? 'true' : undefined}
-                        className={`${styles.folderCard} studio-folder-cover ${isSelected ? styles.selectedFolder : ''} ${activeMenuFolderId === folder.id ? styles.hasActiveMenu : ''}`}
-                        style={{ background: 'var(--folder-cover)', '--folder-accent': folderTheme.accentColor } as React.CSSProperties}
-                        onPointerDownCapture={() => { didReorderFolderByTouch.current = false; }}
+                        className={`${styles.folderCard} studio-folder-cover ${isSelected && !isFolderMultiSelectMode ? styles.selectedFolder : ''} ${activeMenuFolderId === folder.id ? styles.hasActiveMenu : ''}`}
+                        style={{
+                          background: 'var(--folder-cover)',
+                          '--folder-accent': folderTheme.accentColor,
+                          ...(isFolderMultiSelectMode && isFolderChecked ? { outline: '2.5px solid #d97706', outlineOffset: '2px' } : {}),
+                        } as React.CSSProperties}
+                        onPointerDownCapture={(e) => {
+                          didReorderFolderByTouch.current = false;
+                          startTouchLongPress(e, () => enterFolderMultiSelectWith(folder.id));
+                        }}
+                        onPointerMoveCapture={moveTouchLongPress}
+                        onPointerUpCapture={cancelTouchLongPress}
+                        onPointerCancelCapture={cancelTouchLongPress}
+                        onContextMenu={(e) => {
+                          if (didLongPressRef.current || isFolderMultiSelectMode) e.preventDefault();
+                        }}
                         onClick={(e) => {
+                          if (didLongPressRef.current) {
+                            didLongPressRef.current = false;
+                            e.preventDefault();
+                            return;
+                          }
+                          if (isFolderMultiSelectMode) {
+                            handleToggleSelectFolder(folder.id, e);
+                            return;
+                          }
                           if (e.detail === 0 || !didReorderFolderByTouch.current) handleSelectFolder(folder.id);
                         }}
-                        draggable={canEdit}
+                        draggable={canEdit && !isFolderMultiSelectMode}
                         onDragStart={() => handleFolderDragStart(index)}
                         onDragEnter={() => handleFolderDragEnter(index)}
                         onDragEnd={handleFolderDragEnd}
@@ -4417,6 +4631,16 @@ export function LibraryView({
 
                         {/* Top Action Buttons & Folder Name Pill */}
                         <div className={styles.folderCardTop}>
+                          {isFolderMultiSelectMode && (
+                            <input
+                              type="checkbox"
+                              checked={isFolderChecked}
+                              onChange={(e) => handleToggleSelectFolder(folder.id, e)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select folder ${folder.name}`}
+                              style={{ width: '17px', height: '17px', accentColor: '#d97706', cursor: 'pointer', flexShrink: 0 }}
+                            />
+                          )}
                           <span
                             className={styles.themeBadgePill}
                             title={folder.name}
@@ -4532,6 +4756,7 @@ export function LibraryView({
                     }).length;
                     const subfolderCount = descendantIds.length;
                     const folderTheme = FOLDER_THEMES[folder.themeId] || FOLDER_THEMES.worship;
+                    const isFolderChecked = selectedFolderIds.includes(folder.id);
 
                     return (
                       <div
@@ -4539,15 +4764,44 @@ export function LibraryView({
                         data-folder-index={index}
                         data-is-dragging={draggingFolderIndex === index ? 'true' : undefined}
                         data-is-drag-over={dragOverFolderIndex === index && draggingFolderIndex !== index ? 'true' : undefined}
-                        className={`${styles.folderListRow} ${isSelected ? styles.selectedFolder : ''} ${activeMenuFolderId === folder.id ? styles.hasActiveMenu : ''}`}
-                        onClick={() => handleSelectFolder(folder.id)}
-                        draggable={canEdit}
+                        className={`${styles.folderListRow} ${isSelected && !isFolderMultiSelectMode ? styles.selectedFolder : ''} ${activeMenuFolderId === folder.id ? styles.hasActiveMenu : ''}`}
+                        style={isFolderMultiSelectMode && isFolderChecked ? { outline: '2px solid #d97706', outlineOffset: '1px' } : undefined}
+                        onPointerDownCapture={(e) => startTouchLongPress(e, () => enterFolderMultiSelectWith(folder.id))}
+                        onPointerMoveCapture={moveTouchLongPress}
+                        onPointerUpCapture={cancelTouchLongPress}
+                        onPointerCancelCapture={cancelTouchLongPress}
+                        onContextMenu={(e) => {
+                          if (didLongPressRef.current || isFolderMultiSelectMode) e.preventDefault();
+                        }}
+                        onClick={(e) => {
+                          if (didLongPressRef.current) {
+                            didLongPressRef.current = false;
+                            e.preventDefault();
+                            return;
+                          }
+                          if (isFolderMultiSelectMode) {
+                            handleToggleSelectFolder(folder.id, e);
+                            return;
+                          }
+                          handleSelectFolder(folder.id);
+                        }}
+                        draggable={canEdit && !isFolderMultiSelectMode}
                         onDragStart={() => handleFolderDragStart(index)}
                         onDragEnter={() => handleFolderDragEnter(index)}
                         onDragEnd={handleFolderDragEnd}
                         onDragOver={(e) => e.preventDefault()}
                       >
                         <div className={styles.folderListLeft}>
+                          {isFolderMultiSelectMode && (
+                            <input
+                              type="checkbox"
+                              checked={isFolderChecked}
+                              onChange={(e) => handleToggleSelectFolder(folder.id, e)}
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Select folder ${folder.name}`}
+                              style={{ width: '17px', height: '17px', accentColor: '#d97706', cursor: 'pointer', flexShrink: 0 }}
+                            />
+                          )}
                           <div
                             className={`${styles.folderThumbMini} studio-folder-cover`}
                             style={{ background: 'var(--folder-overlay)', '--folder-accent': folderTheme.accentColor } as React.CSSProperties}
@@ -5406,15 +5660,34 @@ export function LibraryView({
                             return songMode === mode;
                           }).length;
                           const subTheme = FOLDER_THEMES[sub.themeId || DEFAULT_THEME_ID] || FOLDER_THEMES.worship;
+                          const isSubChecked = selectedFolderIds.includes(sub.id);
                           return (
                             <div
                               key={sub.id}
                               className="studio-folder-cover"
-                              onClick={() => handleSelectFolder(sub.id)}
+                              onPointerDownCapture={(e) => startTouchLongPress(e, () => enterFolderMultiSelectWith(sub.id))}
+                              onPointerMoveCapture={moveTouchLongPress}
+                              onPointerUpCapture={cancelTouchLongPress}
+                              onPointerCancelCapture={cancelTouchLongPress}
+                              onContextMenu={(e) => {
+                                if (didLongPressRef.current || isFolderMultiSelectMode) e.preventDefault();
+                              }}
+                              onClick={(e) => {
+                                if (didLongPressRef.current) {
+                                  didLongPressRef.current = false;
+                                  e.preventDefault();
+                                  return;
+                                }
+                                if (isFolderMultiSelectMode) {
+                                  handleToggleSelectFolder(sub.id, e);
+                                  return;
+                                }
+                                handleSelectFolder(sub.id);
+                              }}
                               style={{
                                 background: 'var(--folder-cover)',
                                 '--folder-accent': subTheme.accentColor,
-                                border: 'var(--nb-control-border)',
+                                border: isFolderMultiSelectMode && isSubChecked ? '2px solid #d97706' : 'var(--nb-control-border)',
                                 borderRadius: '8px',
                                 padding: '0.75rem',
                                 cursor: 'pointer',
@@ -5427,6 +5700,16 @@ export function LibraryView({
                               } as React.CSSProperties}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                                {isFolderMultiSelectMode && (
+                                  <input
+                                    type="checkbox"
+                                    checked={isSubChecked}
+                                    onChange={(e) => handleToggleSelectFolder(sub.id, e)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    aria-label={`Select folder ${sub.name}`}
+                                    style={{ width: '17px', height: '17px', accentColor: '#d97706', cursor: 'pointer', flexShrink: 0 }}
+                                  />
+                                )}
                                 <span style={{ fontSize: '1.35rem' }}>📁</span>
                                 <div>
                                   <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 750, color: 'var(--nb-ink)' }}>{sub.name}</h4>
@@ -5551,7 +5834,19 @@ export function LibraryView({
                           <div
                             key={song.id}
                             className={`${styles.songRow} ${isSelected ? styles.selectedSong : ''} ${isMenuOpen ? styles.hasActiveMenu : ''}`}
-                            onClick={() => {
+                            onPointerDownCapture={(e) => startTouchLongPress(e, () => enterSongMultiSelectWith(song.id))}
+                            onPointerMoveCapture={moveTouchLongPress}
+                            onPointerUpCapture={cancelTouchLongPress}
+                            onPointerCancelCapture={cancelTouchLongPress}
+                            onContextMenu={(e) => {
+                              if (didLongPressRef.current || isMultiSelectMode) e.preventDefault();
+                            }}
+                            onClick={(e) => {
+                              if (didLongPressRef.current) {
+                                didLongPressRef.current = false;
+                                e.preventDefault();
+                                return;
+                              }
                               if (isMultiSelectMode) {
                                 setSelectedSongIds((prev) =>
                                   prev.includes(song.id) ? prev.filter((id) => id !== song.id) : [...prev, song.id]
@@ -5699,16 +5994,45 @@ export function LibraryView({
                     <div className={styles.songGrid}>
                       {displayedSongs.map((song) => {
                         const isStarred = isSongFavorited(song.id);
+                        const isSelected = selectedSongIds.includes(song.id);
                         return (
                           <div
                             key={song.id}
-                            className={styles.songGridCard}
-                            onClick={() => {
-                              handleSelectSong(song);
+                            className={`${styles.songGridCard} ${isSelected ? styles.selectedSong : ''}`}
+                            style={isMultiSelectMode && isSelected ? { outline: '2px solid #d97706', outlineOffset: '1px' } : undefined}
+                            onPointerDownCapture={(e) => startTouchLongPress(e, () => enterSongMultiSelectWith(song.id))}
+                            onPointerMoveCapture={moveTouchLongPress}
+                            onPointerUpCapture={cancelTouchLongPress}
+                            onPointerCancelCapture={cancelTouchLongPress}
+                            onContextMenu={(e) => {
+                              if (didLongPressRef.current || isMultiSelectMode) e.preventDefault();
+                            }}
+                            onClick={(e) => {
+                              if (didLongPressRef.current) {
+                                didLongPressRef.current = false;
+                                e.preventDefault();
+                                return;
+                              }
+                              if (isMultiSelectMode) {
+                                setSelectedSongIds((prev) =>
+                                  prev.includes(song.id) ? prev.filter((id) => id !== song.id) : [...prev, song.id]
+                                );
+                              } else {
+                                handleSelectSong(song);
+                              }
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
-                              <div style={{ minWidth: 0 }}>
+                              <div style={{ minWidth: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                                {isMultiSelectMode && (
+                                  <input
+                                    type="checkbox"
+                                    className={styles.songCheckbox}
+                                    checked={isSelected}
+                                    onChange={() => {}}
+                                    onClick={(e) => handleToggleSelectSong(song.id, e)}
+                                  />
+                                )}
                                 <h4 className={styles.songTitle}>
                                   {capitalizeName(song.title)}
                                 </h4>
@@ -6238,6 +6562,70 @@ export function LibraryView({
                 </div>
               </div>
             )}
+
+            {/* Modal: Move Selected Folders To Destination Folder */}
+            {modalType === 'moveFoldersToFolder' && (() => {
+              const excludedIds = new Set<string>(selectedFolderIds);
+              for (const fId of selectedFolderIds) {
+                for (const descId of getAllDescendantFolderIds(fId, folders)) {
+                  excludedIds.add(descId);
+                }
+              }
+              const destinationFolders = folders.filter(
+                (f) => (!f.mode ? mode === 'chords' : f.mode === mode) && f.id !== '__unfiled__' && !excludedIds.has(f.id)
+              );
+              return (
+                <div>
+                  <div className={styles.modalHeader}>
+                    <h3 className={styles.modalTitle}>Move Folders</h3>
+                    <button type="button" className={styles.modalCloseBtn} onClick={() => setModalType(null)}>✕</button>
+                  </div>
+                  <div className={styles.modalBody}>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--nb-muted)', margin: 0 }}>
+                      Select destination for {selectedFolderIds.length} {selectedFolderIds.length === 1 ? 'folder' : 'folders'}:
+                    </p>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem', maxHeight: '300px', overflowY: 'auto' }}>
+                      <button
+                        type="button"
+                        className={styles.folderListRow}
+                        onClick={() => handleBatchMoveFolders(null)}
+                      >
+                        <div className={styles.folderListLeft}>
+                          <span style={{ fontSize: '1.1rem' }}>🏠</span>
+                          <span style={{ fontWeight: 600, color: 'var(--nb-ink)' }}>Top-level Library Root</span>
+                        </div>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--nb-accent-text)' }}>Move here →</span>
+                      </button>
+                      {destinationFolders.map((f) => {
+                        const theme = FOLDER_THEMES[f.themeId] || FOLDER_THEMES.worship;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            className={styles.folderListRow}
+                            onClick={() => handleBatchMoveFolders(f.id)}
+                          >
+                            <div className={styles.folderListLeft}>
+                              <div
+                                className={`${styles.folderThumbMini} studio-folder-cover`}
+                                style={{ background: 'var(--folder-overlay)', '--folder-accent': theme.accentColor } as React.CSSProperties}
+                              >
+                                <FolderBadgeIcon type={theme.iconType} accent="#ffffff" />
+                              </div>
+                              <span style={{ fontWeight: 600, color: 'var(--nb-ink)' }}>{capitalizeName(f.name)}</span>
+                            </div>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--nb-accent-text)' }}>Move here →</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className={styles.modalFooter}>
+                    <button type="button" className={styles.batchBtn} onClick={() => setModalType(null)}>Cancel</button>
+                  </div>
+                </div>
+              );
+            })()}
 
 
           </div>

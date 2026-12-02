@@ -99,11 +99,11 @@ describe('Invitation hardening (Step 8)', () => {
     });
   });
 
-  it('generates 32-char CSPRNG codes and stores only the SHA-256 hash', async () => {
+  it('generates 10-char CSPRNG codes and stores only the SHA-256 hash', async () => {
     const res = await POST(...makeRequest('POST', `workspaces/${wsId}/invitations`, { maxUses: 5 }));
     expect(res.status).toBe(201);
     const { data } = await res.json();
-    expect(data.code).toMatch(/^[a-f0-9]{32}$/);
+    expect(data.code).toMatch(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}$/);
 
     // Stored record has codeHash and no plaintext code
     const stored = listServerInvitations(wsId);

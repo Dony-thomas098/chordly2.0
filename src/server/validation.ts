@@ -58,7 +58,13 @@ export const workspaceInputs = {
   'create-chart': z.strictObject(chart),
   'update-chart': z.strictObject({ ...chart, revision: z.number().int().positive() }),
 };
-export const inviteCode = z.string().trim().regex(/^[a-fA-F0-9]{32}$/);
+export const inviteCode = z
+  .string()
+  .trim()
+  .transform((val) => val.replace(/-/g, ''))
+  .refine((val) => /^[A-Za-z0-9]{8,14}$/.test(val) || /^[a-fA-F0-9]{32}$/.test(val), {
+    message: 'Invalid invitation code format',
+  });
 export const inviteRedeem = z.strictObject({
   code: inviteCode,
   musicalRole: z.enum(['singer', 'instrument']).optional(),

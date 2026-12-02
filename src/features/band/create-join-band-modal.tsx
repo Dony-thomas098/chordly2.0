@@ -71,7 +71,7 @@ export function CreateJoinBandModal({
     workspaceId?: string;
   } | null>(null);
   const [previewError, setPreviewError] = useState('');
-  const [joinRole, setJoinRole] = useState<'instrument' | 'singer'>('instrument');
+  const [joinRole, setJoinRole] = useState<'instrument' | 'singer' | null>(null);
   const [joinInstrument, setJoinInstrument] = useState(PRIMARY_INSTRUMENTS[0]);
   const [joinAdditional, setJoinAdditional] = useState<string[]>([]);
   const [joining, setJoining] = useState(false);
@@ -238,19 +238,25 @@ export function CreateJoinBandModal({
 
   async function handleJoinSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const clean = inviteCode.trim();
-    if (clean.length !== 32) {
-      setJoinError('Please enter a valid 32-character hexadecimal invitation code.');
+    const clean = inviteCode.replace(/-/g, '').trim();
+    const isCodeLengthValid = (clean.length >= 8 && clean.length <= 14) || clean.length === 32;
+    if (!isCodeLengthValid) {
+      setJoinError('Please enter a valid invitation code (10-character code or 32-character hex).');
       return;
     }
+    if (!joinRole) {
+      setJoinError('Please choose your musical role (Instrument or Singer) before joining.');
+      return;
+    }
+    const selectedRole = joinRole;
     setJoining(true);
     setJoinError('');
     try {
       const payload = {
         code: clean,
-        musicalRole: joinRole,
-        instrument: joinRole === 'instrument' ? joinInstrument : undefined,
-        additionalInstruments: joinRole === 'instrument' && joinAdditional.length > 0 ? joinAdditional : undefined,
+        musicalRole: selectedRole,
+        instrument: selectedRole === 'instrument' ? joinInstrument : undefined,
+        additionalInstruments: selectedRole === 'instrument' && joinAdditional.length > 0 ? joinAdditional : undefined,
       };
       const res = await api<{ outcome: 'pending' | 'already_member' | 'approved'; requestId?: string; workspaceId?: string; bandName?: string }>('invitations/redeem', payload);
       if (res.outcome === 'pending') {
@@ -264,21 +270,21 @@ export function CreateJoinBandModal({
             requestId: reqId,
             workspaceId: wsId,
             bandName: res.bandName || previewData?.bandName || 'Infant Jesus',
-            role: joinRole,
+            role: selectedRole,
           }));
         }
       } else if (res.outcome === 'already_member') {
         setJoinError('You are already an active member of this band.');
       } else {
         // Immediate membership (auto-join)
-        const isSinger = joinRole === 'singer';
+        const isSinger = selectedRole === 'singer';
         const joinedWorkspace: Workspace = {
           id: res.workspaceId || previewData?.workspaceId || 'ws-joined-' + Date.now(),
           name: res.bandName || previewData?.bandName || 'Joined Band',
           kind: 'band',
           owner_id: 'usr-owner',
           member_role: 'viewer',
-          musical_role: joinRole,
+          musical_role: selectedRole,
           chords_access: !isSinger,
           lyrics_access: isSinger,
           chords_admin: false,
@@ -296,14 +302,14 @@ export function CreateJoinBandModal({
         if (previewData.membershipPolicy === 'approval') {
           setJoinSuccessState('pending');
         } else {
-          const isSinger = joinRole === 'singer';
+          const isSinger = selectedRole === 'singer';
           const joinedWorkspace: Workspace = {
             id: previewData.workspaceId || 'ws-joined-' + Date.now(),
             name: previewData.bandName || 'Joined Band',
             kind: 'band',
             owner_id: 'usr-owner',
             member_role: 'viewer',
-            musical_role: joinRole,
+            musical_role: selectedRole,
             chords_access: !isSinger,
             lyrics_access: isSinger,
             chords_admin: false,
@@ -815,7 +821,7 @@ export function CreateJoinBandModal({
                       }}
                     />
                     <div style={{ fontSize: '0.75rem', color: 'var(--nb-muted)', marginTop: '0.3rem' }}>
-                      {inviteCode.length}/32 hexadecimal characters
+                      {inviteCode.replace(/-/g, '').length} characters entered (10-char code or 32-char legacy hex)
                     </div>
                   </div>
 
@@ -863,20 +869,24 @@ export function CreateJoinBandModal({
                   {/* Member Musical Role Choice */}
                   <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '1rem', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.06)' }}>
                     <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--nb-accent-text)', marginBottom: '0.75rem' }}>
-                      Choose Your Musical Role
+                      Choose Your Musical Role * {!joinRole && <span style={{ fontWeight: 500, fontSize: '0.78rem', color: 'var(--nb-muted)' }}>(Required)</span>}
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.85rem' }}>
                       <button
                         type="button"
-                        onClick={() => setJoinRole('instrument')}
+                        aria-pressed={joinRole === 'instrument'}
+                        onClick={() => {
+                          setJoinRole('instrument');
+                          setJoinError('');
+                        }}
                         style={{
                           flex: 1,
                           padding: '0.6rem',
                           background: joinRole === 'instrument' ? 'rgba(245, 158, 11, 0.2)' : 'var(--nb-soft)',
-                          border: joinRole === 'instrument' ? '1px solid #f59e0b' : '1px solid #363542',
+                          border: joinRole === 'instrument' ? '2px solid #d97706' : '1px solid var(--nb-rule, #d6d3d1)',
                           borderRadius: '8px',
-                          color: joinRole === 'instrument' ? '#ffffff' : 'var(--nb-muted)',
+                          color: joinRole === 'instrument' ? 'var(--nb-ink)' : 'var(--nb-muted)',
                           fontWeight: 650,
                           cursor: 'pointer',
                         }}
@@ -885,14 +895,18 @@ export function CreateJoinBandModal({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setJoinRole('singer')}
+                        aria-pressed={joinRole === 'singer'}
+                        onClick={() => {
+                          setJoinRole('singer');
+                          setJoinError('');
+                        }}
                         style={{
                           flex: 1,
                           padding: '0.6rem',
                           background: joinRole === 'singer' ? 'rgba(245, 158, 11, 0.2)' : 'var(--nb-soft)',
-                          border: joinRole === 'singer' ? '1px solid #f59e0b' : '1px solid #363542',
+                          border: joinRole === 'singer' ? '2px solid #d97706' : '1px solid var(--nb-rule, #d6d3d1)',
                           borderRadius: '8px',
-                          color: joinRole === 'singer' ? '#ffffff' : 'var(--nb-muted)',
+                          color: joinRole === 'singer' ? 'var(--nb-ink)' : 'var(--nb-muted)',
                           fontWeight: 650,
                           cursor: 'pointer',
                         }}
@@ -964,17 +978,31 @@ export function CreateJoinBandModal({
 
                   <button
                     type="submit"
-                    disabled={joining || inviteCode.length !== 32}
+                    disabled={
+                      joining ||
+                      !joinRole ||
+                      !((inviteCode.replace(/-/g, '').trim().length >= 8 && inviteCode.replace(/-/g, '').trim().length <= 14) || inviteCode.replace(/-/g, '').trim().length === 32)
+                    }
                     style={{
                       background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                       border: 'none',
                       borderRadius: '10px',
                       padding: '0.9rem',
-                      color: 'var(--nb-ink)',
+                      color: '#ffffff',
                       fontWeight: 750,
                       fontSize: '1rem',
-                      cursor: joining || inviteCode.length !== 32 ? 'not-allowed' : 'pointer',
-                      opacity: joining || inviteCode.length !== 32 ? 0.6 : 1,
+                      cursor:
+                        joining ||
+                        !joinRole ||
+                        !((inviteCode.replace(/-/g, '').trim().length >= 8 && inviteCode.replace(/-/g, '').trim().length <= 14) || inviteCode.replace(/-/g, '').trim().length === 32)
+                          ? 'not-allowed'
+                          : 'pointer',
+                      opacity:
+                        joining ||
+                        !joinRole ||
+                        !((inviteCode.replace(/-/g, '').trim().length >= 8 && inviteCode.replace(/-/g, '').trim().length <= 14) || inviteCode.replace(/-/g, '').trim().length === 32)
+                          ? 0.55
+                          : 1,
                       marginTop: '0.5rem',
                       display: 'flex',
                       alignItems: 'center',
@@ -983,7 +1011,13 @@ export function CreateJoinBandModal({
                       boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
                     }}
                   >
-                    {joining ? 'Submitting Request…' : previewData?.membershipPolicy === 'auto_join' ? 'Join Band Now' : 'Request to Join Band'}
+                    {joining
+                      ? 'Submitting Request…'
+                      : !joinRole
+                        ? 'Choose Your Role Above to Continue'
+                        : previewData?.membershipPolicy === 'auto_join'
+                          ? 'Join Band Now'
+                          : 'Request to Join Band'}
                   </button>
                 </>
               )}
