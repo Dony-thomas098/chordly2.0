@@ -38,10 +38,14 @@ export function AuthScreen({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(initialNotice);
   const [failure, setFailure] = useState(initialFailure);
+  const [isReturningUser, setIsReturningUser] = useState(false);
 
   // Check URL parameters on mount for auth callbacks or recovery tokens
   useEffect(() => {
     try {
+      if (localStorage.getItem('chordly_returning_user') === '1') {
+        setIsReturningUser(true);
+      }
       const url = new URL(window.location.href);
       const params = url.searchParams;
 
@@ -108,6 +112,9 @@ export function AuthScreen({
 
     void perform(async () => {
       await api('auth/login', { email: inputEmail, password });
+      try {
+        localStorage.setItem('chordly_returning_user', '1');
+      } catch {}
       await onSuccess();
     }, 'Could not sign in. Check your email and password and confirm your email if required.');
   }
@@ -219,8 +226,12 @@ export function AuthScreen({
 
           {mode === 'signin' && (
             <>
-              <h1 className={styles.title}>Welcome Back</h1>
-              <p className={styles.subtitle}>Sign in to continue to Chordly Studio</p>
+              <h1 className={styles.title}>{isReturningUser ? 'Welcome Back' : 'Welcome to Chordly'}</h1>
+              <p className={styles.subtitle}>
+                {isReturningUser
+                  ? 'Sign in to continue to Chordly Studio'
+                  : 'Sign in or create an account to get started'}
+              </p>
             </>
           )}
 

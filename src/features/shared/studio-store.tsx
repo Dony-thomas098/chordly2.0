@@ -15,6 +15,7 @@ import {
   type SettingsCategory,
   type UserSettingsPreferences,
 } from '../settings/user-preferences';
+import { loadDeletedFolderIds } from './deleted-folder-tombstones';
 import {
   loadWorkspaceSongs,
   saveWorkspaceSongs,
@@ -906,6 +907,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         };
         setAccount(currentAcc);
         if (currentAcc.userId) {
+          try {
+            localStorage.setItem('chordly_returning_user', '1');
+          } catch {}
           void hydrateAndMigrateUserCache(currentAcc.userId);
         }
 
@@ -972,7 +976,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
               if (active && res) {
                 const serverFolders: LibraryFolder[] = Array.isArray(res.folders) ? res.folders : [];
                 const serverSongs: LibrarySong[] = Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : []);
-                const cleanFolders = serverFolders;
+                const deletedFolderIds = loadDeletedFolderIds(result, resolvedWs.id, 'lyrics');
+                const cleanFolders = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
                 const cleanSongs = serverSongs;
 
                 setFolders((prev) => {
@@ -1014,7 +1019,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           api<LibraryFolder[]>(`workspaces/${resolvedWs.id}/folders`)
             .then((serverFolders) => {
               if (active && Array.isArray(serverFolders)) {
-                const clean = serverFolders;
+                const deletedFolderIds = loadDeletedFolderIds(result, resolvedWs.id, 'chords');
+                const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
                 setFolders((prev) => {
                   const sMap = new Map(clean.map((f) => [f.id, f]));
                   const merged = [...clean];
@@ -1138,7 +1144,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           if (res) {
             const serverFolders: LibraryFolder[] = Array.isArray(res.folders) ? res.folders : [];
             const serverSongs: LibrarySong[] = Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : []);
-            const cleanFolders = serverFolders;
+            const deletedFolderIds = loadDeletedFolderIds(account, workspace.id, 'lyrics');
+            const cleanFolders = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
             const cleanSongs = serverSongs;
             setFolders((prev) => {
               const sMap = new Map(cleanFolders.map((f) => [f.id, f]));
@@ -1178,7 +1185,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       api<LibraryFolder[]>(`workspaces/${workspace.id}/folders`)
         .then((serverFolders) => {
           if (Array.isArray(serverFolders)) {
-            const clean = serverFolders;
+            const deletedFolderIds = loadDeletedFolderIds(account, workspace.id, 'chords');
+            const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
             setFolders((prev) => {
               const sMap = new Map(clean.map((f) => [f.id, f]));
               const merged = [...clean];
