@@ -4811,38 +4811,6 @@ export function LibraryView({
               ) : folderViewMode === 'grid' ? (
                 /* GRID VIEW (BESPOKE PROCEDURAL CARDS) */
                 <div className={styles.folderGrid}>
-                  {unfiledCount > 0 && (
-                    <div
-                      className={`${styles.folderCard} studio-folder-cover ${selectedFolderId === '__unfiled__' && !showTrash ? styles.selectedFolder : ''}`}
-                      style={{
-                        background: 'var(--folder-cover)',
-                        border: selectedFolderId === '__unfiled__' ? 'var(--nb-border)' : '1px dashed var(--nb-control-line)',
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => handleSelectFolder('__unfiled__')}
-                    >
-                      <div className={styles.folderCardTop}>
-                        <span className={styles.themeBadgePill}>
-                          Unfiled
-                        </span>
-                        <span className={styles.folderRootCount}>
-                          {unfiledCount} {unfiledCount === 1 ? (mode === 'chords' ? 'chart' : 'sheet') : (mode === 'chords' ? 'charts' : 'sheets')}
-                        </span>
-                      </div>
-
-                      <div className={styles.folderCardBottom}>
-                        <div className={styles.folderIconBadge}>
-                          <span style={{ fontSize: '1.25rem' }}>📄</span>
-                        </div>
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <h3 className={styles.folderCardHeading}>
-                            {unfiledCount} unfiled {mode === 'chords' ? 'charts' : 'lyrics'}
-                          </h3>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {displayedFolders.map((folder, index) => {
                     const rootSelectedFolderId = getTopLevelFolderId(selectedFolderId, folders);
                     const isSelected = (folder.id === selectedFolderId || folder.id === rootSelectedFolderId) && !showTrash;
@@ -4996,29 +4964,6 @@ export function LibraryView({
               ) : (
                 /* LIST VIEW */
                 <div className={styles.folderList}>
-                  {unfiledCount > 0 && (
-                    <div
-                      className={`${styles.folderListRow} ${selectedFolderId === '__unfiled__' && !showTrash ? styles.selectedFolder : ''}`}
-                      onClick={() => handleSelectFolder('__unfiled__')}
-                      style={{ border: selectedFolderId === '__unfiled__' ? 'var(--nb-border)' : '1px dashed var(--nb-control-line)', cursor: 'pointer' }}
-                    >
-                      <div className={styles.folderListLeft}>
-                        <div
-                          className={styles.folderThumbMini}
-                          style={{ background: 'var(--nb-lime-emphasis)' }}
-                        >
-                          <span style={{ fontSize: '1.1rem' }}>📄</span>
-                        </div>
-                        <div>
-                          <h3 className={styles.folderNameText}>Unfiled Songs</h3>
-                          <p className={styles.folderCountText}>
-                            {unfiledCount} {unfiledCount === 1 ? (mode === 'chords' ? 'Chart' : 'Sheet') : (mode === 'chords' ? 'Charts' : 'Sheets')}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {displayedFolders.map((folder, index) => {
                     const rootSelectedFolderId = getTopLevelFolderId(selectedFolderId, folders);
                     const isSelected = (folder.id === selectedFolderId || folder.id === rootSelectedFolderId) && !showTrash;

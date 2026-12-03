@@ -1177,8 +1177,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           api<{ folders?: LibraryFolder[]; charts?: LibrarySong[] }>(`workspaces/${resolvedWs.id}/lyrics`)
             .then((res) => {
               if (active && res) {
-                const serverFolders: LibraryFolder[] = Array.isArray(res.folders) ? res.folders : [];
-                const serverSongs: LibrarySong[] = Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : []);
+                const serverFolders: LibraryFolder[] = (Array.isArray(res.folders) ? res.folders : []).map((f) => ({ ...f, mode: f.mode || 'lyrics' }));
+                const serverSongs: LibrarySong[] = (Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : [])).map((s: LibrarySong) => ({ ...s, mode: 'lyrics' as const }));
                 const deletedFolderIds = loadDeletedFolderIds(result, resolvedWs.id, 'lyrics');
                 const cleanFolders = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
                 const cleanSongs = serverSongs;
