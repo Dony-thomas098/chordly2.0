@@ -407,8 +407,9 @@ export function SetlistView({
     e.preventDefault();
     if (!modalTitle.trim()) return;
 
+    const tempId = 'stl-' + Date.now();
     const newSetlist: LibrarySetlist = {
-      id: 'stl-' + Date.now(),
+      id: tempId,
       name: modalTitle.trim(),
       description: modalDescription.trim() || undefined,
       songsCount: 0,
@@ -422,16 +423,28 @@ export function SetlistView({
     };
 
     onUpdateSetlists((prev) => [newSetlist, ...prev]);
-    setSelectedSetlistId(newSetlist.id);
+    setSelectedSetlistId(tempId);
     setMobileScreen('detail');
     setActiveModal(null);
     setModalTitle('');
     setModalDescription('');
     showToast(`Created setlist "${newSetlist.name}"`);
 
-    // Sync with backend API
+    // Sync with backend API and adopt the server UUID
     const endpoint = mode === 'lyrics' ? `/workspaces/${activeWorkspace.id}/lyric-setlists` : `/workspaces/${activeWorkspace.id}/setlists`;
-    api(endpoint, { name: newSetlist.name, songs: [] }, 'POST').catch(() => {});
+    api<{ id?: string; revision?: number }>(endpoint, { name: newSetlist.name, songs: [] }, 'POST')
+      .then((created) => {
+        if (!created?.id) return;
+        onUpdateSetlists((prev) =>
+          prev.map((stl) =>
+            stl.id === tempId
+              ? { ...stl, id: created.id!, revision: created.revision ?? stl.revision ?? 1 }
+              : stl
+          )
+        );
+        setSelectedSetlistId((cur) => (cur === tempId ? created.id! : cur));
+      })
+      .catch(() => {});
   };
 
   // Edit Setlist details handler

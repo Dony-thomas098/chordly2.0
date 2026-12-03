@@ -715,6 +715,61 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     });
   }
 
+  const syncSetlistsFromServer = useCallback((
+    acc: Account | null,
+    ws: Workspace,
+    area: 'chords' | 'lyrics',
+    shouldApply: () => boolean = () => true,
+  ) => {
+    const endpoint = area === 'lyrics'
+      ? `workspaces/${ws.id}/lyric-setlists`
+      : `workspaces/${ws.id}/setlists`;
+    api<Array<{ id: string; name: string; revision?: number; songs?: string[] }>>(endpoint)
+      .then((serverRows) => {
+        if (!shouldApply() || !Array.isArray(serverRows)) return;
+        const normalized: LibrarySetlist[] = serverRows.map((row) => {
+          const songIds = Array.isArray(row.songs) ? row.songs : [];
+          return {
+            id: row.id,
+            name: row.name,
+            songs: songIds,
+            songsCount: songIds.length,
+            mode: area,
+            revision: row.revision ?? 1,
+            workspaceId: ws.id,
+            updatedAt: 'Synced',
+            updatedTimestamp: Date.now(),
+          };
+        });
+        setSetlists((prev) => {
+          const serverById = new Map(normalized.map((s) => [s.id, s]));
+          const prevById = new Map(prev.map((p) => [p.id, p]));
+          const merged: LibrarySetlist[] = [];
+          for (const srv of normalized) {
+            const loc = prevById.get(srv.id);
+            if (loc && (loc.revision || 0) > (srv.revision || 0)) {
+              merged.push(loc);
+            } else {
+              merged.push({
+                ...srv,
+                description: loc?.description,
+                isFavorite: loc?.isFavorite,
+                songOverrides: loc?.songOverrides,
+              });
+            }
+          }
+          for (const loc of prev) {
+            if (!serverById.has(loc.id) && (!loc.mode || loc.mode === area)) {
+              merged.push(loc);
+            }
+          }
+          saveWorkspaceSetlists(acc, ws.id, merged, area);
+          return merged;
+        });
+      })
+      .catch(() => {});
+  }, []);
+
   function handleUpdateSetlists(updater: LibrarySetlist[] | ((prev: LibrarySetlist[]) => LibrarySetlist[])) {
     setSetlists((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater;
@@ -749,7 +804,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         songs: (stl.songs || []).filter((id) => id !== songIdOrTitle),
         songsCount: (stl.songs || []).filter((id) => id !== songIdOrTitle).length,
       }));
-      saveWorkspaceSetlists(account, activeWorkspace.id, next);
+      saveWorkspaceSetlists(account, activeWorkspace.id, next, libraryMode);
       return next;
     });
     if (typeof window !== 'undefined') {
@@ -764,21 +819,44 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         localStorage.removeItem(`chordly_draft_history_${songIdOrTitle}`);
       } catch {}
     }
-  }, [account, activeWorkspace.id]);
+  }, [account, activeWorkspace.id, libraryMode]);
 
   function handleCreateSetlist(name: string) {
+    const tempId = 'stl-' + Date.now();
+    const area = libraryMode;
     const newSetlist: LibrarySetlist = {
-      id: 'stl-' + Date.now(),
+      id: tempId,
       name,
       songsCount: 0,
+      songs: [],
+      mode: area,
+      workspaceId: activeWorkspace.id,
+      revision: 1,
       updatedAt: 'Just now',
       updatedTimestamp: Date.now(),
     };
     setSetlists((prev) => {
       const next = [newSetlist, ...prev];
-      saveWorkspaceSetlists(account, activeWorkspace.id, next);
+      saveWorkspaceSetlists(account, activeWorkspace.id, next, area);
       return next;
     });
+    const endpoint = area === 'lyrics'
+      ? `workspaces/${activeWorkspace.id}/lyric-setlists`
+      : `workspaces/${activeWorkspace.id}/setlists`;
+    api<{ id?: string; revision?: number }>(endpoint, { name, songs: [] }, 'POST')
+      .then((created) => {
+        if (!created?.id) return;
+        setSetlists((prev) => {
+          const next = prev.map((stl) =>
+            stl.id === tempId
+              ? { ...stl, id: created.id!, revision: created.revision ?? stl.revision ?? 1 }
+              : stl
+          );
+          saveWorkspaceSetlists(account, activeWorkspace.id, next, area);
+          return next;
+        });
+      })
+      .catch(() => {});
   }
 
   const handleSaveQuickSetAsSetlist = useCallback((name: string, songIds: string[], serverId?: string) => {
@@ -794,7 +872,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     };
     setSetlists((prev) => {
       const next = [newSetlist, ...prev.filter((s) => s.id !== newSetlist.id)];
-      saveWorkspaceSetlists(account, activeWorkspace.id, next);
+      saveWorkspaceSetlists(account, activeWorkspace.id, next, libraryMode);
       return next;
     });
   }, [account, activeWorkspace.id, libraryMode]);
@@ -1058,6 +1136,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         setSetlists(loadWorkspaceSetlists(result, resolvedWs, landing.area));
         setRecentlyOpenedChords(loadWorkspaceRecentlyOpened(result, resolvedWs, 'chords'));
         setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(result, resolvedWs, 'lyrics'));
+        syncSetlistsFromServer(result, resolvedWs, landing.area, () => active);
 
         // Fetch server-stored real folders and charts for the landing area
         if (landing.area === 'lyrics') {
@@ -1236,6 +1315,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setSetlists(loadWorkspaceSetlists(account, workspace, landing.area));
     setRecentlyOpenedChords(loadWorkspaceRecentlyOpened(account, workspace, 'chords'));
     setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(account, workspace, 'lyrics'));
+    syncSetlistsFromServer(account, workspace, landing.area);
 
     // Fetch server-stored real folders and charts for the landing area
     if (landing.area === 'lyrics') {
@@ -1598,6 +1678,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setSongs(loadWorkspaceSongs(account, activeWorkspace, mode));
     setFolders(loadWorkspaceFolders(account, activeWorkspace, mode));
     setSetlists(loadWorkspaceSetlists(account, activeWorkspace, mode));
+    syncSetlistsFromServer(account, activeWorkspace, mode);
     setOpenedFromRecent(false);
     setInitialFolderId(null);
     setInitialAction(null);
@@ -1629,6 +1710,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       setSongs(loadWorkspaceSongs(account, activeWorkspace, newMode));
       setFolders(loadWorkspaceFolders(account, activeWorkspace, newMode));
       setSetlists(loadWorkspaceSetlists(account, activeWorkspace, newMode));
+      syncSetlistsFromServer(account, activeWorkspace, newMode);
       setCurrentScreen('setlists');
 
       // Find the best matching setlist in the new mode according to the selected setlist
