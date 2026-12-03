@@ -654,7 +654,10 @@ export function upsertWorkspaceChart(
   }
 ): StoredChart {
   const data = loadWorkspaceData(workspaceId);
-  const targetId = input.id || 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+  const isUuidWorkspace = UUID_REGEX.test(workspaceId);
+  const targetId = isUuidWorkspace
+    ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
+    : (input.id || 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
 
   const hasExplicitLinks = input.chart_ids !== undefined || input.chart_id !== undefined;
   const resolvedInputChartIds = hasExplicitLinks
@@ -781,7 +784,10 @@ export function upsertWorkspaceFolder(
   }
 ): StoredFolder {
   const data = loadWorkspaceData(workspaceId);
-  const targetId = input.id || 'f-' + Date.now();
+  const isUuidWorkspace = UUID_REGEX.test(workspaceId);
+  const targetId = isUuidWorkspace
+    ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
+    : (input.id || 'f-' + Date.now());
   const existingIdx = data.folders.findIndex((f) => f.id === targetId);
   const existing = existingIdx >= 0 ? data.folders[existingIdx] : undefined;
   const targetMode = input.mode || existing?.mode || 'chords';

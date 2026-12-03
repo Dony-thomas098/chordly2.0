@@ -883,7 +883,9 @@ function dispatch(request: Request, context: Context) {
         const filteredCharts = raw.charts
           ? raw.charts.filter((c) => (c.mode === 'lyrics' ? canWriteLyrics : canWriteChords))
           : undefined;
-        return reply(syncWorkspace(id, { ...raw, folders: filteredFolders, charts: filteredCharts }));
+        const synced = syncWorkspace(id, { ...raw, folders: filteredFolders, charts: filteredCharts });
+        await flushWorkspaceStoreWrites();
+        return reply(synced);
       }
       const isSupabaseChartSearch = Boolean(
         !mockUser && id && uuid.safeParse(id).success && resource === 'charts' && subject === 'search' && method === 'GET'
@@ -1028,6 +1030,7 @@ function dispatch(request: Request, context: Context) {
               chart_ids: linkIds,
               created_by: authUser.id,
             });
+            await flushWorkspaceStoreWrites();
             await confirmSavedLyrics(id, created);
             return reply(created, 201);
           }
@@ -1064,8 +1067,10 @@ function dispatch(request: Request, context: Context) {
                 chart_id: nextLinkIds !== undefined ? (nextLinkIds[0] ?? null) : existing?.chart_id,
                 chart_ids: nextLinkIds,
               });
-              if (raw.trashed_at !== undefined) await flushWorkspaceStoreWrites();
-              else await confirmSavedLyrics(id, updated);
+              await flushWorkspaceStoreWrites();
+              if (raw.trashed_at === undefined) {
+                await confirmSavedLyrics(id, updated);
+              }
               return reply(updated, 200);
             } catch (err) {
               if (err instanceof RevisionConflictError) {
@@ -1102,7 +1107,9 @@ function dispatch(request: Request, context: Context) {
             const raw = serverFolderCreate.parse(await body(request));
             await requireArea(client, authUser, id, raw.mode === 'lyrics' ? 'lyrics' : 'chords', 'write');
             try {
-              return reply(upsertWorkspaceFolder(id, { ...raw, created_by: authUser.id }), 201);
+              const createdFolder = upsertWorkspaceFolder(id, { ...raw, created_by: authUser.id });
+              await flushWorkspaceStoreWrites();
+              return reply(createdFolder, 201);
             } catch (err) {
               if (err instanceof DuplicateFolderNameError) {
                 throw new ApiError(409, 'duplicate_folder_name', err.message);
@@ -1116,10 +1123,9 @@ function dispatch(request: Request, context: Context) {
             const existing = loadWorkspaceData(id).folders.find((f) => f.id === targetFolderId);
             await requireArea(client, authUser, id, (existing?.mode || raw.mode) === 'lyrics' ? 'lyrics' : 'chords', 'write');
             try {
-              return reply(
-                upsertWorkspaceFolder(id, { ...raw, id: targetFolderId, expectedRevision: raw.revision }),
-                200
-              );
+              const updatedFolder = upsertWorkspaceFolder(id, { ...raw, id: targetFolderId, expectedRevision: raw.revision });
+              await flushWorkspaceStoreWrites();
+              return reply(updatedFolder, 200);
             } catch (err) {
               if (err instanceof DuplicateFolderNameError) {
                 throw new ApiError(409, 'duplicate_folder_name', err.message);

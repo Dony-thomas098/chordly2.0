@@ -442,7 +442,10 @@ export function SetlistView({
     e.preventDefault();
     if (!modalTitle.trim()) return;
 
-    const tempId = 'stl-' + Date.now();
+    const tempId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : 'stl-' + Date.now();
     const newSetlist: LibrarySetlist = {
       id: tempId,
       name: modalTitle.trim(),
@@ -528,7 +531,10 @@ export function SetlistView({
   const handleDuplicateSetlist = (stl: LibrarySetlist) => {
     const copy: LibrarySetlist = {
       ...stl,
-      id: 'stl-' + Date.now(),
+      id:
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : 'stl-' + Date.now(),
       name: `${stl.name} (Copy)`,
       updatedAt: 'Just now',
       updatedTimestamp: Date.now(),
