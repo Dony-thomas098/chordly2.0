@@ -5185,6 +5185,21 @@ export function LibraryView({
                             <span className={styles.searchMatchingFileTitle}>{capitalizeName(song.title)}</span>
                           </div>
                         </div>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className={styles.batchBtn}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedSongIds([song.id]);
+                              setModalType('moveToFolder');
+                            }}
+                            title="Move to Folder"
+                            style={{ flexShrink: 0, fontSize: '0.75rem', padding: '0.25rem 0.55rem' }}
+                          >
+                            📁 Move
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
