@@ -507,8 +507,12 @@ export function ManageBandModal({
       };
 
       setNewlyCreatedInvite(fullInvite);
+      const revokedNow = new Date().toISOString();
       setInvitations((prev) => {
-        const updated = [fullInvite, ...prev];
+        const revokedPrev = prev.map((existing) =>
+          existing.revoked_at ? existing : { ...existing, revoked_at: revokedNow }
+        );
+        const updated = [fullInvite, ...revokedPrev];
         if (workspace.id.startsWith('ws-') || workspace.id.startsWith('demo-')) {
           localStorage.setItem(`chordly_demo_invites_${workspace.id}`, JSON.stringify(updated));
         }
@@ -1318,7 +1322,12 @@ export function ManageBandModal({
                     >
                       <div>
                         <div style={{ fontWeight: 650, color: 'var(--nb-ink)', fontSize: '0.92rem' }}>
-                          Applicant: {(req as any).user_name || (req as any).userName || req.user_id}
+                          Applicant: {capitalizeName(
+                            (req as any).user_name ||
+                            (req as any).userName ||
+                            ((req as any).user_email || (req as any).userEmail)?.split('@')[0] ||
+                            'Musician'
+                          )}
                           {((req as any).user_email || (req as any).userEmail) && (
                             <span style={{ fontSize: '0.8rem', color: '#a1a1aa', fontWeight: 400, marginLeft: '0.5rem' }}>
                               ({(req as any).user_email || (req as any).userEmail})

@@ -1177,6 +1177,11 @@ function dispatch(request: Request, context: Context) {
               revokedAt: null,
               createdAt: new Date().toISOString(),
             };
+            for (const existingInv of listServerInvitations(id)) {
+              if (!existingInv.revokedAt) {
+                revokeServerInvitation(id, existingInv.id);
+              }
+            }
             saveServerInvitation(inv);
 
             return reply({
@@ -2931,8 +2936,57 @@ function dispatch(request: Request, context: Context) {
         case 'members': return reply(checked(await client.from('workspace_members').select().eq('workspace_id', workspace)));
         case 'folders': return reply(checked(await client.from('folders').select().eq('workspace_id', workspace)));
         case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision').eq('workspace_id', workspace)));
-        case 'requests': return reply(checked(await client.from('membership_requests').select().eq('workspace_id', workspace).eq('state', 'pending')));
-        case 'invitations': return reply(checked(await client.from('band_invitations').select(invitationFields).eq('workspace_id', workspace)));
+        case 'requests': {
+          const reqRows = checked(
+            await client.from('membership_requests').select().eq('workspace_id', workspace).eq('state', 'pending')
+          ) as Array<Record<string, any>>;
+          const reqUserIds = [...new Set(reqRows.map((r) => r.user_id).filter(Boolean))];
+          const admin = adminClient();
+          const profileClient = admin ?? client;
+          const nameById = new Map<string, string>();
+          const emailById = new Map<string, string>();
+          if (reqUserIds.length > 0) {
+            try {
+              const profilesRes = await profileClient.from('profiles').select('id,display_name').in('id', reqUserIds);
+              for (const p of profilesRes.data ?? []) {
+                if (p.display_name) nameById.set(p.id, p.display_name);
+              }
+            } catch {}
+            if (admin) {
+              await Promise.all(
+                reqUserIds.map(async (uid) => {
+                  try {
+                    const { data } = await admin.auth.admin.getUserById(uid);
+                    const authEmail = data?.user?.email;
+                    const authName =
+                      (data?.user?.user_metadata?.full_name as string | undefined) ||
+                      (data?.user?.user_metadata?.name as string | undefined);
+                    if (authEmail) emailById.set(uid, authEmail);
+                    if (!nameById.has(uid) && authName) nameById.set(uid, authName);
+                  } catch {}
+                })
+              );
+            }
+          }
+          return reply(
+            reqRows.map((r) => {
+              const email = emailById.get(r.user_id);
+              const name = nameById.get(r.user_id) || (email ? email.split('@')[0] : undefined);
+              return {
+                ...r,
+                user_name: name || r.user_name || r.userName,
+                user_email: email || r.user_email || r.userEmail,
+              };
+            })
+          );
+        }
+        case 'invitations': {
+          let invRes: any = await client.from('band_invitations').select(`${invitationFields},auto_join`).eq('workspace_id', workspace);
+          if (invRes.error && String(invRes.error.message || '').includes('auto_join')) {
+            invRes = await client.from('band_invitations').select(invitationFields).eq('workspace_id', workspace);
+          }
+          return reply(checked(invRes));
+        }
       }
     } else if (method === 'POST' && path.length === 3) {
       switch (resource) {
@@ -2956,8 +3010,19 @@ function dispatch(request: Request, context: Context) {
             const adminDb = adminClient();
             if (adminDb) {
               try {
+                await adminDb
+                  .from('band_invitations')
+                  .update({ revoked_at: new Date().toISOString() })
+                  .eq('workspace_id', workspace)
+                  .neq('id', created.id)
+                  .is('revoked_at', null);
                 await adminDb.from('band_invitations').update({ auto_join: isAutoJoin }).eq('id', created.id);
               } catch {}
+            }
+            for (const existingInv of listServerInvitations(workspace)) {
+              if (!existingInv.revokedAt && existingInv.id !== created.id) {
+                revokeServerInvitation(workspace, existingInv.id);
+              }
             }
             if (created.code) {
               const crypto = await import('node:crypto');

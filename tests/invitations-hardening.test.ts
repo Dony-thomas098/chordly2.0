@@ -162,11 +162,6 @@ describe('Invitation hardening (Step 8)', () => {
     );
     const approvalCode = (await approvalRes.json()).data.code;
 
-    const autoRes = await POST(
-      ...makeRequest('POST', `workspaces/${wsId}/invitations`, { membershipPolicy: 'auto_join', maxUses: 5 })
-    );
-    const autoCode = (await autoRes.json()).data.code;
-
     currentUser = joiner;
     const pendingRes = await POST(
       ...makeRequest('POST', 'invitations/redeem', { code: approvalCode, musicalRole: 'singer' }, '198.51.100.10')
@@ -174,6 +169,19 @@ describe('Invitation hardening (Step 8)', () => {
     expect(pendingRes.status).toBe(200);
     expect((await pendingRes.json()).data.outcome).toBe('pending');
     expect(listServerWorkspaceMembers(wsId).some((m) => m.userId === joiner.id)).toBe(false);
+
+    currentUser = owner;
+    const autoRes = await POST(
+      ...makeRequest('POST', `workspaces/${wsId}/invitations`, { membershipPolicy: 'auto_join', maxUses: 5 })
+    );
+    const autoCode = (await autoRes.json()).data.code;
+
+    currentUser = joiner;
+    // Generating a new invite code automatically revokes the previous active code
+    const revokedOldRes = await POST(
+      ...makeRequest('POST', 'invitations/redeem', { code: approvalCode, musicalRole: 'singer' }, '198.51.100.12')
+    );
+    expect([404, 410]).toContain(revokedOldRes.status);
 
     const approvedRes = await POST(
       ...makeRequest('POST', 'invitations/redeem', { code: autoCode, musicalRole: 'singer' }, '198.51.100.11')
