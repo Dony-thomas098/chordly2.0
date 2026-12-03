@@ -592,6 +592,7 @@ export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyric
           id: s.id,
           folder_id: s.folder_id,
           title: s.title,
+          mode: 'lyrics' as const,
           revision: s.revision,
           lyrics: s.lyrics || s.content?.text || '',
           chart_id: chartIds[0] ?? null,
@@ -605,6 +606,7 @@ export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyric
           id: s.id,
           folder_id: s.folder_id,
           title: s.title,
+          mode: 'lyrics' as const,
           revision: s.revision,
           musical_key: (s as any).key || (s as any).content?.key || 'G',
           bpm: (s as any).bpm || (s as any).content?.bpm || '120',
@@ -612,7 +614,6 @@ export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyric
           chart_id: chartIds[0] ?? null,
           chart_ids: chartIds,
           linked_charts: resolveLinkedCharts(chartIds),
-          mode: 'lyrics' as const,
           content: s.content || { schemaVersion: 1, text: s.lyrics || '' },
           updatedAt: s.updatedAt || 'Recently',
         };

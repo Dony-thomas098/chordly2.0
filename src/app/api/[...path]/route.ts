@@ -885,7 +885,10 @@ function dispatch(request: Request, context: Context) {
           : undefined;
         return reply(syncWorkspace(id, { ...raw, folders: filteredFolders, charts: filteredCharts }));
       }
-      const isServerWorkspace = Boolean(
+      const isSupabaseChartSearch = Boolean(
+        !mockUser && id && uuid.safeParse(id).success && resource === 'charts' && subject === 'search' && method === 'GET'
+      );
+      const isServerWorkspace = !isSupabaseChartSearch && Boolean(
         id && (
           id.startsWith('ws-') ||
           id.startsWith('demo-') ||
@@ -2220,7 +2223,7 @@ function dispatch(request: Request, context: Context) {
       const names = ids.length ? checked(await client.from('folders').select('id,name')
         .eq('workspace_id', workspace).in('id', ids)) : [];
       return reply(unique.map(({ id, title, folder_id }) => ({
-        id, title, folder_name: names.find((folder) => folder.id === folder_id)?.name ?? 'Library root',
+        id, title, folder_name: names.find((folder) => folder.id === folder_id)?.name ?? 'Unfiled',
       })));
     }
     if (workspace && resource === 'live' && subject === 'presence' && path.length === 4 && method === 'POST') {
