@@ -1617,6 +1617,24 @@ export function LibraryView({
     if (!viewingSong) return;
     const trimmedTitle = newTitle.trim() || viewingSong.title;
     const trimmedLyrics = newLyrics;
+    if (hasDuplicateSongTitle(trimmedTitle, viewingSong.folder_id, 'lyrics', viewingSong.id)) {
+      const existingTitles = songs
+        .filter((s) => !s.trashed_at && s.id !== viewingSong.id && (s.mode || 'chords') === 'lyrics' && (s.folder_id || null) === (viewingSong.folder_id || null))
+        .map((s) => s.title);
+      const copyName = getUniqueCopyName(trimmedTitle, existingTitles);
+      setDuplicateNamePrompt({
+        kind: 'file',
+        originalName: trimmedTitle,
+        copyName,
+        onConfirmCopy: (resolved) => saveLyricsEditWithTitle(resolved, trimmedLyrics),
+      });
+      return;
+    }
+    await saveLyricsEditWithTitle(trimmedTitle, trimmedLyrics);
+  }
+
+  async function saveLyricsEditWithTitle(trimmedTitle: string, trimmedLyrics: string) {
+    if (!viewingSong) return;
     const updated: LibrarySong = {
       ...viewingSong,
       title: trimmedTitle,
@@ -2319,6 +2337,28 @@ export function LibraryView({
       ));
 
     const existingSong = typeof editingSong === 'object' ? editingSong : null;
+    const candidateTitle = (chartData.title || existingSong?.title || 'Untitled Song').trim();
+    const excludeId = !isNew && existingSong && !existingSong.id.startsWith('new_') ? existingSong.id : undefined;
+    if (hasDuplicateSongTitle(candidateTitle, resolvedFolderId, songLibraryMode, excludeId)) {
+      const existingTitles = songs
+        .filter(
+          (s) =>
+            !s.trashed_at &&
+            s.id !== excludeId &&
+            (s.mode || 'chords') === songLibraryMode &&
+            (s.folder_id || null) === (resolvedFolderId || null)
+        )
+        .map((s) => s.title);
+      const copyName = getUniqueCopyName(candidateTitle, existingTitles);
+      setDuplicateNamePrompt({
+        kind: 'file',
+        originalName: candidateTitle,
+        copyName,
+        onConfirmCopy: (resolved) => handleSaveChartFromEditor({ ...chartData, title: resolved }, resolvedFolderId ?? '__unfiled__'),
+      });
+      return;
+    }
+
     const songId =
       !isNew && existingSong && !existingSong.id.startsWith('new_')
         ? existingSong.id
@@ -3058,6 +3098,24 @@ export function LibraryView({
   }
 
   const [folderNameError, setFolderNameError] = useState<string | null>(null);
+  const [duplicateNamePrompt, setDuplicateNamePrompt] = useState<{
+    kind: 'folder' | 'file';
+    originalName: string;
+    copyName: string;
+    onConfirmCopy: (resolvedName: string) => void | Promise<void>;
+  } | null>(null);
+
+  function getUniqueCopyName(baseName: string, existingNames: string[]): string {
+    const trimmed = baseName.trim();
+    const taken = new Set(existingNames.map((n) => n.trim().toLowerCase()));
+    const first = `${trimmed} (Copy)`;
+    if (!taken.has(first.toLowerCase())) return first;
+    let index = 2;
+    while (taken.has(`${trimmed} (Copy ${index})`.toLowerCase())) {
+      index += 1;
+    }
+    return `${trimmed} (Copy ${index})`;
+  }
 
   function hasDuplicateFolderName(candidateName: string, excludeFolderId?: string): boolean {
     const normalized = candidateName.trim().toLowerCase();
@@ -3071,20 +3129,26 @@ export function LibraryView({
     );
   }
 
-  function handleCreateFolder(e: FormEvent) {
-    e.preventDefault();
-    if (!canEdit) {
-      showToast('You do not have permission to create folders in this library.');
-      return;
-    }
-    const name = newFolderNameInput.trim();
-    if (!name) return;
-    if (hasDuplicateFolderName(name)) {
-      const msg = `A folder named "${name}" already exists.`;
-      setFolderNameError(msg);
-      showToast(msg);
-      return;
-    }
+  function hasDuplicateSongTitle(
+    candidateTitle: string,
+    targetFolderId: string | null | undefined,
+    targetMode: 'chords' | 'lyrics',
+    excludeSongId?: string
+  ): boolean {
+    const normalized = candidateTitle.trim().toLowerCase();
+    if (!normalized) return false;
+    const normalizedFolder = targetFolderId && targetFolderId !== '__unfiled__' ? targetFolderId : null;
+    return songs.some(
+      (s) =>
+        !s.trashed_at &&
+        s.id !== excludeSongId &&
+        (s.mode || 'chords') === targetMode &&
+        (s.folder_id || null) === normalizedFolder &&
+        s.title.trim().toLowerCase() === normalized
+    );
+  }
+
+  function createFolderWithName(name: string) {
     setFolderNameError(null);
 
     // Subfolder parent_id resolution:
@@ -3127,28 +3191,65 @@ export function LibraryView({
     showToast(parentId ? `Created subfolder "${name}" inside ${parentName || 'folder'}` : `Created folder "${name}"`);
   }
 
+  function handleCreateFolder(e: FormEvent) {
+    e.preventDefault();
+    if (!canEdit) {
+      showToast('You do not have permission to create folders in this library.');
+      return;
+    }
+    const name = newFolderNameInput.trim();
+    if (!name) return;
+    if (hasDuplicateFolderName(name)) {
+      const existingNames = folders
+        .filter((f) => f.id !== '__unfiled__' && (!f.mode || f.mode === mode))
+        .map((f) => f.name);
+      const copyName = getUniqueCopyName(name, existingNames);
+      setFolderNameError(`A folder named "${name}" already exists.`);
+      setDuplicateNamePrompt({
+        kind: 'folder',
+        originalName: name,
+        copyName,
+        onConfirmCopy: (resolved) => createFolderWithName(resolved),
+      });
+      return;
+    }
+    createFolderWithName(name);
+  }
+
+  function renameFolderWithName(target: LibraryFolder, name: string) {
+    setFolderNameError(null);
+    if (activeWorkspace?.id) {
+      void api(`workspaces/${activeWorkspace.id}/folders/${target.id}`, { name }, 'PATCH').catch(() => {});
+    }
+    setFolders((prev) =>
+      prev.map((f) => (f.id === target.id ? { ...f, name, updatedAt: 'Just now' } : f))
+    );
+    setModalType(null);
+    setTargetFolderForModal(null);
+    showToast(`Renamed folder to "${name}"`);
+  }
+
   function handleRenameFolder(e: FormEvent) {
     e.preventDefault();
     if (!canEdit || !targetFolderForModal) return;
     const name = newFolderNameInput.trim();
     if (!name) return;
     if (hasDuplicateFolderName(name, targetFolderForModal.id)) {
-      const msg = `A folder named "${name}" already exists.`;
-      setFolderNameError(msg);
-      showToast(msg);
+      const existingNames = folders
+        .filter((f) => f.id !== targetFolderForModal.id && f.id !== '__unfiled__' && (!f.mode || f.mode === mode))
+        .map((f) => f.name);
+      const copyName = getUniqueCopyName(name, existingNames);
+      setFolderNameError(`A folder named "${name}" already exists.`);
+      const target = targetFolderForModal;
+      setDuplicateNamePrompt({
+        kind: 'folder',
+        originalName: name,
+        copyName,
+        onConfirmCopy: (resolved) => renameFolderWithName(target, resolved),
+      });
       return;
     }
-    setFolderNameError(null);
-
-    if (activeWorkspace?.id) {
-      void api(`workspaces/${activeWorkspace.id}/folders/${targetFolderForModal.id}`, { name }, 'PATCH').catch(() => {});
-    }
-    setFolders((prev) =>
-      prev.map((f) => (f.id === targetFolderForModal.id ? { ...f, name, updatedAt: 'Just now' } : f))
-    );
-    setModalType(null);
-    setTargetFolderForModal(null);
-    showToast(`Renamed folder to "${name}"`);
+    renameFolderWithName(targetFolderForModal, name);
   }
 
   function handleChangeCover() {
@@ -3407,22 +3508,7 @@ export function LibraryView({
     );
   }
 
-  function handleCreateSong(e: FormEvent) {
-    e.preventDefault();
-    if (!canEdit) {
-      showToast('You do not have permission to add songs here.');
-      return;
-    }
-    const title = newSongTitle.trim();
-    if (!title) return;
-
-    const modeFolders = folders.filter((f) => (!f.mode ? mode === 'chords' : f.mode === mode) && f.id !== '__unfiled__');
-    const folderExistsInMode = modeFolders.some((f) => f.id === selectedFolderId);
-    const folderId =
-      activeFolder && activeFolder.id !== '__unfiled__' && modeFolders.some((f) => f.id === activeFolder.id)
-        ? activeFolder.id
-        : (folderExistsInMode ? selectedFolderId : (modeFolders[0]?.id || null));
-
+  function createSongWithTitle(title: string, folderId: string | null) {
     const newSong: LibrarySong = {
       id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       folder_id: folderId,
@@ -3463,6 +3549,39 @@ export function LibraryView({
     clearNewSongModalDraft();
     const folderName = folderId ? folders.find((f) => f.id === folderId)?.name : 'Library Root';
     showToast(`Added "${title}" to ${folderName || 'Library Root'}`);
+  }
+
+  function handleCreateSong(e: FormEvent) {
+    e.preventDefault();
+    if (!canEdit) {
+      showToast('You do not have permission to add songs here.');
+      return;
+    }
+    const title = newSongTitle.trim();
+    if (!title) return;
+
+    const modeFolders = folders.filter((f) => (!f.mode ? mode === 'chords' : f.mode === mode) && f.id !== '__unfiled__');
+    const folderExistsInMode = modeFolders.some((f) => f.id === selectedFolderId);
+    const folderId =
+      activeFolder && activeFolder.id !== '__unfiled__' && modeFolders.some((f) => f.id === activeFolder.id)
+        ? activeFolder.id
+        : (folderExistsInMode ? selectedFolderId : (modeFolders[0]?.id || null));
+
+    if (hasDuplicateSongTitle(title, folderId, mode)) {
+      const existingTitles = songs
+        .filter((s) => !s.trashed_at && (s.mode || 'chords') === mode && (s.folder_id || null) === (folderId || null))
+        .map((s) => s.title);
+      const copyName = getUniqueCopyName(title, existingTitles);
+      setDuplicateNamePrompt({
+        kind: 'file',
+        originalName: title,
+        copyName,
+        onConfirmCopy: (resolved) => createSongWithTitle(resolved, folderId),
+      });
+      return;
+    }
+
+    createSongWithTitle(title, folderId);
   }
 
   async function handleTrashSong(song: LibrarySong) {
@@ -7055,6 +7174,83 @@ export function LibraryView({
           document.body
         );
       })()}
+
+      {duplicateNamePrompt && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Duplicate name confirmation"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9000,
+            background: 'rgba(0, 0, 0, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => setDuplicateNamePrompt(null)}
+        >
+          <div
+            style={{
+              width: 'min(100%, 420px)',
+              background: 'var(--nb-surface)',
+              color: 'var(--nb-ink)',
+              border: 'var(--nb-border)',
+              borderRadius: 'var(--nb-radius)',
+              boxShadow: 'var(--nb-shadow)',
+              padding: '1.25rem',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.05rem', fontWeight: 750 }}>
+              {duplicateNamePrompt.kind === 'folder' ? 'Folder Already Exists' : 'File Already Exists'}
+            </h3>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.88rem', color: 'var(--nb-muted)', lineHeight: 1.5 }}>
+              A {duplicateNamePrompt.kind} named <strong>&ldquo;{duplicateNamePrompt.originalName}&rdquo;</strong> already exists.
+              Would you like to save it as <strong>&ldquo;{duplicateNamePrompt.copyName}&rdquo;</strong>?
+            </p>
+            <div style={{ display: 'flex', gap: '0.6rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setDuplicateNamePrompt(null)}
+                style={{
+                  padding: '0.55rem 0.95rem',
+                  borderRadius: 'var(--nb-control-radius)',
+                  border: 'var(--nb-control-border)',
+                  background: 'var(--nb-surface)',
+                  color: 'var(--nb-ink)',
+                  fontWeight: 650,
+                  cursor: 'pointer',
+                }}
+              >
+                Don&apos;t Save
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const prompt = duplicateNamePrompt;
+                  setDuplicateNamePrompt(null);
+                  void prompt.onConfirmCopy(prompt.copyName);
+                }}
+                style={{
+                  padding: '0.55rem 0.95rem',
+                  borderRadius: 'var(--nb-control-radius)',
+                  border: 'var(--nb-control-border)',
+                  background: 'var(--nb-lime)',
+                  color: 'var(--nb-on-accent)',
+                  fontWeight: 750,
+                  boxShadow: '2px 2px 0 var(--nb-on-accent)',
+                  cursor: 'pointer',
+                }}
+              >
+                Save as &ldquo;{duplicateNamePrompt.copyName}&rdquo;
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3335,6 +3335,7 @@ export function ChordEditor({
                           <input
                             className={styles.lineTextInput}
                             aria-label="Text line content"
+                            placeholder="Enter text / note..."
                             value={line.text ?? line.lyricText ?? ''}
                             readOnly={readOnly}
                             onFocus={() => setSelectedBar({ sectionId: section.id, lineId: line.id, barId: '' })}
