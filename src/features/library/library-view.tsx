@@ -5,6 +5,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback, type FormEven
 import { createPortal } from 'react-dom';
 import styles from './library.module.css';
 import { MobileBottomNav } from '../shared/mobile-bottom-nav';
+import { DraggableZoomPill } from '../shared/draggable-zoom-pill';
 import { Sidebar } from '../shared/sidebar';
 import type {
   Workspace,
@@ -240,7 +241,7 @@ interface StudioLyricsEditorModalProps {
   folders: LibraryFolder[];
   selectedFolderId: string | null;
   onFolderChange?: (id: string) => void;
-  onSave: () => void;
+  onSave: () => void | Promise<void>;
   onClose: () => void;
   canEdit: boolean;
   canLinkChart?: boolean;
@@ -323,6 +324,8 @@ function StudioLyricsEditorModal({
   const canRedo = historyIndex < history.length - 1;
   const [showTitleReminder, setShowTitleReminder] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
 
   const handleRequestClose = useCallback(() => {
@@ -330,13 +333,23 @@ function StudioLyricsEditorModal({
     setShowCloseConfirm(true);
   }, []);
 
-  const handleAttemptSave = useCallback(() => {
+  const handleAttemptSave = useCallback(async () => {
+    if (savingRef.current) return;
     if (!title.trim()) {
       setShowTitleReminder(true);
       return;
     }
     setShowTitleReminder(false);
-    onSave();
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      await onSave();
+    } catch {
+      // Errors are handled and surfaced by onSave
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
   }, [title, onSave]);
 
   const handleUndo = useCallback(() => {
@@ -776,15 +789,16 @@ function StudioLyricsEditorModal({
               type="button"
               className={styles.paneActionBtn}
               onClick={handleAttemptSave}
-              disabled={!canEdit}
+              disabled={!canEdit || isSaving}
               style={{
                 padding: '0.48rem 1.25rem',
                 fontWeight: 700,
                 background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
                 boxShadow: '0 2px 10px rgba(245, 158, 11, 0.35)',
+                opacity: isSaving ? 0.65 : 1,
               }}
             >
-              {isEdit ? 'Save Changes' : 'Save Song'}
+              {isSaving ? 'Saving…' : isEdit ? 'Save Changes' : 'Save Song'}
             </button>
             <button
               type="button"
@@ -1664,10 +1678,10 @@ export function LibraryView({
         payload.chart_ids = editLyricsChartIds;
       }
       try {
-        const saved = await api<{ revision: number; chart_id?: string | null; chart_ids?: string[] }>(`workspaces/${activeWorkspace.id}/charts/${updated.id}`, payload, 'PATCH');
-        updated.revision = saved.revision;
-        updated.chart_id = saved.chart_id ?? null;
-        updated.chart_ids = saved.chart_ids ?? (saved.chart_id ? [saved.chart_id] : []);
+        const saved = await api<{ revision?: number; chart_id?: string | null; chart_ids?: string[] } | null>(`workspaces/${activeWorkspace.id}/charts/${updated.id}`, payload, 'PATCH');
+        updated.revision = saved?.revision ?? updated.revision;
+        updated.chart_id = saved?.chart_id ?? updated.chart_id ?? null;
+        updated.chart_ids = saved?.chart_ids ?? (saved?.chart_id ? [saved.chart_id] : updated.chart_ids ?? []);
       } catch {
         showToast('Could not save lyrics and the chord chart link. Try again.');
         return;
@@ -1732,6 +1746,24 @@ export function LibraryView({
         ? activeFolder.id
         : (modeFolders[0]?.id || null);
 
+    if (hasDuplicateSongTitle(title, folderId, 'lyrics')) {
+      const existingTitles = songs
+        .filter((s) => !s.trashed_at && (s.mode || 'chords') === 'lyrics' && (s.folder_id || null) === (folderId || null))
+        .map((s) => s.title);
+      const copyName = getUniqueCopyName(title, existingTitles);
+      setDuplicateNamePrompt({
+        kind: 'file',
+        originalName: title,
+        copyName,
+        onConfirmCopy: (resolved) => createLyricsSongWithTitle(resolved, folderId),
+      });
+      return;
+    }
+
+    await createLyricsSongWithTitle(title, folderId);
+  }
+
+  async function createLyricsSongWithTitle(title: string, folderId: string | null) {
     const newSong: LibrarySong = {
       id: crypto.randomUUID(),
       folder_id: folderId,
@@ -1767,22 +1799,19 @@ export function LibraryView({
         payload.chart_ids = editLyricsChartIds;
       }
       try {
-        const saved = await api<{ revision: number; chart_id?: string | null; chart_ids?: string[] }>(`workspaces/${activeWorkspace.id}/charts`, payload, 'POST');
-        newSong.revision = saved.revision;
-        newSong.chart_id = saved.chart_id ?? null;
-        newSong.chart_ids = saved.chart_ids ?? (saved.chart_id ? [saved.chart_id] : []);
+        const saved = await api<{ revision?: number; chart_id?: string | null; chart_ids?: string[] } | null>(`workspaces/${activeWorkspace.id}/charts`, payload, 'POST');
+        newSong.revision = saved?.revision ?? newSong.revision;
+        newSong.chart_id = saved?.chart_id ?? newSong.chart_id ?? null;
+        newSong.chart_ids = saved?.chart_ids ?? (saved?.chart_id ? [saved.chart_id] : newSong.chart_ids ?? []);
       } catch {
         showToast('Could not save the new lyrics sheet. Try again.');
         return;
       }
     }
 
-    // Remove any existing duplicate in mode === 'lyrics' with the same title
     setSongs((prev) => [
       newSong,
-      ...prev.filter(
-        (s) => !(s.mode === 'lyrics' && s.title.toLowerCase().trim() === title.toLowerCase().trim())
-      ),
+      ...prev.filter((s) => s.id !== newSong.id),
     ]);
     if (onTrackRecentlyOpened) onTrackRecentlyOpened(newSong, 'lyrics');
     // Redirect to the view page of the newly created lyrics song; backing out moves to the folder
@@ -5182,27 +5211,19 @@ export function LibraryView({
                       </div>
                     </div>
 
-                    <div className={chordStyles.fullScreenBottomZoom} title="Adjust Lyrics Text Size">
-                      <button
-                        type="button"
-                        className={chordStyles.fullScreenToolBtn}
-                        onClick={() => setLyricsZoom((z) => Math.max(50, z - 10))}
-                        title="Zoom Out (−)"
-                        aria-label="Zoom Out"
-                      >
-                        −
-                      </button>
-                      <span className={chordStyles.fullScreenZoomVal}>{lyricsZoom}%</span>
-                      <button
-                        type="button"
-                        className={chordStyles.fullScreenToolBtn}
-                        onClick={() => setLyricsZoom((z) => Math.min(250, z + 10))}
-                        title="Zoom In (+)"
-                        aria-label="Zoom In"
-                      >
-                        +
-                      </button>
-                    </div>
+                    <DraggableZoomPill
+                      zoom={lyricsZoom}
+                      min={50}
+                      max={250}
+                      onZoomOut={() => setLyricsZoom((z) => Math.max(50, z - 10))}
+                      onZoomIn={() => setLyricsZoom((z) => Math.min(250, z + 10))}
+                      onReset={() => setLyricsZoom(100)}
+                      className={chordStyles.fullScreenBottomZoom}
+                      buttonClassName={chordStyles.fullScreenToolBtn}
+                      valueClassName={chordStyles.fullScreenZoomVal}
+                      storageKey="chordly_fullscreen_zoom_pos"
+                      title="Drag anywhere to move · Adjust Lyrics Text Size"
+                    />
                   </div>
                 )}
 
@@ -5488,6 +5509,22 @@ export function LibraryView({
 
 
                   </div>
+
+                  {(mode === 'lyrics' || viewingSong.mode === 'lyrics') && !lyricsFullScreen && (
+                    <DraggableZoomPill
+                      zoom={lyricsZoom}
+                      min={50}
+                      max={250}
+                      onZoomOut={() => setLyricsZoom((z) => Math.max(50, z - 10))}
+                      onZoomIn={() => setLyricsZoom((z) => Math.min(250, z + 10))}
+                      onReset={() => setLyricsZoom(100)}
+                      className={chordStyles.floatingZoomControls}
+                      buttonClassName={chordStyles.zoomBtn}
+                      valueClassName={chordStyles.zoomValue}
+                      storageKey="chordly_viewer_zoom_pos"
+                      title="Drag anywhere to move · Adjust Lyrics Text Size"
+                    />
+                  )}
                 </div>
               </>
             ) : activeFolder ? (

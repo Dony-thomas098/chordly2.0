@@ -1,6 +1,7 @@
 'use client';
 
 import { capitalizeName } from '../../shared/display-name';
+import { DraggableZoomPill } from '../../shared/draggable-zoom-pill';
 import React, { useState, useEffect, useRef } from 'react';
 import styles from './chord-editor.module.css';
 import { ParchmentSheet } from './parchment-sheet';
@@ -237,28 +238,20 @@ export function ChordViewer({
             fullScreen={true}
           />
         </div>
-        {/* Floating Zoom Controls: Left bottom of screen on desktop, does not affect chords sheet, hidden on phone/tablet */}
-        <div className={styles.fullScreenBottomZoom} title="Zoom Chords">
-          <button
-            type="button"
-            className={styles.fullScreenToolBtn}
-            onClick={() => setZoom((z) => Math.max(50, z - 10))}
-            title="Zoom Out"
-            aria-label="Zoom Out"
-          >
-            −
-          </button>
-          <span className={styles.fullScreenZoomVal}>{zoom}%</span>
-          <button
-            type="button"
-            className={styles.fullScreenToolBtn}
-            onClick={() => setZoom((z) => Math.min(180, z + 10))}
-            title="Zoom In"
-            aria-label="Zoom In"
-          >
-            +
-          </button>
-        </div>
+        {/* Floating Draggable Zoom Controls */}
+        <DraggableZoomPill
+          zoom={zoom}
+          min={50}
+          max={180}
+          onZoomOut={() => setZoom((z) => Math.max(50, z - 10))}
+          onZoomIn={() => setZoom((z) => Math.min(180, z + 10))}
+          onReset={() => setZoom(100)}
+          className={styles.fullScreenBottomZoom}
+          buttonClassName={styles.fullScreenToolBtn}
+          valueClassName={styles.fullScreenZoomVal}
+          storageKey="chordly_fullscreen_zoom_pos"
+          title="Drag anywhere to move · Zoom Chords"
+        />
       </div>
       </ChartDisplayProvider>
     );
@@ -766,26 +759,20 @@ export function ChordViewer({
       )}
 
 
-      {/* Floating Zoom Controls: Left bottom corner, does not disturb chord charts */}
-      <div className={styles.floatingZoomControls} title="Zoom Chart">
-        <button
-          type="button"
-          className={styles.zoomBtn}
-          onClick={() => setZoom((z) => Math.max(50, z - 10))}
-          aria-label="Zoom out"
-        >
-          −
-        </button>
-        <span className={styles.zoomValue}>{zoom}%</span>
-        <button
-          type="button"
-          className={styles.zoomBtn}
-          onClick={() => setZoom((z) => Math.min(150, z + 10))}
-          aria-label="Zoom in"
-        >
-          +
-        </button>
-      </div>
+      {/* Floating Draggable Zoom Controls */}
+      <DraggableZoomPill
+        zoom={zoom}
+        min={50}
+        max={150}
+        onZoomOut={() => setZoom((z) => Math.max(50, z - 10))}
+        onZoomIn={() => setZoom((z) => Math.min(150, z + 10))}
+        onReset={() => setZoom(100)}
+        className={styles.floatingZoomControls}
+        buttonClassName={styles.zoomBtn}
+        valueClassName={styles.zoomValue}
+        storageKey="chordly_viewer_zoom_pos"
+        title="Drag anywhere to move · Zoom Chart"
+      />
     </div>
     </ChartDisplayProvider>
   );
