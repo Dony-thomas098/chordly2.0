@@ -1049,6 +1049,30 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       setOpenedFromHomeCreate(savedNav.openedFromHomeCreate);
     }
 
+    // Instant-boot from cached session so folders, file counts, and setlists appear immediately on refresh
+    try {
+      const cachedRaw = localStorage.getItem('chordly_cached_session');
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw) as { account?: Account; workspaceId?: string };
+        if (cached?.account?.userId && Array.isArray(cached.account.workspaces) && cached.account.workspaces.length > 0) {
+          const cachedWs =
+            cached.account.workspaces.find((w) => w.id === cached.workspaceId) ||
+            cached.account.workspaces.find((w) => w.kind === 'personal') ||
+            cached.account.workspaces[0];
+          const cachedLanding = resolveLandingArea(cachedWs, effectiveMode);
+          setAccount(cached.account);
+          setActiveWorkspace(cachedWs);
+          setLibraryMode(cachedLanding.area);
+          setSongs(loadWorkspaceSongs(cached.account, cachedWs, cachedLanding.area));
+          setFolders(loadWorkspaceFolders(cached.account, cachedWs, cachedLanding.area));
+          setSetlists(loadWorkspaceSetlists(cached.account, cachedWs, cachedLanding.area));
+          setRecentlyOpenedChords(loadWorkspaceRecentlyOpened(cached.account, cachedWs, 'chords'));
+          setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(cached.account, cachedWs, 'lyrics'));
+          setLoading(false);
+        }
+      }
+    } catch {}
+
     loadAccount()
       .then(({ account: result, mockAuthEnabled: allowMock }) => {
         if (!active) return;
@@ -1066,6 +1090,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           }
         }
         if (!currentAcc) {
+          try {
+            localStorage.removeItem('chordly_cached_session');
+          } catch {}
           setAccount(null);
           return;
         }
@@ -1091,6 +1118,12 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         setActiveWorkspace(resolvedWs);
         const landing = resolveLandingArea(resolvedWs, effectiveMode);
         setLibraryMode(landing.area);
+        try {
+          localStorage.setItem(
+            'chordly_cached_session',
+            JSON.stringify({ account: currentAcc, workspaceId: resolvedWs.id })
+          );
+        } catch {}
 
         // Clean out test bands and legacy bulk items from localStorage if present
         try {
@@ -2400,6 +2433,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
 
   function handleSignOut() {
     const signingOutUserId = account?.userId;
+    try {
+      localStorage.removeItem('chordly_cached_session');
+    } catch {}
     void (async () => {
       try {
         await api('auth/logout', {});
