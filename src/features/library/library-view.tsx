@@ -2336,7 +2336,7 @@ export function LibraryView({
       if (folderName) {
         const parentId = activeFolder && activeFolder.id !== '__unfiled__' ? activeFolder.id : null;
         const newFolder: LibraryFolder = {
-          id: 'f-' + Date.now(),
+          id: crypto.randomUUID(),
           name: folderName,
           parent_id: parentId,
           themeId: DEFAULT_THEME_ID,
@@ -2412,7 +2412,7 @@ export function LibraryView({
     const songId =
       !isNew && existingSong && !existingSong.id.startsWith('new_')
         ? existingSong.id
-        : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+        : crypto.randomUUID();
 
     const baseRevision = isNew ? 1 : (existingSong?.revision || 1);
 
@@ -2540,7 +2540,7 @@ export function LibraryView({
     const sections = [createSection('Intro', 8, 0)];
 
     const newSong: LibrarySong = {
-      id: 'new_' + Date.now(),
+      id: crypto.randomUUID(),
       folder_id: targetFolderId,
       title,
       key,
@@ -3212,7 +3212,7 @@ export function LibraryView({
         : null;
 
     const newFolder: LibraryFolder = {
-      id: 'f-' + Date.now(),
+      id: crypto.randomUUID(),
       name,
       parent_id: parentId,
       themeId: selectedThemeInput || DEFAULT_THEME_ID,
@@ -3562,7 +3562,7 @@ export function LibraryView({
 
   function createSongWithTitle(title: string, folderId: string | null) {
     const newSong: LibrarySong = {
-      id: 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+      id: crypto.randomUUID(),
       folder_id: folderId,
       title,
       key: newSongKey,
