@@ -6,6 +6,17 @@ import { createPortal } from 'react-dom';
 import styles from './library.module.css';
 import { MobileBottomNav } from '../shared/mobile-bottom-nav';
 import { DraggableZoomPill } from '../shared/draggable-zoom-pill';
+
+function createUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 import { Sidebar } from '../shared/sidebar';
 import type {
   Workspace,
@@ -3854,7 +3865,23 @@ export function LibraryView({
         setFolders((prev) =>
           prev.map((f) => (f.id === targetFolderId ? { ...f, id: resolvedTargetFolderId } : f))
         );
-      } catch {}
+      } catch {
+        // Folder may already exist on the server (409 duplicate_folder_name); look up its real UUID
+        try {
+          const lib = await api<{ folders?: LibraryFolder[] }>(
+            `workspaces/${activeWorkspace.id}/${mode === 'lyrics' ? 'lyrics' : 'library'}`
+          );
+          const match = (lib?.folders || []).find(
+            (f) => f.name.toLowerCase().trim() === targetFolderObj.name.toLowerCase().trim() && isUuid(f.id)
+          );
+          if (match) {
+            resolvedTargetFolderId = match.id;
+            setFolders((prev) =>
+              prev.map((f) => (f.id === targetFolderId ? { ...f, id: match.id } : f))
+            );
+          }
+        } catch {}
+      }
     }
 
     const movingIds = [...selectedSongIds];
