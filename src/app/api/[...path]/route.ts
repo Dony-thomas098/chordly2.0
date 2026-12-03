@@ -2203,27 +2203,32 @@ function dispatch(request: Request, context: Context) {
     if (workspace && resource === 'charts' && subject === 'search' && path.length === 4 && method === 'GET') {
       const query = z.string().trim().min(1).max(200).parse(new URL(request.url).searchParams.get('q'));
       const result = await client.rpc('search_workspace_charts', { workspace, query });
-      if (result.error?.code !== 'PGRST202') return reply(checked(result));
-      checked(await client.from('workspaces').select('id').eq('id', workspace).maybeSingle());
-      const pattern = '%' + query.replace(/[\\%_]/g, '\\$&') + '%';
-      const [titles, folders] = await Promise.all([
-        client.from('charts').select('id,title,folder_id').eq('workspace_id', workspace)
-          .ilike('title', pattern).order('title').limit(50),
-        client.from('folders').select('id,name').eq('workspace_id', workspace).ilike('name', pattern),
-      ]);
-      const matches = checked(titles);
-      const folderIds = checked(folders).map((folder) => folder.id);
-      if (folderIds.length) {
-        matches.push(...checked(await client.from('charts').select('id,title,folder_id')
-          .eq('workspace_id', workspace).in('folder_id', folderIds).order('title').limit(50)));
+      if (!result.error && Array.isArray(result.data) && result.data.length > 0) {
+        return reply(result.data);
       }
-      const unique = [...new Map(matches.map((chart) => [chart.id, chart])).values()]
-        .sort((a, b) => a.title.localeCompare(b.title)).slice(0, 50);
-      const ids = [...new Set(unique.flatMap((chart) => chart.folder_id ? [chart.folder_id] : []))];
-      const names = ids.length ? checked(await client.from('folders').select('id,name')
-        .eq('workspace_id', workspace).in('id', ids)) : [];
-      return reply(unique.map(({ id, title, folder_id }) => ({
-        id, title, folder_name: names.find((folder) => folder.id === folder_id)?.name ?? 'Unfiled',
+      checked(await client.from('workspaces').select('id').eq('id', workspace).maybeSingle());
+      const [allChartsRes, allFoldersRes] = await Promise.all([
+        client.from('charts').select('id,title,folder_id').eq('workspace_id', workspace).is('trashed_at', null).order('title').limit(250),
+        client.from('folders').select('id,name').eq('workspace_id', workspace),
+      ]);
+      const allCharts = checked(allChartsRes);
+      const allFolders = checked(allFoldersRes);
+      const folderNameById = new Map(allFolders.map((f) => [f.id, f.name]));
+      const norm = (s: string) =>
+        s.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F\s]/g, ' ').replace(/h/g, '').replace(/(.)\1+/g, '$1').replace(/\s+/g, ' ').trim();
+      const qLower = query.toLowerCase();
+      const qNorm = norm(query);
+      const qTokens = qNorm.split(' ').filter(Boolean);
+      const matched = allCharts.filter((c) => {
+        const tLower = c.title.toLowerCase();
+        const fLower = (c.folder_id ? folderNameById.get(c.folder_id) || '' : '').toLowerCase();
+        if (tLower.includes(qLower) || fLower.includes(qLower)) return true;
+        const tNorm = norm(c.title);
+        if (qNorm && tNorm.includes(qNorm)) return true;
+        return qTokens.length > 0 && qTokens.every((tok) => tNorm.includes(tok));
+      }).slice(0, 50);
+      return reply(matched.map(({ id, title, folder_id }) => ({
+        id, title, folder_name: folder_id ? (folderNameById.get(folder_id) ?? 'Unfiled') : 'Unfiled',
       })));
     }
     if (workspace && resource === 'live' && subject === 'presence' && path.length === 4 && method === 'POST') {

@@ -397,12 +397,53 @@ function StudioLyricsEditorModal({
     const q = linkQuery.trim();
     if (!q) { setLinkMatches([]); return; }
     let active = true;
+    const norm = (s: string) =>
+      s.toLowerCase().replace(/[^a-z0-9\u0D00-\u0D7F\s]/g, ' ').replace(/h/g, '').replace(/(.)\1+/g, '$1').replace(/\s+/g, ' ').trim();
+    const getLocalChordMatches = () => {
+      try {
+        const qLower = q.toLowerCase();
+        const qNorm = norm(q);
+        const qTokens = qNorm.split(' ').filter(Boolean);
+        const found: { id: string; title: string; folder_name: string }[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (!k || !k.includes(`_${workspaceId}_chords_songs`)) continue;
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const list = JSON.parse(raw);
+          if (!Array.isArray(list)) continue;
+          for (const c of list) {
+            if (!c?.id || !c?.title || c.trashed_at || c.mode === 'lyrics') continue;
+            const tLower = String(c.title).toLowerCase();
+            const tNorm = norm(String(c.title));
+            if (tLower.includes(qLower) || (qNorm && tNorm.includes(qNorm)) || (qTokens.length > 0 && qTokens.every((t) => tNorm.includes(t)))) {
+              found.push({ id: c.id, title: c.title, folder_name: 'Cached Chart' });
+            }
+          }
+        }
+        return found;
+      } catch {
+        return [];
+      }
+    };
     const timer = setTimeout(() => {
       api<{ id: string; title: string; folder_name: string }[]>(
         `workspaces/${workspaceId}/charts/search?q=${encodeURIComponent(q)}`
       )
-        .then((res) => { if (active && Array.isArray(res)) setLinkMatches(res); })
-        .catch(() => { if (active) setLinkMatches([]); });
+        .then((res) => {
+          if (!active) return;
+          const serverList = Array.isArray(res) ? res : [];
+          const localList = getLocalChordMatches();
+          const mergedMap = new Map<string, { id: string; title: string; folder_name: string }>();
+          for (const item of serverList) mergedMap.set(item.id, item);
+          for (const item of localList) {
+            if (!mergedMap.has(item.id)) mergedMap.set(item.id, item);
+          }
+          setLinkMatches(Array.from(mergedMap.values()));
+        })
+        .catch(() => {
+          if (active) setLinkMatches(getLocalChordMatches());
+        });
     }, 220);
     return () => { active = false; clearTimeout(timer); };
   }, [canLinkChart, linkQuery, workspaceId, api]);
@@ -921,35 +962,41 @@ function StudioLyricsEditorModal({
                 className={styles.lyricsEditorTitleInput}
                 style={{ fontSize: '0.84rem' }}
               />
-              {linkMatches.filter((m) => !effectiveLinkedIds.includes(m.id)).length > 0 && (
+              {linkQuery.trim().length > 0 && (
                 <div style={{
                   position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 120,
                   background: '#1a1727', border: '1px solid rgba(212,175,55,0.35)',
                   borderRadius: '8px', marginTop: '0.25rem', maxHeight: '11rem', overflowY: 'auto',
                   boxShadow: '0 8px 24px rgba(0,0,0,0.65)',
                 }}>
-                  {linkMatches
-                    .filter((m) => !effectiveLinkedIds.includes(m.id))
-                    .map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => {
-                          updateLinkedIds([...effectiveLinkedIds, m.id]);
-                          setLinkedTitles((prev) => ({ ...prev, [m.id]: m.title }));
-                          setLinkQuery('');
-                          setLinkMatches([]);
-                        }}
-                        style={{
-                          display: 'block', width: '100%', textAlign: 'left', padding: '0.45rem 0.7rem',
-                          background: 'none', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.06)',
-                          color: '#e8e3f8', fontSize: '0.82rem', cursor: 'pointer',
-                        }}
-                      >
-                        <div style={{ fontWeight: 600 }}>{m.title}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#8a85a0' }}>{m.folder_name}</div>
-                      </button>
-                    ))}
+                  {linkMatches.filter((m) => !effectiveLinkedIds.includes(m.id)).length === 0 ? (
+                    <div style={{ padding: '0.55rem 0.7rem', color: '#b8b2cc', fontSize: '0.8rem' }}>
+                      No matching chord charts found in this workspace.
+                    </div>
+                  ) : (
+                    linkMatches
+                      .filter((m) => !effectiveLinkedIds.includes(m.id))
+                      .map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            updateLinkedIds([...effectiveLinkedIds, m.id]);
+                            setLinkedTitles((prev) => ({ ...prev, [m.id]: m.title }));
+                            setLinkQuery('');
+                            setLinkMatches([]);
+                          }}
+                          style={{
+                            display: 'block', width: '100%', textAlign: 'left', padding: '0.45rem 0.7rem',
+                            background: 'none', border: 'none', borderBottom: '1px solid rgba(255,255,255,0.06)',
+                            color: '#e8e3f8', fontSize: '0.82rem', cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600 }}>{m.title}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#8a85a0' }}>{m.folder_name}</div>
+                        </button>
+                      ))
+                  )}
                 </div>
               )}
             </div>
