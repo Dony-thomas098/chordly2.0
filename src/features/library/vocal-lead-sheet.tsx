@@ -120,9 +120,10 @@ export function VocalLeadSheet({
       className={className}
       data-contrast={contrast}
       style={{
+        ['--lyrics-zoom' as any]: zoom / 100,
         background: theme.background,
         color: theme.color,
-        fontSize: zoom !== 100 ? `calc(clamp(1rem, 2vw, 1.15rem) * ${zoom / 100})` : undefined,
+        fontSize: `calc(clamp(1rem, 2vw, 1.15rem) * ${zoom / 100})`,
         padding: contrast === 'parchment' ? undefined : '1.25rem 1.5rem',
         borderRadius: contrast === 'parchment' ? undefined : '12px',
         transition: 'background-color 150ms ease, color 150ms ease',
@@ -148,13 +149,13 @@ export function VocalLeadSheet({
                 background: tagStyle?.bg || theme.badgeBg,
                 color: tagStyle?.color || theme.badgeColor,
                 border: `1px dashed ${tagStyle?.border || theme.badgeBorder}`,
-                fontSize: '0.76rem',
+                fontSize: '0.76em',
                 fontWeight: 700,
                 textTransform: 'uppercase',
                 letterSpacing: '0.05em',
               }}
             >
-              <span style={{ fontSize: '0.85rem' }}>🎸</span>
+              <span style={{ fontSize: '0.85em' }}>🎸</span>
               <span>{section.tag} · Instrumental</span>
             </div>
           );
