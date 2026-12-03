@@ -165,7 +165,7 @@ export function ManageBandModal({
     const interval = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      loadRequestsData();
+      loadRequestsData(true);
     }, 2500);
     return () => clearInterval(interval);
   }, [isOpen, activeTab, workspace.id, isAdmin]);
@@ -204,15 +204,18 @@ export function ManageBandModal({
     }
   }
 
-  async function loadRequestsData() {
-    setLoadingRequests(true);
+  async function loadRequestsData(silent = false) {
+    if (!silent) setLoadingRequests(true);
     try {
       const data = await api<JoinRequest[]>(`workspaces/${workspace.id}/requests`);
-      setRequests(Array.isArray(data) ? data : []);
+      const pending = Array.isArray(data)
+        ? data.filter((r) => !r.state || r.state === 'pending')
+        : [];
+      setRequests(pending);
     } catch {
-      setRequests([]);
+      if (!silent) setRequests([]);
     } finally {
-      setLoadingRequests(false);
+      if (!silent) setLoadingRequests(false);
     }
   }
 
@@ -478,7 +481,7 @@ export function ManageBandModal({
           expiresInDays: inviteExpiryDays,
           autoJoin: inviteAutoJoin,
           bandName: workspace.name,
-          membershipPolicy: workspace.membershipPolicy || (inviteAutoJoin ? 'auto_join' : 'approval'),
+          membershipPolicy: inviteAutoJoin ? 'auto_join' : 'approval',
           organization: workspace.organization,
           description: workspace.description,
         },
@@ -626,15 +629,23 @@ export function ManageBandModal({
                 <span
                   className={styles.roleBadge}
                   style={{
-                    background: isOwner ? 'rgba(245, 158, 11, 0.2)' : 'rgba(59, 130, 246, 0.2)',
-                    color: isOwner ? 'var(--nb-accent-text)' : '#60a5fa',
+                    background: isOwner
+                      ? 'rgba(245, 158, 11, 0.2)'
+                      : isAdmin
+                        ? 'rgba(59, 130, 246, 0.2)'
+                        : 'rgba(16, 185, 129, 0.16)',
+                    color: isOwner
+                      ? 'var(--nb-accent-text)'
+                      : isAdmin
+                        ? '#60a5fa'
+                        : '#34d399',
                   }}
                 >
-                  {isOwner ? 'Owner' : 'Admin'}
+                  {isOwner ? 'Owner' : isAdmin ? 'Admin' : (workspace.member_role || 'Member').replace(/^./, (c) => c.toUpperCase())}
                 </span>
               </div>
               <div className={styles.subtitle}>
-                Band Members, Access Permissions & Invitations
+                {isAdmin ? 'Band Members, Access Permissions & Invitations' : 'Band Members & Roles'}
               </div>
             </div>
           </div>
@@ -652,8 +663,12 @@ export function ManageBandModal({
         <div className={styles.tabBar}>
           {[
             { id: 'members', label: 'Members', shortLabel: 'Members', icon: '👥', badge: members.length },
-            { id: 'requests', label: 'Join Requests', shortLabel: 'Requests', icon: '📩', badge: requests.length },
-            { id: 'invitations', label: 'Invitations', shortLabel: 'Invites', icon: '🎟️' },
+            ...(isAdmin
+              ? [
+                  { id: 'requests', label: 'Join Requests', shortLabel: 'Requests', icon: '📩', badge: requests.length },
+                  { id: 'invitations', label: 'Invitations', shortLabel: 'Invites', icon: '🎟️' },
+                ]
+              : []),
             { id: 'settings', label: 'Band Settings', shortLabel: 'Settings', icon: '⚙️' },
           ].map((tab) => {
             const active = activeTab === tab.id;

@@ -60,9 +60,13 @@ function emitNetworkStatus(degraded: boolean) {
 }
 
 export async function api<T>(path: string, input?: object, method: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    emitNetworkStatus(true);
+    throw new Error('Offline');
+  }
   const isGet = method !== 'DELETE' && input === undefined;
-  const maxAttempts = isGet ? 3 : 1;
-  const timeoutMs = 10000;
+  const maxAttempts = isGet ? 2 : 1;
+  const timeoutMs = 5000;
 
   let lastError: unknown;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -86,7 +90,7 @@ export async function api<T>(path: string, input?: object, method: 'POST' | 'PAT
         const result = await response.json().catch(() => null);
         if (isGet && response.status >= 500 && attempt < maxAttempts - 1) {
           emitNetworkStatus(true);
-          await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+          await new Promise((r) => setTimeout(r, 250));
           continue;
         }
         throw new RequestError(response.status, result?.error?.code);
@@ -101,7 +105,7 @@ export async function api<T>(path: string, input?: object, method: 'POST' | 'PAT
       }
       emitNetworkStatus(true);
       if (attempt < maxAttempts - 1) {
-        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+        await new Promise((r) => setTimeout(r, 250));
         continue;
       }
     }
@@ -130,7 +134,17 @@ export const DEMO_ACCOUNT: Account = {
 
 export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean }> {
   try {
-    const res = await api<{
+    const isReturningUser =
+      typeof window !== 'undefined' &&
+      (() => {
+        try {
+          return localStorage.getItem('chordly_returning_user') === '1';
+        } catch {
+          return false;
+        }
+      })();
+
+    type MeResponse = {
       email: string | null;
       profile: {
         id: string;
@@ -146,13 +160,20 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       } | null;
       guest?: boolean;
       mockAuthEnabled?: boolean;
-    }>('me');
+    };
+
+    const [res, prefetchedWorkspaces] = await Promise.all([
+      api<MeResponse>('me'),
+      isReturningUser ? api<Workspace[]>('workspaces').catch(() => null) : Promise.resolve(null),
+    ]);
     const mockAuthEnabled = Boolean(res?.mockAuthEnabled);
     if (!res || !res.profile || !res.email) return { account: null, mockAuthEnabled };
-    let workspaces: Workspace[] = [];
-    try {
-      workspaces = await api<Workspace[]>('workspaces');
-    } catch {}
+    let workspaces: Workspace[] = prefetchedWorkspaces ?? [];
+    if (!prefetchedWorkspaces) {
+      try {
+        workspaces = await api<Workspace[]>('workspaces');
+      } catch {}
+    }
 
     let dismissed = new Set<string>();
     if (typeof window !== 'undefined') {

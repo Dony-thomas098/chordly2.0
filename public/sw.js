@@ -1,5 +1,5 @@
-const CACHE_NAME = 'chordly-studio-v4';
-const NAV_TIMEOUT_MS = 4000;
+const CACHE_NAME = 'chordly-studio-v5';
+const NAV_TIMEOUT_MS = 2500;
 const PRECACHE_ROUTES = ['/', '/library', '/favorites', '/bookmarks', '/tools'];
 
 self.addEventListener('install', (event) => {
