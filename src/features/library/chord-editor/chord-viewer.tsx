@@ -207,6 +207,30 @@ export function ChordViewer({
     }
   }, [isFullScreen, backToSetlist, onBackToSetlist]);
 
+  function handleDownloadJson() {
+    const filename = (chart.title || 'chart')
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-')
+      .slice(0, 100) || 'chart';
+    const payload = {
+      schemaVersion: 1,
+      title: chart.title,
+      key: displayedConcertKey || chart.key || '',
+      bpm: chart.bpm || '',
+      timeSignature: chart.timeSignature || '4/4',
+      chartType: 'chords' as const,
+      sections: chart.sections,
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${filename}.chart.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   // Full screen view
   if (isFullScreen) {
     return (
@@ -528,6 +552,15 @@ export function ChordViewer({
             <button
               type="button"
               className={styles.fitBtn}
+              onClick={handleDownloadJson}
+              title="Download chart as JSON file"
+            >
+              ⬇ JSON
+            </button>
+
+            <button
+              type="button"
+              className={styles.fitBtn}
               onClick={() => setIsFullScreen(true)}
               title="Full Screen Viewer"
             >
@@ -667,6 +700,18 @@ export function ChordViewer({
                       <span>Offline</span>
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    className={styles.mobileMoreMenuItem}
+                    onClick={() => {
+                      setShowViewerMoreMenu(false);
+                      handleDownloadJson();
+                    }}
+                  >
+                    <span>⬇</span>
+                    <span>Download JSON</span>
+                  </button>
 
                   <button
                     type="button"
