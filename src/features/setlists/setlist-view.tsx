@@ -1722,10 +1722,10 @@ export function SetlistView({
                           </span>
                         </div>
 
-                        {(song.key || song.content?.key || (song as any).musical_key) && (
+                        {mode !== 'lyrics' && song.mode !== 'lyrics' && (song.key || song.content?.key || (song as any).musical_key) && (
                           <span className={styles.keyCapsule}>{song.key || song.content?.key || (song as any).musical_key}</span>
                         )}
-                        {(song.bpm || song.content?.bpm) && (
+                        {mode !== 'lyrics' && song.mode !== 'lyrics' && (song.bpm || song.content?.bpm) && (
                           <span className={styles.bpmCapsule}>{song.bpm || song.content?.bpm}</span>
                         )}
 
