@@ -476,7 +476,6 @@ export function ParchmentSheet({
         style={{
           '--badge-col-width': `${effectiveBadgeWidth}px`,
           '--chord-zoom': `${zoom / 100}`,
-          zoom: zoom !== 100 ? `${zoom / 100}` : undefined,
         } as React.CSSProperties}
       >
         {chart.sections.map((section, sIdx) => {

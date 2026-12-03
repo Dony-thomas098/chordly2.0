@@ -3436,12 +3436,21 @@
   box-sizing: border-box !important;
 }
 
+.fullScreenWrapper .barCell {
+  height: calc(clamp(30px, 3.6vw, 46px) * var(--chord-zoom, 1)) !important;
+}
+
 .fullScreenWrapper .chordSymbolRoot,
 .viewerParchmentWrapper .chordSymbolRoot,
 .fullScreenWrapper .lineTextContent,
 .viewerParchmentWrapper .lineTextContent {
   font-size: clamp(0.78rem, 2.2vw, 1.7rem) !important;
   line-height: 1.15 !important;
+}
+
+.fullScreenWrapper .chordSymbolRoot,
+.fullScreenWrapper .lineTextContent {
+  font-size: calc(clamp(0.78rem, 2.2vw, 1.7rem) * var(--chord-zoom, 1)) !important;
 }
 
 .fullScreenWrapper .chordSymbolRoot,
@@ -3457,6 +3466,11 @@
   font-size: clamp(0.78rem, 2.2vw, 1.7rem) !important;
   margin: 0 clamp(3px, 0.5vw, 6px) !important;
   flex-shrink: 0 !important;
+}
+
+.fullScreenWrapper .lineStartSeparator,
+.fullScreenWrapper .barSeparatorSymbol {
+  font-size: calc(clamp(0.78rem, 2.2vw, 1.7rem) * var(--chord-zoom, 1)) !important;
 }
 
 .fullScreenWrapper .lineStartSeparator,
@@ -3783,6 +3797,11 @@
   }
 
   .fullScreenWrapper .chordSymbolRoot,
+  .fullScreenWrapper .lineTextContent {
+    font-size: calc(clamp(0.64rem, 2vw, 1.15rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .fullScreenWrapper .chordSymbolRoot,
   .viewerParchmentWrapper .chordSymbolRoot,
   .chordSymbolRoot {
     white-space: nowrap !important;
@@ -3802,6 +3821,11 @@
     flex-shrink: 0 !important;
     position: relative !important;
     z-index: 2 !important;
+  }
+
+  .fullScreenWrapper .lineStartSeparator,
+  .fullScreenWrapper .barSeparatorSymbol {
+    font-size: calc(clamp(0.64rem, 2vw, 1.15rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .lineStartSeparator,
@@ -4170,11 +4194,11 @@
   }
 
   .fullScreenWrapper .lineTextContent {
-    font-size: clamp(1.25rem, 2.4vw, 1.85rem) !important;
+    font-size: calc(clamp(1.25rem, 2.4vw, 1.85rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .chordSymbolRoot {
-    font-size: clamp(1.25rem, 2.4vw, 1.85rem) !important;
+    font-size: calc(clamp(1.25rem, 2.4vw, 1.85rem) * var(--chord-zoom, 1)) !important;
     font-weight: 550 !important;
   }
 
@@ -4330,9 +4354,11 @@
 
 /* Full Screen Floating Zoom Controls (Left Bottom corner, doesn't disturb chords sheet) */
 .fullScreenBottomZoom {
-  position: fixed;
-  bottom: clamp(0.75rem, 2vw, 1.5rem);
-  left: clamp(0.75rem, 2vw, 1.5rem);
+  position: fixed !important;
+  top: auto !important;
+  bottom: clamp(0.75rem, 2vw, 1.5rem) !important;
+  left: clamp(0.75rem, 2vw, 1.5rem) !important;
+  right: auto !important;
   display: flex;
   align-items: center;
   gap: 0.35rem;
