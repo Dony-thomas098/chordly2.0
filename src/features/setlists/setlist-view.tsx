@@ -277,7 +277,7 @@ export function SetlistView({
             position: i + 1,
             songId,
             title: song?.title || `Song ${i + 1}`,
-            folderLabel: song?.folder_id ? folderMap.get(song.folder_id) || 'Folder' : 'Library Root',
+            folderLabel: song?.folder_id ? folderMap.get(song.folder_id) || 'Folder' : 'Unfiled',
             available: isAvail,
             song: song || undefined,
             keyOverride: targetSetlist.songOverrides?.[songId]?.key,
@@ -1332,7 +1332,7 @@ export function SetlistView({
                                 {capitalizeName(song.title)}
                               </span>
                               <span className={styles.rowFolderName}>
-                                {folder ? folder.name : 'Library Root'}
+                                {folder ? folder.name : 'Unfiled'}
                               </span>
                             </div>
 
@@ -1693,7 +1693,7 @@ export function SetlistView({
                   aria-label="Filter by folder"
                 >
                   <option value="all">All Folders</option>
-                  <option value="root">Library Root</option>
+                  <option value="root">Unfiled</option>
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
@@ -1731,7 +1731,7 @@ export function SetlistView({
                         <div className={styles.pickerSongInfo}>
                           <span className={styles.pickerSongTitle}>{capitalizeName(song.title)}</span>
                           <span className={styles.pickerSongFolder}>
-                            {folder ? folder.name : 'Library Root'}
+                            {folder ? folder.name : 'Unfiled'}
                           </span>
                         </div>
 
