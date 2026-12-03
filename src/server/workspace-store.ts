@@ -803,7 +803,14 @@ export function upsertWorkspaceFolder(
         f.name.trim().toLowerCase() === normalized
     );
     if (duplicate) {
-      throw new DuplicateFolderNameError(candidateName);
+      if (isUuidWorkspace && !UUID_REGEX.test(duplicate.id)) {
+        data.folders = data.folders.filter((f) => f.id !== duplicate.id);
+        for (const c of data.charts) {
+          if (c.folder_id === duplicate.id) c.folder_id = targetId;
+        }
+      } else {
+        throw new DuplicateFolderNameError(candidateName);
+      }
     }
   }
 

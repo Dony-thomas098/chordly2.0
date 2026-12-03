@@ -6,17 +6,6 @@ import { createPortal } from 'react-dom';
 import styles from './library.module.css';
 import { MobileBottomNav } from '../shared/mobile-bottom-nav';
 import { DraggableZoomPill } from '../shared/draggable-zoom-pill';
-
-function createUuid(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
 import { Sidebar } from '../shared/sidebar';
 import type {
   Workspace,
@@ -3933,7 +3922,30 @@ export function LibraryView({
                 );
               }
             })
-            .catch(() => {});
+            .catch(async () => {
+              if (isUuid(activeWorkspace.id) && targetFolderObj) {
+                try {
+                  const ensuredId = isUuid(resolvedTargetFolderId) ? resolvedTargetFolderId : crypto.randomUUID();
+                  await api(`workspaces/${activeWorkspace.id}/folders`, {
+                    id: ensuredId,
+                    name: targetFolderObj.name,
+                    parentId: targetFolderObj.parent_id && isUuid(targetFolderObj.parent_id) ? targetFolderObj.parent_id : null,
+                    themeId: targetFolderObj.themeId,
+                    mode: targetFolderObj.mode || mode,
+                  }, 'POST').catch(() => {});
+                  const retried = await api<{ revision?: number }>(`workspaces/${activeWorkspace.id}/charts/${sId}`, {
+                    title: s.title,
+                    folderId: ensuredId,
+                    mode: songMode,
+                  }, 'PATCH');
+                  if (retried?.revision) {
+                    setSongs((prev) =>
+                      prev.map((item) => (item.id === sId ? { ...item, folder_id: ensuredId, revision: retried.revision! } : item))
+                    );
+                  }
+                } catch {}
+              }
+            });
         }
       }
     }
