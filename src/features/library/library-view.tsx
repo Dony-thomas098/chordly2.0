@@ -3777,20 +3777,85 @@ export function LibraryView({
     }
   }
 
-  function handleBatchMove(targetFolderId: string) {
+  async function handleBatchMove(targetFolderId: string) {
+    const isUuid = (val?: string | null) =>
+      Boolean(val && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val));
+    let resolvedTargetFolderId = targetFolderId;
+    const targetFolderObj = folders.find((f) => f.id === targetFolderId);
+
+    if (activeWorkspace?.id && isUuid(activeWorkspace.id) && targetFolderObj && !isUuid(targetFolderId)) {
+      const migratedFolderId = crypto.randomUUID();
+      try {
+        const createdFolder = await api<{ id?: string }>(`workspaces/${activeWorkspace.id}/folders`, {
+          id: migratedFolderId,
+          name: targetFolderObj.name,
+          parentId: targetFolderObj.parent_id && isUuid(targetFolderObj.parent_id) ? targetFolderObj.parent_id : null,
+          themeId: targetFolderObj.themeId,
+          mode: targetFolderObj.mode || mode,
+        }, 'POST');
+        resolvedTargetFolderId = createdFolder?.id || migratedFolderId;
+        setFolders((prev) =>
+          prev.map((f) => (f.id === targetFolderId ? { ...f, id: resolvedTargetFolderId } : f))
+        );
+      } catch {}
+    }
+
+    const movingIds = [...selectedSongIds];
+    setSongs((prev) =>
+      prev.map((s) =>
+        movingIds.includes(s.id)
+          ? { ...s, folder_id: resolvedTargetFolderId, revision: (s.revision || 1) + 1 }
+          : s
+      )
+    );
+
     if (activeWorkspace?.id) {
-      for (const sId of selectedSongIds) {
+      for (const sId of movingIds) {
         const s = songs.find((x) => x.id === sId);
-        if (s) {
-          void api(`workspaces/${activeWorkspace.id}/charts/${sId}`, { title: s.title, folderId: targetFolderId }, 'PATCH').catch(() => {});
+        if (!s) continue;
+        const songMode = s.mode || mode;
+        if (isUuid(activeWorkspace.id) && !isUuid(sId)) {
+          const migratedSongId = crypto.randomUUID();
+          void api<{ id?: string; revision?: number }>(`workspaces/${activeWorkspace.id}/charts`, {
+            id: migratedSongId,
+            title: s.title,
+            folderId: resolvedTargetFolderId,
+            content: s.content,
+            key: s.key,
+            bpm: s.bpm,
+            mode: songMode,
+            revision: 1,
+            lyrics: s.lyrics,
+          }, 'POST')
+            .then((saved) => {
+              const finalId = saved?.id || migratedSongId;
+              setSongs((prev) =>
+                prev.map((item) =>
+                  item.id === sId ? { ...item, id: finalId, folder_id: resolvedTargetFolderId, revision: saved?.revision ?? 1 } : item
+                )
+              );
+            })
+            .catch(() => {});
+        } else {
+          void api<{ revision?: number }>(`workspaces/${activeWorkspace.id}/charts/${sId}`, {
+            title: s.title,
+            folderId: resolvedTargetFolderId,
+            mode: songMode,
+          }, 'PATCH')
+            .then((saved) => {
+              if (saved?.revision) {
+                setSongs((prev) =>
+                  prev.map((item) => (item.id === sId ? { ...item, revision: saved.revision! } : item))
+                );
+              }
+            })
+            .catch(() => {});
         }
       }
     }
-    setSongs((prev) =>
-      prev.map((s) => (selectedSongIds.includes(s.id) ? { ...s, folder_id: targetFolderId } : s))
-    );
-    const target = folders.find((f) => f.id === targetFolderId)?.name || 'Folder';
-    showToast(`Moved ${selectedSongIds.length} songs to ${target}`);
+
+    const target = targetFolderObj?.name || 'Folder';
+    showToast(`Moved ${movingIds.length} songs to ${target}`);
     setSelectedSongIds([]);
     setIsMultiSelectMode(false);
     setModalType(null);
