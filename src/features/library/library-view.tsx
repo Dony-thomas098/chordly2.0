@@ -1939,10 +1939,49 @@ export function LibraryView({
     }
   }, [propOpenedFromRecent]);
 
+  const prevNavDepthRef = useRef<number>(-1);
+
+  // Sync internal library view state when browser Back/Forward (`popstate`) navigates between sub-pages
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      if (window.history.state?.chordlyEditorGuard) return;
+      const params = new URLSearchParams(window.location.search);
+      const view = params.get('view');
+      if (view && view !== 'library') return;
+      const folderParam = params.get('folder');
+      const songParam = params.get('song');
+      const editParam = params.get('edit');
+      const actionParam = params.get('action');
+
+      if (!editParam && actionParam !== 'newSong') {
+        setEditingSong(null);
+      }
+      if (!songParam) {
+        lastLoadedInitialSongRef.current = null;
+        setViewingSong(null);
+        setOpenSongTabs([]);
+      }
+      if (folderParam) {
+        setSelectedFolderId(folderParam);
+        setMobileScreen('contents');
+        prevNavDepthRef.current = songParam ? 2 : 1;
+      } else {
+        setMobileScreen('gallery');
+        prevNavDepthRef.current = songParam ? 2 : 0;
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   // Synchronize internal navigation state to localStorage and address bar
   useEffect(() => {
     const isInsideFolder = mobileScreen === 'contents';
     const effectiveFolderId = isInsideFolder ? selectedFolderId : null;
+    const nextDepth = editingSong ? 3 : viewingSong ? 2 : isInsideFolder ? 1 : 0;
+    const shouldPush = prevNavDepthRef.current !== -1 && nextDepth > prevNavDepthRef.current;
+    prevNavDepthRef.current = nextDepth;
 
     if (editingSong) {
       saveNavState({
@@ -1959,7 +1998,7 @@ export function LibraryView({
         openedFromRecent: isFromRecent,
         openedFromSetlist: isOpenedFromSetlist,
         openedFromHomeCreate: homeCreateOrigin,
-      });
+      }, { push: shouldPush });
     } else if (viewingSong) {
       saveNavState({
         screen: 'library',
@@ -1975,7 +2014,7 @@ export function LibraryView({
         openedFromRecent: isFromRecent,
         openedFromSetlist: isOpenedFromSetlist,
         openedFromHomeCreate: null,
-      });
+      }, { push: shouldPush });
     } else {
       saveNavState({
         screen: 'library',
@@ -1991,7 +2030,7 @@ export function LibraryView({
         openedFromRecent: false,
         openedFromSetlist: false,
         openedFromHomeCreate: (modalType === 'newSong' || modalType === 'newFolder') ? homeCreateOrigin : null,
-      });
+      }, { push: shouldPush });
     }
   }, [selectedFolderId, viewingSong, editingSong, mobileScreen, showTrash, mode, modalType, isFromRecent, isOpenedFromSetlist, homeCreateOrigin]);
 

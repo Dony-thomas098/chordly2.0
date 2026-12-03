@@ -14,6 +14,7 @@ import {
   type ChartBar,
   type BarSeparator,
   SECTION_PALETTE,
+  pickNextSectionColor,
   TIME_SIGNATURES,
   CHROMATIC_SHARP,
   getBeatsPerBar,
@@ -185,6 +186,29 @@ export function ChordEditor({
   });
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [showColorDropdown, setShowColorDropdown] = useState(false);
+  const [showSubsectionColorDropdown, setShowSubsectionColorDropdown] = useState(false);
+
+  useEffect(() => {
+    if (!showColorDropdown && !showSubsectionColorDropdown) return;
+    function handleOutsidePointer(e: PointerEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('[data-color-picker-container="true"]')) return;
+      setShowColorDropdown(false);
+      setShowSubsectionColorDropdown(false);
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setShowColorDropdown(false);
+        setShowSubsectionColorDropdown(false);
+      }
+    }
+    document.addEventListener('pointerdown', handleOutsidePointer, true);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointer, true);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [showColorDropdown, showSubsectionColorDropdown]);
   const [mobileLineBarsChoice, setMobileLineBarsChoice] = useState<8 | 4 | 2>(8);
   const [isMobile, setIsMobile] = useState(false);
   const [showMobileMoreMenu, setShowMobileMoreMenu] = useState(false);
@@ -307,6 +331,8 @@ export function ChordEditor({
     }
   }, [chart, initialChart, historyIndex, saveStatus]);
 
+  const editorGuardActiveRef = useRef(false);
+
   // Prevent accidental tab closing or refresh when unsaved changes exist
   useEffect(() => {
     function handleBeforeUnload(e: BeforeUnloadEvent) {
@@ -319,6 +345,27 @@ export function ChordEditor({
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [saveStatus, isDirty, readOnly]);
+
+  // Intercept browser/hardware Back button in edit mode to show the confirmation dialog
+  useEffect(() => {
+    if (typeof window === 'undefined' || readOnly) return;
+    if (!editorGuardActiveRef.current) {
+      window.history.pushState({ chordlyEditorGuard: true }, '', window.location.href);
+      editorGuardActiveRef.current = true;
+    }
+
+    function handleEditorPopState(e: PopStateEvent) {
+      if (!editorGuardActiveRef.current) return;
+      e.stopImmediatePropagation();
+      window.history.pushState({ chordlyEditorGuard: true }, '', window.location.href);
+      setUnsavedConfirmModalOpen(true);
+    }
+
+    window.addEventListener('popstate', handleEditorPopState, true);
+    return () => {
+      window.removeEventListener('popstate', handleEditorPopState, true);
+    };
+  }, [readOnly]);
 
   function handleRevertToOriginal() {
     setHistory([initialChart]);
@@ -1508,6 +1555,7 @@ export function ChordEditor({
     if (readOnly) return;
     const count: 8 | 4 = typeof barCount === 'number' ? barCount : 8;
     const newSec = createSection(`Section ${chart.sections.length + 1}`, count, chart.sections.length);
+    newSec.color = pickNextSectionColor(chart.sections);
     const secIdx = selectedBar?.sectionId
       ? chart.sections.findIndex((s) => s.id === selectedBar.sectionId)
       : -1;
@@ -1557,7 +1605,7 @@ export function ChordEditor({
     const newSection: ChartSection = {
       id: generateId(),
       name: `Section ${chart.sections.length + 1}`,
-      color: SECTION_PALETTE[(index + 1) % SECTION_PALETTE.length],
+      color: pickNextSectionColor(chart.sections),
       lines: section.lines.slice(lineIndex),
     };
     const sections = [...chart.sections];
@@ -1681,6 +1729,19 @@ export function ChordEditor({
     const nextSections = chart.sections.map((s) => (s.id === activeSection.id ? { ...s, color } : s));
     updateChart({ ...chart, sections: nextSections });
     setShowColorDropdown(false);
+  }
+
+  function handleSubsectionColorChange(color?: string) {
+    if (!activeSection || !activeLine || readOnly) return;
+    const nextSections = chart.sections.map((s) => {
+      if (s.id !== activeSection.id) return s;
+      return {
+        ...s,
+        lines: s.lines.map((l) => (l.id === activeLine.id ? { ...l, subsectionColor: color } : l)),
+      };
+    });
+    updateChart({ ...chart, sections: nextSections });
+    setShowSubsectionColorDropdown(false);
   }
 
   // -------------------------------------------------------------------------
@@ -2157,6 +2218,7 @@ export function ChordEditor({
                     type="button"
                     className={styles.modalDiscardBtn}
                     onClick={() => {
+                      editorGuardActiveRef.current = false;
                       setUnsavedConfirmModalOpen(false);
                       clearActiveSession();
                       if (onClose) onClose();
@@ -2185,6 +2247,7 @@ export function ChordEditor({
                   type="button"
                   className={styles.modalSaveBtn}
                   onClick={() => {
+                    editorGuardActiveRef.current = false;
                     setUnsavedConfirmModalOpen(false);
                     clearActiveSession();
                     if (onClose) onClose();
@@ -2796,9 +2859,13 @@ export function ChordEditor({
                     onChange={(e) => handleSectionNameChange(e.target.value)}
                   />
                   <div
+                    data-color-picker-container="true"
                     className={styles.colorPickerTrigger}
                     style={{ backgroundColor: activeSection?.color || '#E8C4F5' }}
-                    onClick={() => setShowColorDropdown(!showColorDropdown)}
+                    onClick={() => {
+                      setShowSubsectionColorDropdown(false);
+                      setShowColorDropdown(!showColorDropdown);
+                    }}
                     title="Choose Color"
                   >
                     {showColorDropdown && (
@@ -2822,7 +2889,7 @@ export function ChordEditor({
                 {activeLine?.subsectionCue !== undefined && (
                   <div style={{ marginTop: '0.45rem' }}>
                     <label className={styles.fieldLabel}>Subsection Cue</label>
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
+                    <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                       <input
                         type="text"
                         className={styles.sectionNameInput}
@@ -2831,6 +2898,54 @@ export function ChordEditor({
                         placeholder="e.g. Violin, Piano, Solo"
                         disabled={readOnly}
                       />
+                      <div
+                        data-color-picker-container="true"
+                        className={styles.colorPickerTrigger}
+                        style={{ backgroundColor: activeLine.subsectionColor || activeSection?.color || '#E8C4F5', flexShrink: 0 }}
+                        onClick={() => {
+                          if (readOnly) return;
+                          setShowColorDropdown(false);
+                          setShowSubsectionColorDropdown(!showSubsectionColorDropdown);
+                        }}
+                        title="Choose Subsection Color"
+                      >
+                        {showSubsectionColorDropdown && (
+                          <div className={styles.colorPaletteDropdown}>
+                            {SECTION_PALETTE.map((c) => (
+                              <div
+                                key={c}
+                                className={styles.colorPaletteOption}
+                                style={{ backgroundColor: c }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSubsectionColorChange(c);
+                                }}
+                              />
+                            ))}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSubsectionColorChange(undefined);
+                              }}
+                              style={{
+                                gridColumn: '1 / -1',
+                                marginTop: '0.2rem',
+                                padding: '0.25rem 0.4rem',
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                borderRadius: '6px',
+                                border: '1px solid rgba(255,255,255,0.2)',
+                                background: 'rgba(255,255,255,0.1)',
+                                color: '#ffffff',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Match Section
+                            </button>
+                          </div>
+                        )}
+                      </div>
                       <button
                         type="button"
                         className={styles.stepBtn}
@@ -4139,9 +4254,14 @@ export function ChordEditor({
                 />
 
                 <div
+                  data-color-picker-container="true"
                   className={styles.colorPickerTrigger}
                   style={{ backgroundColor: activeSection?.color || '#E8C4F5' }}
-                  onClick={() => !readOnly && setShowColorDropdown(!showColorDropdown)}
+                  onClick={() => {
+                    if (readOnly) return;
+                    setShowSubsectionColorDropdown(false);
+                    setShowColorDropdown(!showColorDropdown);
+                  }}
                   title="Choose Section Badge Color"
                 >
                   {showColorDropdown && (
@@ -4165,7 +4285,7 @@ export function ChordEditor({
               {activeLine?.subsectionCue !== undefined && (
                 <div style={{ marginTop: '0.45rem' }}>
                   <label className={styles.fieldLabel}>Subsection Cue</label>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                     <input
                       type="text"
                       className={styles.sectionNameInput}
@@ -4174,6 +4294,54 @@ export function ChordEditor({
                       placeholder="e.g. Violin, Piano, Solo"
                       disabled={readOnly}
                     />
+                    <div
+                      data-color-picker-container="true"
+                      className={styles.colorPickerTrigger}
+                      style={{ backgroundColor: activeLine.subsectionColor || activeSection?.color || '#E8C4F5', flexShrink: 0 }}
+                      onClick={() => {
+                        if (readOnly) return;
+                        setShowColorDropdown(false);
+                        setShowSubsectionColorDropdown(!showSubsectionColorDropdown);
+                      }}
+                      title="Choose Subsection Color"
+                    >
+                      {showSubsectionColorDropdown && (
+                        <div className={styles.colorPaletteDropdown}>
+                          {SECTION_PALETTE.map((c) => (
+                            <div
+                              key={c}
+                              className={styles.colorPaletteOption}
+                              style={{ backgroundColor: c }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSubsectionColorChange(c);
+                              }}
+                            />
+                          ))}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleSubsectionColorChange(undefined);
+                            }}
+                            style={{
+                              gridColumn: '1 / -1',
+                              marginTop: '0.2rem',
+                              padding: '0.25rem 0.4rem',
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              borderRadius: '6px',
+                              border: '1px solid rgba(255,255,255,0.2)',
+                              background: 'rgba(255,255,255,0.1)',
+                              color: '#ffffff',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Match Section
+                          </button>
+                        </div>
+                      )}
+                    </div>
                     <button
                       type="button"
                       className={styles.stepBtn}

@@ -180,15 +180,31 @@ export function SetlistView({
     }
   }, [initialSetlistId]);
 
+  // Sync setlist sub-pages on browser Back/Forward (`popstate`)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const presentParam = params.get('present');
+      const setlistParam = params.get('setlist');
+      if (!presentParam) {
+        setPresentationSetlist(null);
+      }
+      if (!setlistParam) {
+        setMobileScreen('deck');
+      } else {
+        setSelectedSetlistId(setlistParam);
+        setMobileScreen('detail');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const handleSelectSetlist = useCallback((stlId: string) => {
     setSelectedSetlistId(stlId);
     setMobileScreen('detail');
-    saveNavState({ screen: 'setlists', setlistId: stlId, mode });
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('setlist', stlId);
-      window.history.replaceState({ screen: 'setlists', setlistId: stlId, mobileScreen: 'detail' }, '', url.toString());
-    }
+    saveNavState({ screen: 'setlists', setlistId: stlId, mode }, { push: true });
   }, [mode]);
 
   const handleBackToDeck = useCallback(() => {
@@ -1396,7 +1412,7 @@ export function SetlistView({
                           mode,
                           setlistId: activeSetlist.id,
                           setlistPresentId: activeSetlist.id,
-                        });
+                        }, { push: true });
                       }}
                       title="Open Dedicated Full-Screen Presentation"
                     >
