@@ -6041,5 +6041,25 @@
 
 @media screen {
   .desktopTopBar { background: var(--nb-lime-wash); }
+
+  /* Full-screen zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
+  .fullScreenWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
+  .fullScreenWrapper .readingSheet .lineTextContent,
+  .fullScreenWrapper .readingSheet .lineStartSeparator,
+  .fullScreenWrapper .readingSheet .barSeparatorSymbol {
+    font-size: calc(clamp(0.75rem, 2.1vw, 1.55rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .fullScreenWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot {
+    font-size: calc(clamp(0.68rem, 1.9vw, 1.35rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .fullScreenWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot {
+    font-size: calc(clamp(0.62rem, 1.7vw, 1.2rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .fullScreenWrapper .readingSheet .barCell {
+    height: calc(clamp(28px, 3.4vw, 44px) * var(--chord-zoom, 1)) !important;
+  }
 }
 
