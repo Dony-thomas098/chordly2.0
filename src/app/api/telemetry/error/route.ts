@@ -4,6 +4,7 @@ import { logError } from '../../../../server/logger';
 import { captureServerException } from '../../../../server/sentry';
 
 export const runtime = 'nodejs';
+export const preferredRegion = 'bom1';
 
 const clientErrorSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),

@@ -26,6 +26,7 @@ export interface ChartLine {
   bars: ChartBar[];
   startSeparator?: BarSeparator; // e.g. '||', '||:', '|', '|:'
   subsectionCue?: string; // Instrumental or vocal subsection cue, e.g. "Violin", "Piano", "Chorus melody"
+  subsectionColor?: string; // Optional custom badge color; defaults to parent section color
   lyricText?: string; // For Lyrics + Chords mode: e.g. "[Em]Uyiril [C]Thodum [D]Thalir..."
   isTextLine?: boolean; // Indicates this line is a freeform text line instead of chord bars (e.g. singing interlude)
   text?: string; // Content of the text line, e.g. "Singing interlude"
@@ -121,15 +122,26 @@ export interface ChordChartData {
 // #E8C4F5, #E6BDF0, #BCEBB0, #F9C9D5, #FBD99F, #E5BDF4, #DDB6F4, #F8C9D3, #FCDD90
 export const SECTION_PALETTE = [
   '#E8C4F5', // Soft lavender
-  '#E6BDF0', // Lilac
   '#BCEBB0', // Mint green
-  '#F9C9D5', // Rose pink
   '#FBD99F', // Warm amber / peach
-  '#E5BDF4', // Orchid
-  '#DDB6F4', // Violet
-  '#F8C9D3', // Pastel blush
+  '#BAE6FD', // Sky blue
+  '#F9C9D5', // Rose pink
   '#FCDD90', // Golden yellow
+  '#99F6E4', // Aqua teal
+  '#C7D2FE', // Periwinkle indigo
+  '#FED7AA', // Apricot coral
 ];
+
+export function pickNextSectionColor(existingSections: Array<{ color?: string }>): string {
+  const used = new Set(
+    existingSections.map((s) => (s.color || '').trim().toUpperCase()).filter(Boolean)
+  );
+  const unused = SECTION_PALETTE.find((c) => !used.has(c.toUpperCase()));
+  if (unused) return unused;
+  const lastColor = existingSections[existingSections.length - 1]?.color?.trim().toUpperCase();
+  const nextDiff = SECTION_PALETTE.find((c) => c.toUpperCase() !== lastColor);
+  return nextDiff || SECTION_PALETTE[existingSections.length % SECTION_PALETTE.length];
+}
 
 export const TIME_SIGNATURES = ['4/4', '3/4', '6/8', '2/4', '12/8'];
 

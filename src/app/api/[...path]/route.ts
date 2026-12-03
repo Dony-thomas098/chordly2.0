@@ -122,6 +122,7 @@ import { z } from 'zod';
 import { isTestWorkspace } from '../../../features/shared/types';
 
 export const runtime = 'nodejs';
+export const preferredRegion = 'bom1';
 type Context = { params: Promise<{ path: string[] }> };
 const invitationFields = 'id,workspace_id,expires_at,revoked_at,max_uses,uses';
 
@@ -429,11 +430,18 @@ function dispatch(request: Request, context: Context) {
       let error: any = null;
       try {
         const dbClient = adminClient() ?? client;
-        const queryRes = await dbClient
+        let queryRes: any = await dbClient
           .from('band_invitations')
-          .select('id, workspace_id, expires_at, revoked_at, max_uses, uses, workspaces(id, name, kind)')
+          .select('id, workspace_id, expires_at, revoked_at, max_uses, uses, auto_join, workspaces(id, name, kind)')
           .eq('code_hash', '\\x' + hashed.toString('hex'))
           .maybeSingle();
+        if (queryRes.error && String(queryRes.error.message || '').includes('auto_join')) {
+          queryRes = await dbClient
+            .from('band_invitations')
+            .select('id, workspace_id, expires_at, revoked_at, max_uses, uses, workspaces(id, name, kind)')
+            .eq('code_hash', '\\x' + hashed.toString('hex'))
+            .maybeSingle();
+        }
         invitation = queryRes.data;
         error = queryRes.error;
       } catch (e) {
@@ -449,12 +457,14 @@ function dispatch(request: Request, context: Context) {
           throw new ApiError(410, 'invitation_exhausted');
         }
         const ws = Array.isArray(invitation.workspaces) ? invitation.workspaces[0] : invitation.workspaces;
+        const serverInvHint = findServerInvitationByCode(code);
+        const isAutoJoin = Boolean(invitation.auto_join) || serverInvHint?.membershipPolicy === 'auto_join';
         return reply({
           valid: true,
           workspaceId: invitation.workspace_id,
           bandName: ws?.name || 'Infant Jesus',
           kind: ws?.kind || 'band',
-          membershipPolicy: 'approval',
+          membershipPolicy: isAutoJoin ? 'auto_join' : 'approval',
         });
       }
 
@@ -537,6 +547,38 @@ function dispatch(request: Request, context: Context) {
       await enforceInviteRateLimit(request, authUser.id);
       const { code, musicalRole } = inviteRedeem.parse(await body(request));
 
+      const adminDb = adminClient();
+      const serverInvHint = findServerInvitationByCode(code);
+      let dbInvAutoJoin = false;
+      let dbInvWorkspaceId: string | null = null;
+      let dbInvBandName = 'Band Workspace';
+      if (adminDb) {
+        try {
+          const crypto = await import('node:crypto');
+          const hashedHex = crypto.createHash('sha256').update(code.toLowerCase()).digest('hex');
+          let invLookup: any = await adminDb
+            .from('band_invitations')
+            .select('id, workspace_id, auto_join, workspaces(id, name, kind)')
+            .eq('code_hash', '\\x' + hashedHex)
+            .maybeSingle();
+          if (invLookup.error && String(invLookup.error.message || '').includes('auto_join')) {
+            invLookup = await adminDb
+              .from('band_invitations')
+              .select('id, workspace_id, workspaces(id, name, kind)')
+              .eq('code_hash', '\\x' + hashedHex)
+              .maybeSingle();
+          }
+          if (invLookup.data) {
+            dbInvAutoJoin = Boolean(invLookup.data.auto_join);
+            dbInvWorkspaceId = invLookup.data.workspace_id;
+            const wsObj = Array.isArray(invLookup.data.workspaces) ? invLookup.data.workspaces[0] : invLookup.data.workspaces;
+            if (wsObj?.name) dbInvBandName = wsObj.name;
+          }
+        } catch {}
+      }
+      const isAutoJoinInvite = dbInvAutoJoin || serverInvHint?.membershipPolicy === 'auto_join';
+      const roleToStore = musicalRole === 'instrument' ? 'instrument' : 'singer';
+
       // Try Supabase RPC if authenticated
       try {
         const redemption = await client.rpc('redeem_band_invitation', musicalRole ? { code, musical_role: musicalRole } : { code });
@@ -544,6 +586,18 @@ function dispatch(request: Request, context: Context) {
           const result = redemption.data as any;
           if (result && result.outcome && result.outcome !== 'invalid') {
             if (result.outcome === 'rate_limited') throw new ApiError(429, 'rate_limited');
+            if (result.outcome === 'pending' && isAutoJoinInvite && adminDb && dbInvWorkspaceId) {
+              await adminDb
+                .from('workspace_members')
+                .upsert(
+                  { workspace_id: dbInvWorkspaceId, user_id: authUser.id, role: 'viewer', musical_role: roleToStore },
+                  { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }
+                );
+              if (result.requestId) {
+                await adminDb.from('membership_requests').update({ state: 'approved' }).eq('id', result.requestId);
+              }
+              return reply({ outcome: 'approved', workspaceId: dbInvWorkspaceId, bandName: dbInvBandName });
+            }
             return reply(result);
           }
         }
@@ -552,7 +606,6 @@ function dispatch(request: Request, context: Context) {
       }
 
       // Check Supabase band_invitations directly via adminClient (handles compact 10-char codes even before SQL migration)
-      const adminDb = adminClient();
       if (adminDb) {
         try {
           const crypto = await import('node:crypto');
@@ -582,6 +635,16 @@ function dispatch(request: Request, context: Context) {
             if (existingMember) {
               return reply({ outcome: 'already_member', workspaceId: dbInv.workspace_id, bandName });
             }
+            if (isAutoJoinInvite) {
+              await adminDb
+                .from('workspace_members')
+                .upsert(
+                  { workspace_id: dbInv.workspace_id, user_id: authUser.id, role: 'viewer', musical_role: roleToStore },
+                  { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }
+                );
+              await adminDb.from('band_invitations').update({ uses: dbInv.uses + 1 }).eq('id', dbInv.id);
+              return reply({ outcome: 'approved', workspaceId: dbInv.workspace_id, bandName });
+            }
             const { data: existingReq } = await adminDb
               .from('membership_requests')
               .select('id')
@@ -592,7 +655,6 @@ function dispatch(request: Request, context: Context) {
             if (existingReq) {
               return reply({ outcome: 'pending', requestId: existingReq.id, workspaceId: dbInv.workspace_id, bandName });
             }
-            const roleToStore = musicalRole === 'instrument' ? 'instrument' : 'singer';
             const { data: newReq } = await adminDb
               .from('membership_requests')
               .insert({ workspace_id: dbInv.workspace_id, user_id: authUser.id, requested_musical_role: roleToStore })
@@ -2620,18 +2682,20 @@ function dispatch(request: Request, context: Context) {
             ...bandWorkspaces,
           ]);
         }
-        const [workspaces, memberships] = await Promise.all([
+        const admin = adminClient();
+        const [workspaces, memberships, ownedRes] = await Promise.all([
           client.from('workspaces').select().order('created_at'),
           client.from('workspace_members').select('workspace_id,role,musical_role,instrument,chords_access,lyrics_access,chords_admin,lyrics_admin').eq('user_id', user.id),
+          admin
+            ? admin.from('workspaces').select().eq('owner_id', user.id).order('created_at')
+            : Promise.resolve({ data: null, error: null }),
         ]);
         const allWorkspaces = [...checked(workspaces)];
         const roles = new Map(checked(memberships).map((member) => [member.workspace_id, member]));
 
         // Recover any workspaces owned by this user that RLS hid due to a missing workspace_members row
-        const admin = adminClient();
-        if (admin) {
+        if (admin && ownedRes?.data) {
           try {
-            const ownedRes = await admin.from('workspaces').select().eq('owner_id', user.id).order('created_at');
             const existingWsIds = new Set(allWorkspaces.map((w) => w.id));
             for (const ow of ownedRes.data ?? []) {
               if (!existingWsIds.has(ow.id)) {
@@ -2832,7 +2896,7 @@ function dispatch(request: Request, context: Context) {
         case 'members': return reply(checked(await client.from('workspace_members').select().eq('workspace_id', workspace)));
         case 'folders': return reply(checked(await client.from('folders').select().eq('workspace_id', workspace)));
         case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision').eq('workspace_id', workspace)));
-        case 'requests': return reply(checked(await client.from('membership_requests').select().eq('workspace_id', workspace)));
+        case 'requests': return reply(checked(await client.from('membership_requests').select().eq('workspace_id', workspace).eq('state', 'pending')));
         case 'invitations': return reply(checked(await client.from('band_invitations').select(invitationFields).eq('workspace_id', workspace)));
       }
     } else if (method === 'POST' && path.length === 3) {
@@ -2848,7 +2912,39 @@ function dispatch(request: Request, context: Context) {
             return reply({ success: true, left: true });
           }
         }
-        case 'invitations': return command('invite', workspaceInputs.invite.parse(await body(request)), 201);
+        case 'invitations': {
+          const rawInviteBody = (await body(request)) as Record<string, any>;
+          const inviteInput = workspaceInputs.invite.parse(rawInviteBody);
+          const created = checked(await client.rpc('workspace_command', { action: 'invite', workspace, input: inviteInput })) as any;
+          const isAutoJoin = Boolean(inviteInput.autoJoin || rawInviteBody?.membershipPolicy === 'auto_join');
+          if (created?.id) {
+            const adminDb = adminClient();
+            if (adminDb) {
+              try {
+                await adminDb.from('band_invitations').update({ auto_join: isAutoJoin }).eq('id', created.id);
+              } catch {}
+            }
+            if (created.code) {
+              const crypto = await import('node:crypto');
+              const codeHash = crypto.createHash('sha256').update(String(created.code).toLowerCase()).digest('hex');
+              saveServerInvitation({
+                id: created.id,
+                workspaceId: workspace,
+                codeHash,
+                bandName: typeof rawInviteBody?.bandName === 'string' ? rawInviteBody.bandName : undefined,
+                organization: typeof rawInviteBody?.organization === 'string' ? rawInviteBody.organization : undefined,
+                description: typeof rawInviteBody?.description === 'string' ? rawInviteBody.description : undefined,
+                membershipPolicy: isAutoJoin ? 'auto_join' : 'approval',
+                maxUses: created.max_uses ?? inviteInput.maxUses ?? 10,
+                uses: created.uses ?? 0,
+                expiresAt: created.expires_at ?? new Date(Date.now() + (inviteInput.expiresInDays ?? 7) * 86400_000).toISOString(),
+                revokedAt: null,
+                createdAt: new Date().toISOString(),
+              });
+            }
+          }
+          return reply({ ...created, auto_join: isAutoJoin, membershipPolicy: isAutoJoin ? 'auto_join' : 'approval' }, 201);
+        }
         case 'folders': return command('create-folder', workspaceInputs['create-folder'].parse(await body(request)), 201);
         case 'charts': return command('create-chart', workspaceInputs['create-chart'].parse(await body(request)), 201);
       }
@@ -2937,7 +3033,73 @@ function dispatch(request: Request, context: Context) {
         }
       }
       if (resource === 'requests' && method === 'POST' && (operation === 'approve' || operation === 'reject')) {
-        return command(operation, { id: target });
+        const rpcRes = await client.rpc('workspace_command', { action: operation, workspace, input: { id: target } });
+        if (!rpcRes.error) {
+          updateServerMembershipRequestState(workspace, target, operation === 'approve' ? 'approved' : 'rejected');
+          return reply(rpcRes.data ?? { success: true, state: operation === 'approve' ? 'approved' : 'rejected' });
+        }
+
+        // Fallback when RPC fails (e.g., missing owner row in workspace_members, RLS, or server-store request)
+        const db = adminClient() ?? client;
+        const [bandRes, memberRes] = await Promise.all([
+          db.from('workspaces').select('owner_id,kind').eq('id', workspace).maybeSingle(),
+          db.from('workspace_members').select('role').eq('workspace_id', workspace).eq('user_id', user.id).maybeSingle(),
+        ]);
+        const isAuthorized =
+          bandRes.data?.owner_id === user.id ||
+          memberRes.data?.role === 'owner' ||
+          memberRes.data?.role === 'admin';
+        if (!isAuthorized) {
+          throw new ApiError(403, 'forbidden');
+        }
+
+        const nextState = operation === 'approve' ? 'approved' : 'rejected';
+        const { data: reqRow } = await db
+          .from('membership_requests')
+          .select('*')
+          .eq('id', target)
+          .eq('workspace_id', workspace)
+          .maybeSingle();
+
+        if (reqRow) {
+          if (operation === 'approve') {
+            const musicalRole = reqRow.requested_musical_role === 'singer' ? 'singer' : 'instrument';
+            const { error: memberErr } = await db
+              .from('workspace_members')
+              .upsert(
+                {
+                  workspace_id: workspace,
+                  user_id: reqRow.user_id,
+                  role: 'viewer',
+                  musical_role: musicalRole,
+                },
+                { onConflict: 'workspace_id,user_id', ignoreDuplicates: true }
+              );
+            if (memberErr) {
+              checked({ data: null, error: memberErr });
+            }
+          }
+          const { data: updatedReq, error: updateErr } = await db
+            .from('membership_requests')
+            .update({ state: nextState })
+            .eq('id', target)
+            .eq('workspace_id', workspace)
+            .select()
+            .maybeSingle();
+          if (updateErr) {
+            checked({ data: null, error: updateErr });
+          }
+          updateServerMembershipRequestState(workspace, target, nextState);
+          return reply(updatedReq ?? { ...reqRow, state: nextState });
+        }
+
+        const serverReqs = listServerMembershipRequests(workspace);
+        if (serverReqs.some((r) => r.id === target)) {
+          updateServerMembershipRequestState(workspace, target, nextState);
+          return reply({ success: true, id: target, state: nextState });
+        }
+
+        checked(rpcRes);
       }
     }
     throw new ApiError(404, 'not_found');

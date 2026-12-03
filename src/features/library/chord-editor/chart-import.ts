@@ -51,6 +51,7 @@ export const chartImportSchema = z.object({
       text: z.string().max(500).optional(),
       lyricText: z.string().max(1000).optional(),
       subsectionCue: z.string().max(200).optional(),
+      subsectionColor: z.string().max(40).optional(),
     })).min(1).max(80),
   })).min(1).max(30),
 }).refine((chart) => chart.sections.some((section) => (

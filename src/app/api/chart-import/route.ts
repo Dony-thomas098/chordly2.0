@@ -7,6 +7,7 @@ import { requireArea, requireUser } from '../../../server/authz';
 import { ApiError, handle, reply, requireOrigin } from '../../../server/http';
 
 export const runtime = 'nodejs';
+export const preferredRegion = 'bom1';
 
 const instructions = [
   'Transcribe the photographed handwritten or typed chord chart into the supplied schema.',

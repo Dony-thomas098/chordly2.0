@@ -206,7 +206,7 @@ export function AuthScreen({
   function handleGoogleSignIn() {
     void perform(async () => {
       const { url } = await api<{ url: string }>('auth/google', {});
-      window.location.assign(url);
+      window.location.replace(url);
     }, 'Could not start Google sign-in. Check that Google is enabled in Supabase.');
   }
 

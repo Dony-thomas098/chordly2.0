@@ -606,7 +606,7 @@ export function ParchmentSheet({
                             style={
                               !isCleanPrint
                                 ? {
-                                    backgroundColor: '#FBD99F',
+                                    backgroundColor: line.subsectionColor || section.color || '#E8C4F5',
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     padding: '2px 8px',
@@ -646,7 +646,7 @@ export function ParchmentSheet({
                             style={
                               !isCleanPrint
                                 ? {
-                                    backgroundColor: '#FBD99F',
+                                    backgroundColor: line.subsectionColor || section.color || '#E8C4F5',
                                     cursor: isEditing ? 'pointer' : undefined,
                                     borderRadius: '6px',
                                     padding: '2px 8px',

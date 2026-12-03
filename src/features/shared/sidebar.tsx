@@ -445,8 +445,8 @@ export function Sidebar({
                   <span>Create or Join Band</span>
                 </button>
 
-                {/* Manage Band (Enabled for Owner/Admin of active band) */}
-                {isOwnerOrAdmin && (
+                {/* Manage Band / Band Members (Visible for all members of active band) */}
+                {activeWorkspace.kind === 'band' && (
                   <button
                     type="button"
                     className={styles.workspaceDropdownActionBtn}
@@ -456,8 +456,12 @@ export function Sidebar({
                     }}
                     role="menuitem"
                   >
-                    <span>⚙️</span>
-                    <span>Manage {capitalizeName(activeWorkspace.name)}</span>
+                    <span>{isOwnerOrAdmin ? '⚙️' : '👥'}</span>
+                    <span>
+                      {isOwnerOrAdmin
+                        ? `Manage ${capitalizeName(activeWorkspace.name)}`
+                        : `${capitalizeName(activeWorkspace.name)} Members`}
+                    </span>
                   </button>
                 )}
               </div>

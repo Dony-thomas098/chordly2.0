@@ -3,6 +3,7 @@ import { loadEnv } from '../../../server/env';
 import { logError, logInfo } from '../../../server/logger';
 
 export const runtime = 'nodejs';
+export const preferredRegion = 'bom1';
 
 export async function GET() {
   const startedAt = Date.now();

@@ -5,7 +5,7 @@ export async function GET(request: Request) {
   const origin = process.env.APP_ORIGIN;
   if (!origin) return new Response(null, { status: 503 });
 
-  const destination = new URL('/', origin);
+  const destination = new URL('/?view=home', origin);
   const params = new URL(request.url).searchParams;
   const code = params.get('code');
   if (code) {
