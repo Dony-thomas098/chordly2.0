@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import { capitalizeName } from '../shared/display-name';
 import type { Workspace, Account, BandMember, JoinRequest, BandInvitation } from '../shared/types';
 import styles from './manage-band-modal.module.css';
 

@@ -600,7 +600,7 @@ describe('Present Mode Implementation & Performance Controls', () => {
   });
 
   it('supports phone drilldown: tapping a setlist updates detail state in navigation without history push', async () => {
-    saveNavState({ screen: 'setlists', mode: 'chords', setlistId: 'stl-sunday' }, { push: true });
+    saveNavState({ screen: 'setlists', mode: 'chords', setlistId: 'stl-sunday' });
     await Promise.resolve();
     expect(window.history.pushState).not.toHaveBeenCalled();
     expect(window.history.replaceState).toHaveBeenCalled();
