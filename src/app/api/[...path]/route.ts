@@ -2059,6 +2059,41 @@ function dispatch(request: Request, context: Context) {
     if (workspace && resource === 'member-directory' && path.length === 3 && method === 'GET') {
       const result = await client.rpc('band_member_directory', { workspace });
       if (result.error?.code === 'PGRST202') throw new ApiError(503, 'member_names_unavailable');
+      if (result.error?.code === 'PT403') {
+        const callerMember = checked(
+          await client.from('workspace_members').select('role').eq('workspace_id', workspace).eq('user_id', user.id).maybeSingle()
+        );
+        if (!callerMember) throw new ApiError(403, 'forbidden');
+        const admin = adminClient();
+        if (!admin) throw new ApiError(403, 'forbidden');
+        const [membersRes, wsRes] = await Promise.all([
+          admin.from('workspace_members')
+            .select('user_id,role,musical_role,instrument,chords_access,lyrics_access,chords_admin,lyrics_admin')
+            .eq('workspace_id', workspace),
+          admin.from('workspaces').select('owner_id').eq('id', workspace).maybeSingle(),
+        ]);
+        const memberRows = checked(membersRes);
+        const ownerId = wsRes.data?.owner_id;
+        const userIds = memberRows.map((m) => m.user_id);
+        const profilesRes = userIds.length
+          ? await admin.from('profiles').select('id,display_name').in('id', userIds)
+          : { data: [] };
+        const nameById = new Map((profilesRes.data ?? []).map((p: any) => [p.id, p.display_name]));
+        return reply(
+          memberRows.map((m) => ({
+            user_id: m.user_id,
+            role: m.user_id === ownerId ? 'owner' : m.role,
+            musical_role: m.musical_role,
+            instrument: m.instrument,
+            display_name: nameById.get(m.user_id) || (m.user_id === user.id ? (user.email?.split('@')[0] || 'You') : 'Band member'),
+            email: m.user_id === user.id ? (user.email ?? undefined) : undefined,
+            chords_access: m.chords_access,
+            lyrics_access: m.lyrics_access,
+            chords_admin: m.chords_admin,
+            lyrics_admin: m.lyrics_admin,
+          }))
+        );
+      }
       return reply(checked(result));
     }
     if (workspace && resource === 'lyrics' && path.length <= 4) {
