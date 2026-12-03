@@ -2982,14 +2982,24 @@ export function LibraryView({
 
   // All accessible songs in current library mode matching folderSearch
   const galleryMatchingSongs = useMemo(() => {
-    if (!folderSearch.trim()) return [];
+    const q = folderSearch.trim();
+    if (!q && folderSearchScope !== 'files') return [];
     return songs.filter((s) => {
       if (s.trashed_at) return false;
       const songMode = s.mode || (s.lyrics && !s.content?.sections ? 'lyrics' : 'chords');
       if (songMode !== mode) return false;
-      return matchSong(s, folderSearch);
+      return q ? matchSong(s, q) : true;
     });
-  }, [songs, folderSearch, mode, matchSong]);
+  }, [songs, folderSearch, folderSearchScope, mode, matchSong]);
+
+  const unfiledModeSongs = useMemo(() => {
+    return songs.filter((s) => {
+      if (s.trashed_at) return false;
+      const songMode = s.mode || (s.lyrics && !s.content?.sections ? 'lyrics' : 'chords');
+      if (songMode !== mode) return false;
+      return !s.folder_id || s.folder_id === '__unfiled__' || !folderMap.has(s.folder_id);
+    });
+  }, [songs, mode, folderMap]);
 
   // Set of folder IDs that contain matching songs (including parent folders of subfolders)
   const foldersWithMatchingSongs = useMemo(() => {
@@ -4712,20 +4722,26 @@ export function LibraryView({
 
             {/* Folder Items Container */}
             <div className={styles.paneBodyScroll}>
-              {/* When searching, display matching files immediately! */}
-              {folderSearch.trim() && (folderSearchScope === 'all' || folderSearchScope === 'files') && (
+              {/* When searching or filtering to Files, display matching files immediately! */}
+              {(folderSearchScope === 'files' || (folderSearch.trim() && folderSearchScope === 'all')) && (
                 <div className={styles.searchMatchingFilesSection}>
                   <div className={styles.searchMatchingFilesHeader}>
                     <h4 className={styles.searchMatchingTitle}>
                       <span>{mode === 'chords' ? '🎵' : '🎤'}</span>
-                      <span>Matching {mode === 'chords' ? 'Song Charts' : 'Lyrics Files'} ({galleryMatchingSongs.length})</span>
+                      <span>
+                        {folderSearch.trim()
+                          ? `Matching ${mode === 'chords' ? 'Song Charts' : 'Lyrics Files'} (${galleryMatchingSongs.length})`
+                          : `All ${mode === 'chords' ? 'Song Charts' : 'Lyrics Files'} (${galleryMatchingSongs.length})`}
+                      </span>
                     </h4>
                     <span className={styles.searchMatchingHint}>Click any file to open directly</span>
                   </div>
 
                   {galleryMatchingSongs.length === 0 ? (
                     <div style={{ fontSize: '0.8rem', color: '#9f9aa8', padding: '0.5rem 0' }}>
-                      No files matched &ldquo;{folderSearch}&rdquo; in this library.
+                      {folderSearch.trim()
+                        ? <>No files matched &ldquo;{folderSearch}&rdquo; in this library.</>
+                        : `No ${mode === 'chords' ? 'song charts' : 'lyrics files'} found in this library.`}
                     </div>
                   ) : (
                     <div className={styles.searchMatchingFilesGrid}>
@@ -5145,6 +5161,35 @@ export function LibraryView({
                 </div>
               )}
 
+              {!folderSearch.trim() && folderSearchScope === 'all' && unfiledModeSongs.length > 0 && (
+                <div className={styles.searchMatchingFilesSection} style={{ marginTop: '1rem' }}>
+                  <div className={styles.searchMatchingFilesHeader}>
+                    <h4 className={styles.searchMatchingTitle}>
+                      <span>{mode === 'chords' ? '🎵' : '🎤'}</span>
+                      <span>Unfiled {mode === 'chords' ? 'Charts' : 'Lyrics'} ({unfiledModeSongs.length})</span>
+                    </h4>
+                    <span className={styles.searchMatchingHint}>Click any file to open</span>
+                  </div>
+                  <div className={styles.searchMatchingFilesGrid}>
+                    {unfiledModeSongs.map((song) => (
+                      <div
+                        key={song.id}
+                        className={styles.searchMatchingFileCard}
+                        onClick={() => handleSelectSong(song)}
+                      >
+                        <div className={styles.searchMatchingFileLeft}>
+                          <span className={styles.searchMatchingFileIcon}>
+                            {mode === 'chords' ? '🎵' : '🎤'}
+                          </span>
+                          <div className={styles.searchMatchingFileInfo}>
+                            <span className={styles.searchMatchingFileTitle}>{capitalizeName(song.title)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
             </div>
 
