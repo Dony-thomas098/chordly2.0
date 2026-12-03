@@ -3823,6 +3823,12 @@
   .folderMenuBtn, .songMenuBtn, .starBtn, .transposeBtn, .lyricsZoomBtn { min-width: var(--nb-touch); min-height: var(--nb-touch); }
 }
 
+@media (pointer: coarse), screen and (max-width: 900px) {
+  .songViewerTopBar .backHomeBtn {
+    display: none !important;
+  }
+}
+
 /* Keep surfaces and controls distinct in both studio themes. */
 @media screen {
   .headerSearchResultsDropdown,

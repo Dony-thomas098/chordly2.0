@@ -493,3 +493,9 @@
 }
 
 .searchTriggerBtn, .searchInput { border-radius: var(--nb-search-radius); }
+
+@media (pointer: coarse), screen and (max-width: 900px) {
+  .backBtn {
+    display: none !important;
+  }
+}
