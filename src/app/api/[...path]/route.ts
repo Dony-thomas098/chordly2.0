@@ -2340,6 +2340,33 @@ function dispatch(request: Request, context: Context) {
             result = await client.rpc('band_live', { workspace, action: 'read', input: {} });
           }
           const payload = checked(result) as any;
+          if (payload?.session?.chart?.id && !payload.session.chart.lyrics) {
+            try {
+              const { data: linkedSheet } = await client
+                .from('lyric_sheets')
+                .select('id,title,lyrics')
+                .eq('workspace_id', workspace)
+                .eq('chart_id', payload.session.chart.id)
+                .is('trashed_at', null)
+                .limit(1)
+                .maybeSingle();
+              if (linkedSheet?.lyrics) {
+                payload.session.chart.lyrics = linkedSheet.lyrics;
+              } else if (payload.session.chart.title) {
+                const { data: titleSheet } = await client
+                  .from('lyric_sheets')
+                  .select('id,title,lyrics')
+                  .eq('workspace_id', workspace)
+                  .ilike('title', payload.session.chart.title.trim())
+                  .is('trashed_at', null)
+                  .limit(1)
+                  .maybeSingle();
+                if (titleSheet?.lyrics) {
+                  payload.session.chart.lyrics = titleSheet.lyrics;
+                }
+              }
+            } catch {}
+          }
           if (payload?.session && (payload.session.host || payload.session.isBackupHost)) {
             let joinCode = getLiveSession(payload.session.id)?.joinCode ?? null;
             if (!joinCode) {
@@ -2935,7 +2962,7 @@ function dispatch(request: Request, context: Context) {
       switch (resource) {
         case 'members': return reply(checked(await client.from('workspace_members').select().eq('workspace_id', workspace)));
         case 'folders': return reply(checked(await client.from('folders').select().eq('workspace_id', workspace)));
-        case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision').eq('workspace_id', workspace)));
+        case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision,content,key:content->>key,bpm:content->>bpm').eq('workspace_id', workspace)));
         case 'requests': {
           const reqRows = checked(
             await client.from('membership_requests').select().eq('workspace_id', workspace).eq('state', 'pending')

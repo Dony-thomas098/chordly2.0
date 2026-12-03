@@ -189,7 +189,17 @@ export function LiveSessionManager({
     if (initialSession) { setLoading(false); return; }
     setLoading(true);
     api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`)
-      .then((res) => { setSession(res?.session ?? null); })
+      .then(async (res) => {
+        const fetched = res?.session ?? null;
+        if (fetched && fetched.count === 0 && !fetched.chart) {
+          if (fetched.host) {
+            await api(`workspaces/${wsId}/live`, { action: 'end', sessionId: fetched.id }, 'POST').catch(() => {});
+          }
+          setSession(null);
+          return;
+        }
+        setSession(fetched);
+      })
       .catch(() => { setError('Could not connect to Live Sync service.'); })
       .finally(() => setLoading(false));
   }, [wsId]);
@@ -277,23 +287,62 @@ export function LiveSessionManager({
     }).catch(() => {});
   }
 
+  function resolveLiveSongIds(songIds: string[]): string[] {
+    const resolved: string[] = [];
+    for (const sid of songIds) {
+      const song = songMap.get(sid);
+      if (song && (song.mode === 'lyrics' || !song.content?.sections?.length)) {
+        if (song.chart_id) {
+          resolved.push(song.chart_id);
+          continue;
+        }
+        const normTitle = song.title.trim().toLowerCase();
+        const linkedChord = allSongs.find(
+          (c) => c.id !== song.id && c.mode !== 'lyrics' && c.title.trim().toLowerCase() === normTitle
+        );
+        if (linkedChord) {
+          resolved.push(linkedChord.id);
+          continue;
+        }
+      }
+      resolved.push(sid);
+    }
+    return [...new Set(resolved)];
+  }
+
+  async function startLiveWithRetry(payload: Record<string, unknown>) {
+    try {
+      return await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, payload, 'POST');
+    } catch (err: any) {
+      if (err?.status === 409) {
+        const current = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`).catch(() => null);
+        if (current?.session && current.session.count === 0 && !current.session.chart) {
+          await api(`workspaces/${wsId}/live`, { action: 'end', sessionId: current.session.id }, 'POST').catch(() => {});
+          return await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, payload, 'POST');
+        }
+      }
+      throw err;
+    }
+  }
+
   async function startFromSetlist() {
     if (!selectedSetlistId) { setError('Select a setlist to start.'); return; }
     setBusy(true); setError('');
     try {
       const selected = setlists.find((s) => s.id === selectedSetlistId);
       const isLocalWs = wsId.startsWith('ws-') || wsId.startsWith('demo-') || activeWorkspace.kind === 'personal';
-      if (selected?.songs?.length) {
-        await ensureSongsSynced(selected.songs);
+      const resolvedSongs = resolveLiveSongIds(selected?.songs || []);
+      if (resolvedSongs.length) {
+        await ensureSongsSynced(resolvedSongs);
       }
+      const isLyricsSetlist = selected?.mode === 'lyrics';
+      const uuidSongs = resolvedSongs.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
       const payload = isLocalWs
-        ? { action: 'start', setlistId: selectedSetlistId, setlistName: selected?.name || 'Live Setlist', songs: selected?.songs || [] }
-        : { action: 'start', setlistId: selectedSetlistId };
-      const res = await api<{ session: LiveSession | null }>(
-        `workspaces/${wsId}/live`,
-        payload,
-        'POST'
-      );
+        ? { action: 'start', setlistId: selectedSetlistId, setlistName: selected?.name || 'Live Setlist', songs: resolvedSongs }
+        : isLyricsSetlist && uuidSongs.length > 0
+          ? { action: 'start', setlistName: selected?.name || 'Live Setlist', songs: uuidSongs }
+          : { action: 'start', setlistId: selectedSetlistId, ...(uuidSongs.length > 0 ? { setlistName: selected?.name || 'Live Setlist', songs: uuidSongs } : {}) };
+      const res = await startLiveWithRetry(payload);
       const newSession = res?.session;
       if (!newSession) throw new Error('no_session');
       setSession(newSession);

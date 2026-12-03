@@ -1091,7 +1091,12 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                     if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
                       merged.push(localSong);
                     } else {
-                      merged.push(serverSong);
+                      merged.push({
+                        ...serverSong,
+                        key: serverSong.key || (serverSong as any).musical_key || serverSong.content?.key || localSong?.key,
+                        bpm: serverSong.bpm || serverSong.content?.bpm || localSong?.bpm,
+                        content: serverSong.content || localSong?.content,
+                      });
                     }
                   }
                   for (const p of prev) {
@@ -1139,7 +1144,12 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                     if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
                       merged.push(localSong);
                     } else {
-                      merged.push(serverSong);
+                      merged.push({
+                        ...serverSong,
+                        key: serverSong.key || (serverSong as any).musical_key || serverSong.content?.key || localSong?.key,
+                        bpm: serverSong.bpm || serverSong.content?.bpm || localSong?.bpm,
+                        content: serverSong.content || localSong?.content,
+                      });
                     }
                   }
                   for (const p of prev) {

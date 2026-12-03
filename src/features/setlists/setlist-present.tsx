@@ -434,13 +434,12 @@ export function SetlistPresent({
     return currentManualShift !== 0 ? transposeBars(baseKey, currentManualShift) : baseKey;
   }, [baseKey, currentManualShift]);
 
-  // Transposed lyrics
+  // Lyrics (never transposed)
   const rawLyrics = activeSong?.lyrics || activeSong?.content?.rawText || activeSong?.content?.text || '';
   const displayedLyrics = useMemo(() => {
     if (!rawLyrics) return 'No lyrics available for this sheet.';
-    if (currentManualShift === 0) return rawLyrics;
-    return transposeText(rawLyrics, currentManualShift);
-  }, [rawLyrics, currentManualShift]);
+    return rawLyrics;
+  }, [rawLyrics]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -581,7 +580,7 @@ export function SetlistPresent({
                 if (!screenLocked) setShowMenu((m) => !m);
               }}
               disabled={screenLocked}
-              title="Options (Brightness, Transpose, Zoom)"
+              title={isLyricsSong ? 'Options (Brightness, Zoom)' : 'Options (Brightness, Transpose, Zoom)'}
               aria-label="Options Menu"
               aria-expanded={showMenu}
             >
@@ -594,47 +593,49 @@ export function SetlistPresent({
 
             {showMenu && (
               <div className={styles.presentOptionsMenu} role="menu" aria-label="Performance Options">
-                {/* Transpose Controls */}
-                <div className={styles.presentMenuRow}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span className={styles.presentMenuLabel}>Transpose</span>
-                    {currentManualShift !== 0 && (
-                      <button
-                        type="button"
-                        className={styles.presentMenuResetBtn}
-                        onClick={handleResetTranspose}
-                      >
-                        Reset
-                      </button>
-                    )}
-                  </div>
-                  <div className={styles.presentTransposeControls}>
-                    <button
-                      type="button"
-                      className={styles.presentMenuSmallBtn}
-                      onClick={() => handleTranspose(-1)}
-                      title="Transpose Flat (-1 semitone)"
-                    >
-                      ♭ -1
-                    </button>
-                    <div className={styles.presentKeyBadge}>
-                      <span>{displayedKey || 'Key'}</span>
+                {/* Transpose Controls (Chords only) */}
+                {!isLyricsSong && (
+                  <div className={styles.presentMenuRow}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span className={styles.presentMenuLabel}>Transpose</span>
                       {currentManualShift !== 0 && (
-                        <span className={styles.presentShiftIndicator}>
-                          ({currentManualShift > 0 ? `+${currentManualShift}` : currentManualShift})
-                        </span>
+                        <button
+                          type="button"
+                          className={styles.presentMenuResetBtn}
+                          onClick={handleResetTranspose}
+                        >
+                          Reset
+                        </button>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className={styles.presentMenuSmallBtn}
-                      onClick={() => handleTranspose(1)}
-                      title="Transpose Sharp (+1 semitone)"
-                    >
-                      ♯ +1
-                    </button>
+                    <div className={styles.presentTransposeControls}>
+                      <button
+                        type="button"
+                        className={styles.presentMenuSmallBtn}
+                        onClick={() => handleTranspose(-1)}
+                        title="Transpose Flat (-1 semitone)"
+                      >
+                        ♭ -1
+                      </button>
+                      <div className={styles.presentKeyBadge}>
+                        <span>{displayedKey || 'Key'}</span>
+                        {currentManualShift !== 0 && (
+                          <span className={styles.presentShiftIndicator}>
+                            ({currentManualShift > 0 ? `+${currentManualShift}` : currentManualShift})
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.presentMenuSmallBtn}
+                        onClick={() => handleTranspose(1)}
+                        title="Transpose Sharp (+1 semitone)"
+                      >
+                        ♯ +1
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Zoom Controls */}
                 <div className={styles.presentMenuRow}>

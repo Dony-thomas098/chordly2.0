@@ -1631,7 +1631,8 @@ export function LibraryView({
     if (!viewingSong) return;
     const trimmedTitle = newTitle.trim() || viewingSong.title;
     const trimmedLyrics = newLyrics;
-    if (hasDuplicateSongTitle(trimmedTitle, viewingSong.folder_id, 'lyrics', viewingSong.id)) {
+    const isRenamingTitle = trimmedTitle.toLowerCase() !== viewingSong.title.trim().toLowerCase();
+    if (isRenamingTitle && hasDuplicateSongTitle(trimmedTitle, viewingSong.folder_id, 'lyrics', viewingSong.id)) {
       const existingTitles = songs
         .filter((s) => !s.trashed_at && s.id !== viewingSong.id && (s.mode || 'chords') === 'lyrics' && (s.folder_id || null) === (viewingSong.folder_id || null))
         .map((s) => s.title);
@@ -1663,6 +1664,7 @@ export function LibraryView({
       revision: (viewingSong.revision || 1) + 1,
     };
 
+    let savedLocallyOnly = false;
     if (activeWorkspace?.id) {
       const payload: Record<string, any> = {
         title: updated.title,
@@ -1682,9 +1684,24 @@ export function LibraryView({
         updated.revision = saved?.revision ?? updated.revision;
         updated.chart_id = saved?.chart_id ?? updated.chart_id ?? null;
         updated.chart_ids = saved?.chart_ids ?? (saved?.chart_id ? [saved.chart_id] : updated.chart_ids ?? []);
-      } catch {
-        showToast('Could not save lyrics and the chord chart link. Try again.');
-        return;
+      } catch (err: any) {
+        const currentRev = err?.details?.current?.revision ?? err?.current?.revision;
+        if (typeof currentRev === 'number') {
+          try {
+            const retried = await api<{ revision?: number; chart_id?: string | null; chart_ids?: string[] } | null>(
+              `workspaces/${activeWorkspace.id}/charts/${updated.id}`,
+              { ...payload, revision: currentRev },
+              'PATCH'
+            );
+            updated.revision = retried?.revision ?? currentRev + 1;
+            updated.chart_id = retried?.chart_id ?? updated.chart_id ?? null;
+            updated.chart_ids = retried?.chart_ids ?? (retried?.chart_id ? [retried.chart_id] : updated.chart_ids ?? []);
+          } catch {
+            savedLocallyOnly = true;
+          }
+        } else {
+          savedLocallyOnly = true;
+        }
       }
     }
 
@@ -1721,7 +1738,11 @@ export function LibraryView({
       showTrash: false,
       openedFromRecent: false,
     });
-    showToast(`Lyrics for "${trimmedTitle}" updated successfully`);
+    showToast(
+      savedLocallyOnly
+        ? `Saved "${trimmedTitle}" locally — will sync when connection stabilizes`
+        : `Lyrics for "${trimmedTitle}" updated successfully`
+    );
   }
 
   async function handleCreateLyricsSong() {
@@ -2758,7 +2779,7 @@ export function LibraryView({
             id: c.id,
             folder_id: c.folder_id,
             title: c.title,
-            key: c.key || c.content?.key || 'G',
+            key: c.key || c.musical_key || c.content?.key || 'G',
             bpm: c.bpm || c.content?.bpm || '120',
             timeSignature: c.timeSignature || c.content?.timeSignature || '4/4',
             content: c.content || { schemaVersion: 1, text: c.title, key: c.key || 'G' },
@@ -2796,6 +2817,8 @@ export function LibraryView({
                     s.chart_id !== existing.chart_id ||
                     JSON.stringify(s.chart_ids || []) !== JSON.stringify(existing.chart_ids || []) ||
                     s.title !== existing.title ||
+                    s.key !== existing.key ||
+                    s.bpm !== existing.bpm ||
                     s.folder_id !== existing.folder_id
                   ))
                 );

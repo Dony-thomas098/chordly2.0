@@ -547,6 +547,7 @@ export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyric
         folder_id: c.folder_id,
         title: c.title,
         revision: c.revision,
+        key: c.key || c.content?.key || 'G',
         musical_key: c.key || c.content?.key || 'G',
         content: c.content,
         bpm: c.bpm || c.content?.bpm || '120',

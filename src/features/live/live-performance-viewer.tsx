@@ -1960,23 +1960,25 @@ export function LivePerformanceViewer({
                     </div>
                   )}
 
-                  {/* Transpose */}
-                  <div className={styles.presentMenuRow}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span className={styles.presentMenuLabel}>Transpose (personal)</span>
-                      {transposeSteps !== 0 && (
-                        <button type="button" className={styles.presentMenuResetBtn} onClick={() => setTransposeSteps(0)}>Reset</button>
-                      )}
-                    </div>
-                    <div className={styles.presentTransposeControls}>
-                      <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.max(-12, s - 1))}>♭ −1</button>
-                      <div className={styles.presentKeyBadge}>
-                        <span>{displayedKey || 'Key'}</span>
-                        {transposeSteps !== 0 && <span className={styles.presentShiftIndicator}>({transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps})</span>}
+                  {/* Transpose (Chords mode only) */}
+                  {viewMode === 'chords' && (
+                    <div className={styles.presentMenuRow}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span className={styles.presentMenuLabel}>Transpose (personal)</span>
+                        {transposeSteps !== 0 && (
+                          <button type="button" className={styles.presentMenuResetBtn} onClick={() => setTransposeSteps(0)}>Reset</button>
+                        )}
                       </div>
-                      <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.min(12, s + 1))}>♯ +1</button>
+                      <div className={styles.presentTransposeControls}>
+                        <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.max(-12, s - 1))}>♭ −1</button>
+                        <div className={styles.presentKeyBadge}>
+                          <span>{displayedKey || 'Key'}</span>
+                          {transposeSteps !== 0 && <span className={styles.presentShiftIndicator}>({transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps})</span>}
+                        </div>
+                        <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.min(12, s + 1))}>♯ +1</button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Zoom */}
                   <div className={styles.presentMenuRow}>
