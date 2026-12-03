@@ -349,10 +349,12 @@ export function ChordEditor({
   // Intercept browser/hardware Back button in edit mode to show the confirmation dialog
   useEffect(() => {
     if (typeof window === 'undefined' || readOnly) return;
-    if (!editorGuardActiveRef.current) {
-      window.history.pushState({ chordlyEditorGuard: true }, '', window.location.href);
-      editorGuardActiveRef.current = true;
-    }
+    const guardTimer = window.setTimeout(() => {
+      if (!editorGuardActiveRef.current) {
+        window.history.pushState({ chordlyEditorGuard: true }, '', window.location.href);
+        editorGuardActiveRef.current = true;
+      }
+    }, 50);
 
     function handleEditorPopState(e: PopStateEvent) {
       if (!editorGuardActiveRef.current) return;
@@ -363,6 +365,7 @@ export function ChordEditor({
 
     window.addEventListener('popstate', handleEditorPopState, true);
     return () => {
+      window.clearTimeout(guardTimer);
       window.removeEventListener('popstate', handleEditorPopState, true);
     };
   }, [readOnly]);
@@ -558,7 +561,11 @@ export function ChordEditor({
     if (!selectedBar?.barId) return;
 
     const timer = setTimeout(() => {
-      const el = document.querySelector(`[data-bar-id="${selectedBar.barId}"]`);
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(`[data-bar-id="${selectedBar.barId}"]`));
+      const el = candidates.find((node) => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      }) ?? candidates[0];
       if (!el) return;
 
       // 1. Horizontal scroll within .mobileBarsScrollRow
@@ -573,28 +580,33 @@ export function ChordEditor({
         }
       }
 
-      // 2. Vertical scroll if partially covered by header or bottom docked keypad / offscreen
+      // 2. Vertical scroll so the active bar stays in the visible band between header and docked keypad
       const elRect = el.getBoundingClientRect();
       const keypad = document.querySelector(`.${styles.dockedMobileKeypad}`);
-      const keypadTop = keypad ? keypad.getBoundingClientRect().top : window.innerHeight;
+      const keypadRect = keypad?.getBoundingClientRect();
+      const keypadTop = keypadRect && keypadRect.height > 0 ? keypadRect.top : window.innerHeight;
       const header = document.querySelector(`.${styles.mobileHeader}`) || document.querySelector(`.${styles.desktopTopBar}`);
-      const headerBottom = header ? header.getBoundingClientRect().bottom : 60;
+      const headerRect = header?.getBoundingClientRect();
+      const headerBottom = headerRect && headerRect.height > 0 ? headerRect.bottom : 60;
 
-      const card = el.closest(`.${styles.mobileSectionCard}`) as HTMLElement | null;
-      const cardRect = card ? card.getBoundingClientRect() : elRect;
+      const safeTop = headerBottom + 20;
+      const safeBottom = keypadTop - 28;
+      const scrollContainer = el.closest(`.${styles.mobileScrollArea}`) as HTMLElement | null;
 
-      if (elRect.top < headerBottom + 16) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (card && cardRect.bottom > keypadTop - 16) {
-        const scrollContainer = el.closest(`.${styles.mobileScrollArea}`) as HTMLElement | null;
+      if (elRect.top < safeTop) {
+        const delta = elRect.top - safeTop;
         if (scrollContainer) {
-          const overflow = cardRect.bottom - (keypadTop - 28);
-          scrollContainer.scrollBy({ top: overflow, behavior: 'smooth' });
+          scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
         } else {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          window.scrollBy({ top: delta, behavior: 'smooth' });
         }
-      } else if (elRect.bottom > keypadTop - 24) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (elRect.bottom > safeBottom) {
+        const delta = elRect.bottom - safeBottom + 16;
+        if (scrollContainer) {
+          scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+        } else {
+          window.scrollBy({ top: delta, behavior: 'smooth' });
+        }
       }
     }, 60);
 

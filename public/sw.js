@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chordly-studio-v3';
+const CACHE_NAME = 'chordly-studio-v4';
 const NAV_TIMEOUT_MS = 4000;
 const PRECACHE_ROUTES = ['/', '/library', '/favorites', '/bookmarks', '/tools'];
 
