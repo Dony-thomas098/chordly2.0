@@ -262,6 +262,8 @@ export function SetlistPresent({
     };
   }, [requestWakeLock, releaseWakeLock]);
 
+  const touchSwipeRef = useRef<{ x: number; y: number; time: number } | null>(null);
+
   const handleExit = useCallback(() => {
     releaseWakeLock();
     if (typeof document !== 'undefined' && document.fullscreenElement) {
@@ -784,6 +786,32 @@ export function SetlistPresent({
         {/* CENTER SHEET AREA */}
         <main
           className={styles.presentSheetContainer}
+          onTouchStart={(e) => {
+            if (screenLocked || e.touches.length !== 1) {
+              touchSwipeRef.current = null;
+              return;
+            }
+            touchSwipeRef.current = {
+              x: e.touches[0].clientX,
+              y: e.touches[0].clientY,
+              time: Date.now(),
+            };
+          }}
+          onTouchEnd={(e) => {
+            const start = touchSwipeRef.current;
+            touchSwipeRef.current = null;
+            if (!start || screenLocked || e.changedTouches.length !== 1) return;
+            const dx = e.changedTouches[0].clientX - start.x;
+            const dy = e.changedTouches[0].clientY - start.y;
+            const dt = Date.now() - start.time;
+            if (dt < 600 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+              if (dx < 0) {
+                goToNextSong();
+              } else {
+                goToPrevSong();
+              }
+            }
+          }}
         >
           {isDetailLoading && (
             <div className={styles.presentLoadingIndicator} role="status">
