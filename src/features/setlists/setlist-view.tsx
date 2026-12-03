@@ -402,6 +402,41 @@ export function SetlistView({
     }
   }, [activeSetlist, songs, onUpdateSetlists]);
 
+  const pendingCreatesRef = useRef<Map<string, Promise<{ id: string; revision: number } | null>>>(new Map());
+
+  const syncSetlistToBackend = useCallback(
+    async (targetSetlist: LibrarySetlist, nextSongs: string[], nextName?: string) => {
+      if (!activeWorkspace?.id) return;
+      let targetId = targetSetlist.id;
+      let targetRev = targetSetlist.revision || 1;
+      const pending = pendingCreatesRef.current.get(targetId);
+      if (pending) {
+        const resolved = await pending;
+        if (!resolved?.id) return;
+        targetId = resolved.id;
+        targetRev = resolved.revision || 1;
+      }
+      if (targetId.startsWith('stl-')) return;
+      const endpoint =
+        mode === 'lyrics'
+          ? `workspaces/${activeWorkspace.id}/lyric-setlists/${targetId}`
+          : `workspaces/${activeWorkspace.id}/setlists/${targetId}`;
+      try {
+        const res = await api<{ revision?: number }>(
+          endpoint,
+          { name: (nextName ?? targetSetlist.name).trim(), songs: nextSongs, revision: targetRev },
+          'PATCH'
+        );
+        if (res?.revision) {
+          onUpdateSetlists((prev) =>
+            prev.map((s) => (s.id === targetId ? { ...s, revision: res.revision! } : s))
+          );
+        }
+      } catch {}
+    },
+    [activeWorkspace?.id, api, mode, onUpdateSetlists]
+  );
+
   // Create new setlist handler
   const handleCreateSetlist = (e: React.FormEvent) => {
     e.preventDefault();
@@ -431,20 +466,33 @@ export function SetlistView({
     showToast(`Created setlist "${newSetlist.name}"`);
 
     // Sync with backend API and adopt the server UUID
-    const endpoint = mode === 'lyrics' ? `/workspaces/${activeWorkspace.id}/lyric-setlists` : `/workspaces/${activeWorkspace.id}/setlists`;
-    api<{ id?: string; revision?: number }>(endpoint, { name: newSetlist.name, songs: [] }, 'POST')
+    const endpoint =
+      mode === 'lyrics'
+        ? `workspaces/${activeWorkspace.id}/lyric-setlists`
+        : `workspaces/${activeWorkspace.id}/setlists`;
+    const createPromise = api<{ id?: string; revision?: number }>(
+      endpoint,
+      { name: newSetlist.name, songs: [] },
+      'POST'
+    )
       .then((created) => {
-        if (!created?.id) return;
+        if (!created?.id) return null;
+        const resolved = { id: created.id, revision: created.revision ?? 1 };
         onUpdateSetlists((prev) =>
           prev.map((stl) =>
             stl.id === tempId
-              ? { ...stl, id: created.id!, revision: created.revision ?? stl.revision ?? 1 }
+              ? { ...stl, id: resolved.id, revision: resolved.revision }
               : stl
           )
         );
-        setSelectedSetlistId((cur) => (cur === tempId ? created.id! : cur));
+        setSelectedSetlistId((cur) => (cur === tempId ? resolved.id : cur));
+        return resolved;
       })
-      .catch(() => {});
+      .catch(() => null)
+      .finally(() => {
+        pendingCreatesRef.current.delete(tempId);
+      });
+    pendingCreatesRef.current.set(tempId, createPromise);
   };
 
   // Edit Setlist details handler
@@ -473,11 +521,7 @@ export function SetlistView({
     setEditingSetlist(null);
     showToast(`Setlist updated`);
 
-    // Sync with backend API
-    const endpoint = mode === 'lyrics'
-      ? `/workspaces/${activeWorkspace.id}/lyric-setlists/${editingSetlist.id}`
-      : `/workspaces/${activeWorkspace.id}/setlists/${editingSetlist.id}`;
-    api(endpoint, { name: updatedName, songs: editingSetlist.songs || [] }, 'PATCH').catch(() => {});
+    void syncSetlistToBackend(editingSetlist, editingSetlist.songs || [], updatedName);
   };
 
   // Duplicate Setlist
@@ -519,8 +563,8 @@ export function SetlistView({
     showToast(`Deleted setlist "${target?.name || ''}"`);
 
     const endpoint = mode === 'lyrics'
-      ? `/workspaces/${activeWorkspace.id}/lyric-setlists/${stlId}`
-      : `/workspaces/${activeWorkspace.id}/setlists/${stlId}`;
+      ? `workspaces/${activeWorkspace.id}/lyric-setlists/${stlId}?revision=${target?.revision || 1}`
+      : `workspaces/${activeWorkspace.id}/setlists/${stlId}`;
     api(endpoint, undefined, 'DELETE').catch(() => {});
   };
 
@@ -547,6 +591,7 @@ export function SetlistView({
           : s
       )
     );
+    void syncSetlistToBackend(activeSetlist, reordered);
   };
 
   // Drag and drop reordering
@@ -627,6 +672,7 @@ export function SetlistView({
     setDraggedSongIndex(null);
     setDragOverIndex(null);
     showToast(`Moved "${fromSong.title}" to position ${targetIndex + 1}`);
+    void syncSetlistToBackend(activeSetlist, reorderedAll);
   };
 
   const handleDragEnd = () => {
@@ -721,6 +767,7 @@ export function SetlistView({
       )
     );
     showToast(`Removed "${songTitle}" from setlist`);
+    void syncSetlistToBackend(activeSetlist, updatedSongs);
   };
 
   // Add selected songs from picker modal
@@ -747,6 +794,7 @@ export function SetlistView({
     setActiveModal(null);
     setSelectedPickerSongIds([]);
     setPickerSearch('');
+    void syncSetlistToBackend(activeSetlist, updatedSongs);
   };
 
   // Available songs for the picker (only unique created files, strictly matching active mode, deduplicated, excluding already added songs)

@@ -73,7 +73,8 @@ export async function api<T>(path: string, input?: object, method: 'POST' | 'PAT
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      const response = await fetch('/api/' + path, {
+      const cleanPath = path.replace(/^\/+/, '');
+      const response = await fetch('/api/' + cleanPath, {
         ...(method === 'DELETE'
           ? { method }
           : input === undefined

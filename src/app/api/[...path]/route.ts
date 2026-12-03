@@ -2051,10 +2051,36 @@ function dispatch(request: Request, context: Context) {
         })));
       }
       if ((!subject && method === 'POST') || (subject && method === 'PATCH')) {
-        const schema = z.strictObject({ name: z.string().trim().min(1).max(120), songs: z.array(uuid).min(1).max(200) });
+        const schema = z.strictObject({ name: z.string().trim().min(1).max(120), songs: z.array(uuid).max(200) });
         const raw = await body(request);
         const input = subject ? schema.extend({ revision: z.number().int().min(1).max(2147483647) }).parse(raw)
           : { ...schema.parse(raw), revision: null };
+        if (input.songs.length === 0) {
+          if (!canManageAreaRule(member, 'lyrics')) throw new ApiError(403, 'forbidden');
+          const admin = adminClient();
+          if (!admin) throw new ApiError(503, 'service_unavailable');
+          if (!subject) {
+            const inserted = checked(
+              await admin.from('lyric_setlists').insert({ workspace_id: workspace, name: input.name }).select().single()
+            ) as Record<string, any>;
+            return reply({ ...inserted, songs: [] }, 201);
+          } else {
+            const targetId = uuid.parse(subject);
+            const updated = checked(
+              await admin
+                .from('lyric_setlists')
+                .update({ name: input.name, revision: (input.revision as number) + 1 })
+                .eq('id', targetId)
+                .eq('workspace_id', workspace)
+                .eq('revision', input.revision as number)
+                .select()
+                .maybeSingle()
+            ) as Record<string, any> | null;
+            if (!updated) throw new ApiError(409, 'conflict');
+            await admin.from('lyric_setlist_items').delete().eq('setlist_id', targetId);
+            return reply({ ...updated, songs: [] }, 200);
+          }
+        }
         return reply(checked(await client.rpc('save_lyric_setlist', {
           workspace, title: input.name, songs: input.songs, expected_revision: input.revision,
           target: subject ? uuid.parse(subject) : null,
