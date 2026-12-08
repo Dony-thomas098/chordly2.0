@@ -270,28 +270,25 @@ function persistFolderToDb(workspaceId: string, folder: StoredFolder): void {
 function deleteFolderFromDb(workspaceId: string, folderId: string): void {
   const db = adminClient();
   if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(folderId)) return;
-  const deletedAt = new Date().toISOString();
   trackWrite(
-    Promise.resolve(
-      db
-        .from('folders')
-        .update({ deleted_at: deletedAt })
-        .eq('workspace_id', workspaceId)
-        .eq('id', folderId)
-    ).then(({ error }) => {
-      if (error) console.error('[workspace-store] Failed to soft-delete folder:', error.message);
-    })
-  );
-  trackWrite(
-    Promise.resolve(
-      db
-        .from('lyric_folders')
-        .update({ deleted_at: deletedAt })
-        .eq('workspace_id', workspaceId)
-        .eq('id', folderId)
-    ).then(({ error }) => {
-      if (error) console.error('[workspace-store] Failed to soft-delete lyric_folder:', error.message);
-    })
+    (async () => {
+      await Promise.all([
+        db.from('folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId),
+        db.from('charts').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId),
+        db.from('lyric_folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId),
+        db.from('lyric_sheets').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId),
+      ]);
+      const [folderRes, lyricFolderRes] = await Promise.all([
+        db.from('folders').delete().eq('workspace_id', workspaceId).eq('id', folderId),
+        db.from('lyric_folders').delete().eq('workspace_id', workspaceId).eq('id', folderId),
+      ]);
+      if (folderRes.error) {
+        console.error('[workspace-store] Failed to delete folder:', folderRes.error.message);
+      }
+      if (lyricFolderRes.error) {
+        console.error('[workspace-store] Failed to delete lyric_folder:', lyricFolderRes.error.message);
+      }
+    })()
   );
 }
 
@@ -373,28 +370,24 @@ function persistChartToDb(workspaceId: string, chart: StoredChart): void {
 function deleteChartFromDb(workspaceId: string, chartId: string): void {
   const db = adminClient();
   if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(chartId)) return;
-  const deletedAt = new Date().toISOString();
   trackWrite(
-    Promise.resolve(
-      db
-        .from('charts')
-        .update({ deleted_at: deletedAt })
-        .eq('workspace_id', workspaceId)
-        .eq('id', chartId)
-    ).then(({ error }) => {
-      if (error) console.error('[workspace-store] Failed to soft-delete chart:', error.message);
-    })
-  );
-  trackWrite(
-    Promise.resolve(
-      db
+    (async () => {
+      await db
         .from('lyric_sheets')
-        .update({ deleted_at: deletedAt })
+        .update({ chart_id: null })
         .eq('workspace_id', workspaceId)
-        .eq('id', chartId)
-    ).then(({ error }) => {
-      if (error) console.error('[workspace-store] Failed to soft-delete lyric_sheet:', error.message);
-    })
+        .eq('chart_id', chartId);
+      const [chartRes, lyricRes] = await Promise.all([
+        db.from('charts').delete().eq('workspace_id', workspaceId).eq('id', chartId),
+        db.from('lyric_sheets').delete().eq('workspace_id', workspaceId).eq('id', chartId),
+      ]);
+      if (chartRes.error) {
+        console.error('[workspace-store] Failed to delete chart:', chartRes.error.message);
+      }
+      if (lyricRes.error) {
+        console.error('[workspace-store] Failed to delete lyric_sheet:', lyricRes.error.message);
+      }
+    })()
   );
 }
 
@@ -750,6 +743,7 @@ export function upsertWorkspaceChart(
 export function deleteWorkspaceChart(workspaceId: string, chartId: string): boolean {
   const data = loadWorkspaceData(workspaceId);
   const existing = data.charts.find((c) => c.id === chartId && !c.deleted_at);
+  deleteChartFromDb(workspaceId, chartId);
   if (existing) {
     const now = Date.now();
     existing.deleted_at = new Date(now).toISOString();
@@ -759,7 +753,6 @@ export function deleteWorkspaceChart(workspaceId: string, chartId: string): bool
     data.revision += 1;
     data.lastModified = now;
     memoryStore.set(workspaceId, data);
-    deleteChartFromDb(workspaceId, chartId);
     return true;
   }
   return false;
@@ -870,6 +863,7 @@ export function upsertWorkspaceFolder(
 export function deleteWorkspaceFolder(workspaceId: string, folderId: string): boolean {
   const data = loadWorkspaceData(workspaceId);
   const existing = data.folders.find((f) => f.id === folderId && !f.deleted_at);
+  deleteFolderFromDb(workspaceId, folderId);
   if (existing) {
     const now = Date.now();
     existing.deleted_at = new Date(now).toISOString();
@@ -879,7 +873,6 @@ export function deleteWorkspaceFolder(workspaceId: string, folderId: string): bo
     data.revision += 1;
     data.lastModified = now;
     memoryStore.set(workspaceId, data);
-    deleteFolderFromDb(workspaceId, folderId);
     return true;
   }
   return false;

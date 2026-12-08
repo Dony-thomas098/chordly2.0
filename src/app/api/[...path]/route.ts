@@ -1088,6 +1088,7 @@ function dispatch(request: Request, context: Context) {
             const area = existing?.mode === 'lyrics' ? 'lyrics' : 'chords';
             await requireArea(client, authUser, id, area, 'write');
             deleteWorkspaceChart(id, targetChartId);
+            await flushWorkspaceStoreWrites();
             return reply({ success: true }, 200);
           }
         }
