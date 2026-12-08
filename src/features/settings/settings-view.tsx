@@ -79,6 +79,7 @@ export function SettingsView({
   const [clearFeedback, setClearFeedback] = useState('');
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
   const wakeLockSupported =
     typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -124,14 +125,15 @@ export function SettingsView({
 
   const handleDeleteAccount = async () => {
     setDeletingAccount(true);
+    setDeleteAccountError(null);
     try {
       await api('account', undefined, 'DELETE');
+      setConfirmDeleteAccount(false);
+      await onSignOut();
     } catch {
-      // Proceed to sign out cleanly if already invalidated
+      setDeleteAccountError('Account deletion failed. Your account and session remain active — please try again.');
     } finally {
       setDeletingAccount(false);
-      setConfirmDeleteAccount(false);
-      onSignOut();
     }
   };
 
@@ -610,6 +612,11 @@ export function SettingsView({
                     <p className={styles.cardHelp}>
                       Permanently deletes your account, personal workspace, and any bands you own. This action cannot be undone.
                     </p>
+                    {deleteAccountError && (
+                      <p role="alert" style={{ color: '#fca5a5', fontSize: '0.84rem', marginBottom: '0.75rem' }}>
+                        {deleteAccountError}
+                      </p>
+                    )}
                     {!confirmDeleteAccount ? (
                       <div>
                         <button

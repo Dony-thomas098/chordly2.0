@@ -315,8 +315,8 @@ describe('Phase 2: Live Sync In-Session Editing & Draft Recovery', () => {
     const pubRes = await POST(pubReq, { params: Promise.resolve({ path: ['workspaces', wsId, 'live'] }) });
     expect(pubRes.status).toBe(200);
 
-    // 4. Follower syncs next live state -> receives updated chart with 8-bar line + repeats
-    currentUser = singerMember;
+    // 4. Follower with chords access syncs next live state -> receives updated chart with 8-bar line + repeats
+    currentUser = bandEditor;
     const syncReq = makeGet(`workspaces/${wsId}/live`);
     const syncRes = await GET(syncReq, { params: Promise.resolve({ path: ['workspaces', wsId, 'live'] }) });
     expect(syncRes.status).toBe(200);

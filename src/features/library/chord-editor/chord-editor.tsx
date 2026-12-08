@@ -34,6 +34,7 @@ import {
   getDraftSnapshots,
   clearDraftHistory,
   DraftSnapshot,
+  type DraftScope,
 } from './draft-history';
 
 function formatTimeAgo(timestamp: number): string {
@@ -55,6 +56,8 @@ export interface ChordEditorFolderItem {
 
 export interface ChordEditorProps {
   initialChart: ChordChartData;
+  accountId?: string | null;
+  workspaceId?: string | null;
   restoreDraftByTitle?: boolean;
   folderName?: string;
   folderId?: string | null;
@@ -78,7 +81,9 @@ export interface ChordEditorProps {
 
 export function ChordEditor({
   initialChart,
-  restoreDraftByTitle = true,
+  accountId,
+  workspaceId,
+  restoreDraftByTitle: _restoreDraftByTitle = false,
   folderName = 'Worship',
   folderId,
   folders = [] as ChordEditorFolderItem[],
@@ -96,21 +101,25 @@ export function ChordEditor({
   liveSessionEnded = false,
   canSaveToLibrary = true,
 }: ChordEditorProps) {
+  const draftScope: DraftScope = useMemo(
+    () => ({ accountId, workspaceId, area: libraryMode }),
+    [accountId, workspaceId, libraryMode]
+  );
+
   // Active session and draft history states
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [draftSnapshots, setDraftSnapshots] = useState<DraftSnapshot[]>([]);
   const [restoredBannerVisible, setRestoredBannerVisible] = useState<boolean>(() => {
-    const session = getActiveSession();
+    const session = getActiveSession(draftScope);
     return !!(
       session &&
       session.isDirty &&
       (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))) ||
-        (restoreDraftByTitle && session.chart?.title === initialChart.title))
+        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
     );
   });
   const [restoredSessionTime, setRestoredSessionTime] = useState<string>(() => {
-    const session = getActiveSession();
+    const session = getActiveSession(draftScope);
     if (session?.lastModified) {
       return new Date(session.lastModified).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
@@ -119,14 +128,13 @@ export function ChordEditor({
 
   // Master chart state with Undo / Redo history
   const [history, setHistory] = useState<ChordChartData[]>(() => {
-    const session = getActiveSession();
+    const session = getActiveSession(draftScope);
     if (
       session &&
       session.isDirty &&
       session.chart &&
       (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))) ||
-        (restoreDraftByTitle && session.chart?.title === initialChart.title))
+        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
     ) {
       return [session.chart];
     }
@@ -172,13 +180,12 @@ export function ChordEditor({
   const [activeEventIndex, setActiveEventIndex] = useState<number>(0);
   const [zoom, setZoom] = useState(100);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'draft'>(() => {
-    const session = getActiveSession();
+    const session = getActiveSession(draftScope);
     if (
       session &&
       session.isDirty &&
       (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))) ||
-        (restoreDraftByTitle && session.chart?.title === initialChart.title))
+        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
     ) {
       return 'draft';
     }
@@ -281,19 +288,24 @@ export function ChordEditor({
       setSaveStatus('draft');
 
       // Persist active editing session & draft snapshot
-      saveActiveSession({
-        songId: newChart.id || initialChart.id || 'new',
-        folderId: folderId || null,
-        folderName,
-        libraryMode,
-        chart: newChart,
-        lastModified: Date.now(),
-        isDirty: true,
-      });
+      saveActiveSession(
+        {
+          songId: newChart.id || initialChart.id || 'new',
+          folderId: folderId || null,
+          folderName,
+          libraryMode,
+          accountId: accountId ?? undefined,
+          workspaceId: workspaceId ?? undefined,
+          chart: newChart,
+          lastModified: Date.now(),
+          isDirty: true,
+        },
+        draftScope
+      );
 
       if (onChartChange) onChartChange(newChart);
     },
-    [historyIndex, initialChart.id, folderId, folderName, libraryMode, onChartChange]
+    [historyIndex, initialChart.id, folderId, folderName, libraryMode, accountId, workspaceId, draftScope, onChartChange]
   );
 
   // Undo / Redo
@@ -374,13 +386,13 @@ export function ChordEditor({
     setHistory([initialChart]);
     setHistoryIndex(0);
     setSaveStatus('saved');
-    clearActiveSession();
+    clearActiveSession(draftScope);
     setRestoredBannerVisible(false);
   }
 
   function handleOpenHistory() {
     const songId = chart.id || initialChart.id || 'new';
-    const list = getDraftSnapshots(songId);
+    const list = getDraftSnapshots(songId, draftScope);
     setDraftSnapshots(list);
     setHistoryModalOpen(true);
   }
@@ -393,7 +405,7 @@ export function ChordEditor({
 
   function handleClearHistory() {
     const songId = chart.id || initialChart.id || 'new';
-    clearDraftHistory(songId);
+    clearDraftHistory(songId, draftScope);
     setDraftSnapshots([]);
   }
 
@@ -419,7 +431,7 @@ export function ChordEditor({
         await onSave(chart, targetFolderId);
       }
       setSaveStatus('saved');
-      clearActiveSession();
+      clearActiveSession(draftScope);
       setRestoredBannerVisible(false);
       setSaveDestinationModalOpen(false);
       if ((shouldClose || isPendingCloseAfterSave) && onClose) {
@@ -446,7 +458,7 @@ export function ChordEditor({
       return;
     }
     if (readOnly) {
-      clearActiveSession();
+      clearActiveSession(draftScope);
       if (onClose) onClose();
       return;
     }
@@ -2232,7 +2244,7 @@ export function ChordEditor({
                     onClick={() => {
                       editorGuardActiveRef.current = false;
                       setUnsavedConfirmModalOpen(false);
-                      clearActiveSession();
+                      clearActiveSession(draftScope);
                       if (onClose) onClose();
                     }}
                   >
@@ -2261,7 +2273,7 @@ export function ChordEditor({
                   onClick={() => {
                     editorGuardActiveRef.current = false;
                     setUnsavedConfirmModalOpen(false);
-                    clearActiveSession();
+                    clearActiveSession(draftScope);
                     if (onClose) onClose();
                   }}
                 >

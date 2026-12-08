@@ -134,12 +134,13 @@ function persistSessionToDb(session: LiveSessionMeta): void {
   if (!db) return;
   if (!UUID_REGEX.test(session.workspaceId) || !UUID_REGEX.test(session.sessionId)) return;
 
-  if (session.archived) {
+  const isExpired = new Date(session.expiresAt).getTime() <= Date.now();
+  if (session.archived || isExpired) {
     trackWrite(
       Promise.resolve(
         db
           .from('live_sessions')
-          .update({ deleted_at: new Date().toISOString(), join_code: null })
+          .update({ deleted_at: new Date().toISOString(), join_code: null, expires_at: session.expiresAt })
           .eq('id', session.sessionId)
       ).then(({ error }) => {
         if (error) console.error('[live-store] Failed to archive in Postgres:', error.message);
@@ -152,26 +153,61 @@ function persistSessionToDb(session: LiveSessionMeta): void {
   if (songs.length === 0 || !UUID_REGEX.test(session.hostUserId)) return;
 
   trackWrite(
-    Promise.resolve(
-      db
+    (async () => {
+      // Never resurrect an already-deleted/archived session: update only if deleted_at is null
+      const { data: updated, error: updateErr } = await db
         .from('live_sessions')
-        .upsert(
-          {
-            workspace_id: session.workspaceId,
-            id: session.sessionId,
-            host_id: session.hostUserId,
-            setlist_name: session.name || 'Live Session',
-            songs,
-            song_index: Math.max(1, Math.min(session.songIndex || 1, songs.length)),
-            revision: session.revision || 1,
-            join_code: session.joinCode ?? null,
-            deleted_at: null,
-          },
-          { onConflict: 'workspace_id' }
-        )
-    ).then(({ error }) => {
-      if (error) console.error('[live-store] Failed to persist in Postgres:', error.message);
-    })
+        .update({
+          host_id: session.hostUserId,
+          setlist_name: session.name || 'Live Session',
+          songs,
+          song_index: Math.max(1, Math.min(session.songIndex || 1, songs.length)),
+          revision: session.revision || 1,
+          join_code: session.joinCode ?? null,
+          expires_at: session.expiresAt,
+        })
+        .eq('id', session.sessionId)
+        .eq('workspace_id', session.workspaceId)
+        .is('deleted_at', null)
+        .select('id')
+        .maybeSingle();
+
+      if (updateErr) {
+        console.error('[live-store] Failed to update in Postgres:', updateErr.message);
+        return;
+      }
+      if (!updated) {
+        // Only insert if no deleted row with this id exists
+        const { data: existingRow } = await db
+          .from('live_sessions')
+          .select('id, deleted_at')
+          .eq('id', session.sessionId)
+          .maybeSingle();
+        if (existingRow?.deleted_at) {
+          return;
+        }
+        const { error: insertErr } = await db
+          .from('live_sessions')
+          .upsert(
+            {
+              workspace_id: session.workspaceId,
+              id: session.sessionId,
+              host_id: session.hostUserId,
+              setlist_name: session.name || 'Live Session',
+              songs,
+              song_index: Math.max(1, Math.min(session.songIndex || 1, songs.length)),
+              revision: session.revision || 1,
+              join_code: session.joinCode ?? null,
+              expires_at: session.expiresAt,
+              deleted_at: null,
+            },
+            { onConflict: 'workspace_id' }
+          );
+        if (insertErr) {
+          console.error('[live-store] Failed to insert in Postgres:', insertErr.message);
+        }
+      }
+    })()
   );
 }
 
@@ -315,11 +351,42 @@ export function getLiveSessionByJoinCode(rawCode: string): LiveSessionMeta | nul
   return null;
 }
 
+/**
+ * Hydrates the in-memory live session cache from a trusted DB read WITHOUT triggering
+ * any database writes (keeps read paths side-effect-free).
+ */
+export function hydrateLiveSessionCache(
+  meta: Omit<LiveSessionMeta, 'expiresAt' | 'archived'> &
+    Partial<Pick<LiveSessionMeta, 'expiresAt' | 'archived'>>
+): LiveSessionMeta | null {
+  const data = load();
+  const expiresAt = meta.expiresAt ?? new Date(Date.now() + LIVE_RECOVERY_WINDOW_MS).toISOString();
+  if (meta.archived || new Date(expiresAt).getTime() <= Date.now()) {
+    return null;
+  }
+  const existing = data.sessions[meta.sessionId];
+  if (existing?.archived) {
+    return null;
+  }
+  const record: LiveSessionMeta = {
+    ...meta,
+    joinCode: meta.joinCode ? normalizeJoinCode(meta.joinCode) : meta.joinCode,
+    expiresAt,
+    archived: false,
+  };
+  data.sessions[meta.sessionId] = record;
+  return record;
+}
+
 export function upsertLiveSession(
   meta: Omit<LiveSessionMeta, 'expiresAt' | 'archived'> &
     Partial<Pick<LiveSessionMeta, 'expiresAt' | 'archived'>>
 ): LiveSessionMeta {
   const data = load();
+  const existing = data.sessions[meta.sessionId];
+  if (existing?.archived && !meta.archived) {
+    return existing;
+  }
   const expiresAt = meta.expiresAt ?? new Date(Date.now() + LIVE_RECOVERY_WINDOW_MS).toISOString();
   const record: LiveSessionMeta = {
     ...meta,
@@ -535,7 +602,9 @@ export function getGuestAccess(sessionId: string, userId: string): LiveGuestAcce
   gc();
   const session = data.sessions[sessionId];
   if (!session || session.archived) return null;
-  return data.guestAccess[`${sessionId}:${userId}`] ?? null;
+  const guest = data.guestAccess[`${sessionId}:${userId}`] ?? null;
+  if (!guest || guest.workspaceId !== session.workspaceId) return null;
+  return guest;
 }
 
 export function updateGuestPreferredView(
@@ -549,14 +618,29 @@ export function updateGuestPreferredView(
   if (!session || session.archived) return null;
   const key = `${sessionId}:${userId}`;
   const existing = data.guestAccess[key];
-  if (!existing) return null;
+  if (!existing || existing.workspaceId !== session.workspaceId) return null;
+  const now = new Date().toISOString();
   const updated: LiveGuestAccess = {
     ...existing,
     preferredView,
-    lastSeenAt: new Date().toISOString(),
+    lastSeenAt: now,
   };
   data.guestAccess[key] = updated;
-  persistGuestToDb(updated);
+  const db = adminClient();
+  if (db && UUID_REGEX.test(sessionId) && UUID_REGEX.test(userId) && UUID_REGEX.test(existing.workspaceId)) {
+    trackWrite(
+      Promise.resolve(
+        db
+          .from('live_session_guests')
+          .update({ preferred_view: preferredView, last_seen_at: now })
+          .eq('session_id', sessionId)
+          .eq('workspace_id', existing.workspaceId)
+          .eq('user_id', userId)
+      ).then(({ error }) => {
+        if (error) console.error('[live-store] Failed to update guest preferred_view in Postgres:', error.message);
+      })
+    );
+  }
   return updated;
 }
 
@@ -578,6 +662,7 @@ export function getActiveGuestSessionForUser(
     if (guest.userId !== userId) continue;
     const session = data.sessions[guest.sessionId];
     if (!session || session.archived) continue;
+    if (guest.workspaceId !== session.workspaceId) continue;
     if (new Date(session.expiresAt).getTime() < Date.now()) continue;
     const at = new Date(guest.lastSeenAt).getTime();
     if (at > bestAt) {

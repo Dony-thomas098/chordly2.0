@@ -4,6 +4,7 @@ import { chartImageTypes, chartImportSchema, maxChartImageBytes, photoTranscript
 import { serverClient } from '../../../lib/supabase/server';
 import { resolveMockUserFromCookie } from '../../../server/auth';
 import { requireArea, requireUser } from '../../../server/authz';
+import { reserveChartImportQuota } from '../../../server/chart-import-quota';
 import { ApiError, handle, reply, requireOrigin } from '../../../server/http';
 
 export const runtime = 'nodejs';
@@ -33,6 +34,10 @@ export function POST(request: Request) {
     const user = await requireUser(client, resolveMockUserFromCookie(jar.get('chordly_mock_user')?.value));
     await requireArea(client, user, workspace, 'chords', 'write');
 
+    if (request.headers.get('x-chart-import-consent') !== 'true') {
+      throw new ApiError(400, 'cloud_consent_required', 'Explicit user consent is required for cloud image transcription.');
+    }
+
     const key = process.env.OPENAI_API_KEY?.trim();
     if (!key) throw new ApiError(503, 'chart_import_not_configured');
     const mime = request.headers.get('content-type') ?? '';
@@ -53,6 +58,8 @@ export function POST(request: Request) {
     }
     const bytes = Buffer.concat(chunks);
     if (!matchesImage(bytes, mime)) throw new ApiError(400, 'invalid_chart_image');
+
+    const reservation = await reserveChartImportQuota({ userId: user.id, workspaceId: workspace });
 
     let result: { status?: string; output?: { content?: { type: string; text?: string }[] }[] };
     try {
@@ -75,6 +82,7 @@ export function POST(request: Request) {
       if (!response.ok) throw new Error('Provider rejected the request');
       result = await response.json();
     } catch {
+      await reservation.release(false);
       throw new ApiError(502, 'chart_transcription_unavailable');
     }
 
@@ -96,8 +104,10 @@ export function POST(request: Request) {
           })),
         })),
       });
+      await reservation.release(true);
       return reply({ chart, warnings });
     } catch {
+      await reservation.release(false);
       throw new ApiError(422, 'chart_transcription_unreadable');
     }
   });

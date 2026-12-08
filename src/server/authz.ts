@@ -172,15 +172,22 @@ export async function requireMember(
   }
 
   // 2. Check server-side store (for ws-* / in-memory workspaces)
+  // Reject the legacy shared 'ws-personal' alias unconditionally so accounts never share a namespace.
   if (workspaceId === 'ws-personal') {
+    throw new ApiError(403, 'forbidden');
+  }
+
+  const serverWs = getServerWorkspace(workspaceId);
+  if (serverWs?.kind === 'personal') {
+    const isPersonalOwner =
+      serverWs.owner_id === user.id ||
+      (Boolean(user.email) && serverWs.owner_id.toLowerCase() === user.email!.toLowerCase());
+    if (!isPersonalOwner) {
+      throw new ApiError(403, 'forbidden');
+    }
     return {
       user,
-      workspace: {
-        id: 'ws-personal',
-        kind: 'personal',
-        name: 'Personal Workspace',
-        owner_id: user.id,
-      },
+      workspace: serverWs,
       membership: {
         kind: 'personal',
         role: 'owner',
@@ -194,7 +201,6 @@ export async function requireMember(
     };
   }
 
-  const serverWs = getServerWorkspace(workspaceId);
   const members = listServerWorkspaceMembers(workspaceId);
   const member = members.find(
     (m) =>
@@ -209,7 +215,7 @@ export async function requireMember(
   const isOwner = Boolean(
     serverWs &&
       (serverWs.owner_id === user.id ||
-        (Boolean(user.email) && serverWs.owner_id === user.email))
+        (Boolean(user.email) && serverWs.owner_id.toLowerCase() === user.email!.toLowerCase()))
   );
 
   if (!resolvedMember && !isOwner) {
@@ -263,7 +269,9 @@ export async function requireArea(
 }
 
 /**
- * Verifies that `user` is an Owner or Admin of `workspaceId`.
+ * Verifies that `user` is a whole-band Owner or Admin of `workspaceId`.
+ * Area-scoped admins (`chords_admin`, `lyrics_admin` with editor/viewer role)
+ * do NOT satisfy whole-band administration.
  * Throws 403 if denied.
  */
 export async function requireWorkspaceAdmin(
@@ -273,13 +281,26 @@ export async function requireWorkspaceAdmin(
 ): Promise<MemberContext> {
   const ctx = await requireMember(client, user, workspaceId);
   const isOwner = ctx.workspace.owner_id === user.id || ctx.membership.role === 'owner';
-  const isAdmin =
-    isOwner ||
-    ctx.membership.role === 'admin' ||
-    isChordsAdminRule(ctx.membership) ||
-    isLyricsAdminRule(ctx.membership);
+  const isAdmin = isOwner || ctx.membership.role === 'admin';
   if (!isAdmin) {
     throw new ApiError(403, 'admin_permission_required');
+  }
+  return ctx;
+}
+
+/**
+ * Verifies that `user` is the Owner of `workspaceId`.
+ * Throws 403 if denied.
+ */
+export async function requireWorkspaceOwner(
+  client: SupabaseServerClient,
+  user: AuthUser,
+  workspaceId: string
+): Promise<MemberContext> {
+  const ctx = await requireMember(client, user, workspaceId);
+  const isOwner = ctx.workspace.owner_id === user.id || ctx.membership.role === 'owner';
+  if (!isOwner) {
+    throw new ApiError(403, 'owner_required');
   }
   return ctx;
 }

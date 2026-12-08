@@ -11,10 +11,12 @@ import {
   requireMember,
   requireUser,
   requireWorkspaceAdmin,
+  requireWorkspaceOwner,
 } from '../../../server/authz';
 import {
   canLinkLyricsToChordChartRule,
   canManageAreaRule,
+  hasAreaPermissionRule,
   hasChordsAccessRule,
   hasLyricsAccessRule,
 } from '../../../lib/area-access-rules';
@@ -105,6 +107,7 @@ import {
   loadWorkspacesFile,
   saveServerWorkspace,
   getServerWorkspace,
+  ensurePersonalWorkspaceForUser,
   hydrateUserBookmarksFromDb,
   listUserBookmarks,
   upsertUserBookmark,
@@ -115,6 +118,9 @@ import {
   upsertUserFavorite,
   deleteUserFavorite,
   RevisionConflictError,
+  AreaBoundaryError,
+  ForeignResourceConflictError,
+  verifyNoForeignDbResource,
   StoredWorkspace,
   StoredInvitation,
 } from '../../../server/workspace-store';
@@ -270,7 +276,6 @@ function dispatch(request: Request, context: Context) {
       const authUser = await requireUser(client, mockUser);
       const userId = authUser.id;
       const hasWorkspaceAccess = async (workspaceId: string): Promise<boolean> => {
-        if (workspaceId === 'ws-personal' || workspaceId.startsWith('ws-personal')) return true;
         try {
           await requireMember(client, authUser, workspaceId);
           return true;
@@ -352,7 +357,6 @@ function dispatch(request: Request, context: Context) {
       const authUser = await requireUser(client, mockUser);
       const userId = authUser.id;
       const hasWorkspaceAccess = async (workspaceId: string): Promise<boolean> => {
-        if (workspaceId === 'ws-personal' || workspaceId.startsWith('ws-personal')) return true;
         try {
           await requireMember(client, authUser, workspaceId);
           return true;
@@ -874,18 +878,32 @@ function dispatch(request: Request, context: Context) {
         const raw = serverWorkspaceSync.parse(await body(request));
         const canWriteChords = canManageAreaRule(ctx.membership, 'chords');
         const canWriteLyrics = canManageAreaRule(ctx.membership, 'lyrics');
+        const canReadChords = hasAreaPermissionRule(ctx.membership, 'chords', 'read');
+        const canReadLyrics = hasAreaPermissionRule(ctx.membership, 'lyrics', 'read');
         if (!canWriteChords && !canWriteLyrics) {
           throw new ApiError(403, 'forbidden');
         }
-        const filteredFolders = raw.folders
-          ? raw.folders.filter((f) => (f.mode === 'lyrics' ? canWriteLyrics : canWriteChords))
-          : undefined;
-        const filteredCharts = raw.charts
-          ? raw.charts.filter((c) => (c.mode === 'lyrics' ? canWriteLyrics : canWriteChords))
-          : undefined;
-        const synced = syncWorkspace(id, { ...raw, folders: filteredFolders, charts: filteredCharts });
-        await flushWorkspaceStoreWrites();
-        return reply(synced);
+        try {
+          for (const f of raw.folders ?? []) {
+            if (f?.id) await verifyNoForeignDbResource(id, 'folder', f.id);
+          }
+          for (const c of raw.charts ?? []) {
+            if (c?.id) await verifyNoForeignDbResource(id, 'chart', c.id);
+          }
+          const synced = syncWorkspace(id, raw, {
+            canWriteChords,
+            canWriteLyrics,
+            canReadChords,
+            canReadLyrics,
+          });
+          await flushWorkspaceStoreWrites();
+          return reply(synced);
+        } catch (err) {
+          if (err instanceof ForeignResourceConflictError || err instanceof AreaBoundaryError) {
+            throw new ApiError(403, 'forbidden', err.message);
+          }
+          throw err;
+        }
       }
       const isSupabaseChartSearch = Boolean(
         !mockUser && id && uuid.safeParse(id).success && resource === 'charts' && subject === 'search' && method === 'GET'
@@ -913,7 +931,7 @@ function dispatch(request: Request, context: Context) {
           return reply({ success: true, left: true });
         }
         if (method === 'DELETE' && !resource) {
-          await requireWorkspaceAdmin(client, authUser, id);
+          await requireWorkspaceOwner(client, authUser, id);
           deleteServerWorkspace(id);
           return reply({ success: true, deleted: true });
         }
@@ -1021,26 +1039,41 @@ function dispatch(request: Request, context: Context) {
                 throw new ApiError(403, 'admin_required');
               }
             }
-            const created = upsertWorkspaceChart(id, {
-              ...raw,
-              key: raw.key ?? undefined,
-              lyrics: raw.lyrics ?? undefined,
-              bpm: raw.bpm !== undefined && raw.bpm !== null ? String(raw.bpm) : undefined,
-              chart_id: linkIds !== undefined ? (linkIds[0] ?? null) : linkId,
-              chart_ids: linkIds,
-              created_by: authUser.id,
-            });
-            await flushWorkspaceStoreWrites();
-            await confirmSavedLyrics(id, created);
-            return reply(created, 201);
+            try {
+              if (raw.id) {
+                await verifyNoForeignDbResource(id, 'chart', raw.id);
+              }
+              const created = upsertWorkspaceChart(id, {
+                ...raw,
+                createNew: true,
+                key: raw.key ?? undefined,
+                lyrics: raw.lyrics ?? undefined,
+                bpm: raw.bpm !== undefined && raw.bpm !== null ? String(raw.bpm) : undefined,
+                chart_id: linkIds !== undefined ? (linkIds[0] ?? null) : linkId,
+                chart_ids: linkIds,
+                created_by: authUser.id,
+              });
+              await flushWorkspaceStoreWrites();
+              await confirmSavedLyrics(id, created);
+              return reply(created, 201);
+            } catch (err) {
+              if (err instanceof ForeignResourceConflictError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
+              throw err;
+            }
           }
           if (method === 'PATCH' && subject) {
             const targetChartId = entityId.parse(subject);
             const raw = serverChartPatch.parse(await body(request));
             const wsData = loadWorkspaceData(id);
             const existing = wsData.charts.find((c) => c.id === targetChartId);
-            const area = (existing?.mode || raw.mode) === 'lyrics' ? 'lyrics' : 'chords';
+            const existingArea = existing ? (existing.mode === 'lyrics' ? 'lyrics' : 'chords') : undefined;
+            const area = existingArea ?? (raw.mode === 'lyrics' ? 'lyrics' : 'chords');
             const ctx = await requireArea(client, authUser, id, area, 'write');
+            if (existingArea && raw.mode && raw.mode !== existingArea) {
+              throw new ApiError(403, 'forbidden', 'Cannot change chart area/mode');
+            }
             const linkId = raw.chart_id !== undefined ? raw.chart_id : raw.chartId;
             const linkIdsRaw = raw.chart_ids !== undefined ? raw.chart_ids : raw.chartIds;
             const hasLinkInput = linkIdsRaw !== undefined || linkId !== undefined;
@@ -1055,6 +1088,7 @@ function dispatch(request: Request, context: Context) {
               }
             }
             try {
+              await verifyNoForeignDbResource(id, 'chart', targetChartId);
               const updated = upsertWorkspaceChart(id, {
                 ...raw,
                 key: raw.key ?? undefined,
@@ -1073,6 +1107,9 @@ function dispatch(request: Request, context: Context) {
               }
               return reply(updated, 200);
             } catch (err) {
+              if (err instanceof ForeignResourceConflictError || err instanceof AreaBoundaryError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
               if (err instanceof RevisionConflictError) {
                 throw new ApiError(409, 'conflict', 'Chart has a newer revision on the server', {
                   current: err.current,
@@ -1087,7 +1124,15 @@ function dispatch(request: Request, context: Context) {
             const existing = wsData.charts.find((c) => c.id === targetChartId);
             const area = existing?.mode === 'lyrics' ? 'lyrics' : 'chords';
             await requireArea(client, authUser, id, area, 'write');
-            deleteWorkspaceChart(id, targetChartId);
+            try {
+              await verifyNoForeignDbResource(id, 'chart', targetChartId);
+              deleteWorkspaceChart(id, targetChartId, area);
+            } catch (err) {
+              if (err instanceof ForeignResourceConflictError || err instanceof AreaBoundaryError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
+              throw err;
+            }
             await flushWorkspaceStoreWrites();
             return reply({ success: true }, 200);
           }
@@ -1096,8 +1141,8 @@ function dispatch(request: Request, context: Context) {
           await hydrateWorkspaceFromDbIfNeeded(id);
           if (method === 'GET') {
             const ctx = await requireMember(client, authUser, id);
-            const canReadChords = canManageAreaRule(ctx.membership, 'chords') || ctx.membership.chords_access !== false;
-            const canReadLyrics = canManageAreaRule(ctx.membership, 'lyrics') || ctx.membership.lyrics_access !== false;
+            const canReadChords = hasAreaPermissionRule(ctx.membership, 'chords', 'read');
+            const canReadLyrics = hasAreaPermissionRule(ctx.membership, 'lyrics', 'read');
             return reply(
               loadWorkspaceData(id).folders.filter((f) =>
                 !f.deleted_at && (f.mode === 'lyrics' ? canReadLyrics : canReadChords)
@@ -1108,10 +1153,16 @@ function dispatch(request: Request, context: Context) {
             const raw = serverFolderCreate.parse(await body(request));
             await requireArea(client, authUser, id, raw.mode === 'lyrics' ? 'lyrics' : 'chords', 'write');
             try {
-              const createdFolder = upsertWorkspaceFolder(id, { ...raw, created_by: authUser.id });
+              if (raw.id) {
+                await verifyNoForeignDbResource(id, 'folder', raw.id);
+              }
+              const createdFolder = upsertWorkspaceFolder(id, { ...raw, createNew: true, created_by: authUser.id });
               await flushWorkspaceStoreWrites();
               return reply(createdFolder, 201);
             } catch (err) {
+              if (err instanceof ForeignResourceConflictError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
               if (err instanceof DuplicateFolderNameError) {
                 throw new ApiError(409, 'duplicate_folder_name', err.message);
               }
@@ -1122,12 +1173,21 @@ function dispatch(request: Request, context: Context) {
             const targetFolderId = entityId.parse(subject);
             const raw = serverFolderPatch.parse(await body(request));
             const existing = loadWorkspaceData(id).folders.find((f) => f.id === targetFolderId);
-            await requireArea(client, authUser, id, (existing?.mode || raw.mode) === 'lyrics' ? 'lyrics' : 'chords', 'write');
+            const existingArea = existing ? (existing.mode === 'lyrics' ? 'lyrics' : 'chords') : undefined;
+            const area = existingArea ?? (raw.mode === 'lyrics' ? 'lyrics' : 'chords');
+            await requireArea(client, authUser, id, area, 'write');
+            if (existingArea && raw.mode && raw.mode !== existingArea) {
+              throw new ApiError(403, 'forbidden', 'Cannot change folder area/mode');
+            }
             try {
+              await verifyNoForeignDbResource(id, 'folder', targetFolderId);
               const updatedFolder = upsertWorkspaceFolder(id, { ...raw, id: targetFolderId, expectedRevision: raw.revision });
               await flushWorkspaceStoreWrites();
               return reply(updatedFolder, 200);
             } catch (err) {
+              if (err instanceof ForeignResourceConflictError || err instanceof AreaBoundaryError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
               if (err instanceof DuplicateFolderNameError) {
                 throw new ApiError(409, 'duplicate_folder_name', err.message);
               }
@@ -1142,8 +1202,17 @@ function dispatch(request: Request, context: Context) {
           if (method === 'DELETE' && subject) {
             const targetFolderId = entityId.parse(subject);
             const existing = loadWorkspaceData(id).folders.find((f) => f.id === targetFolderId);
-            await requireArea(client, authUser, id, existing?.mode === 'lyrics' ? 'lyrics' : 'chords', 'write');
-            deleteWorkspaceFolder(id, targetFolderId);
+            const area = existing?.mode === 'lyrics' ? 'lyrics' : 'chords';
+            await requireArea(client, authUser, id, area, 'write');
+            try {
+              await verifyNoForeignDbResource(id, 'folder', targetFolderId);
+              deleteWorkspaceFolder(id, targetFolderId, area);
+            } catch (err) {
+              if (err instanceof ForeignResourceConflictError || err instanceof AreaBoundaryError) {
+                throw new ApiError(403, 'forbidden', err.message);
+              }
+              throw err;
+            }
             await flushWorkspaceStoreWrites();
             return reply({ success: true }, 200);
           }
@@ -1272,12 +1341,46 @@ function dispatch(request: Request, context: Context) {
               return reply({ success: true, transferred: true });
             }
             if (method === 'PATCH') {
-              await requireWorkspaceAdmin(client, authUser, id);
-              const serverWs = getServerWorkspace(id);
-              if (targetMemberId === serverWs?.owner_id) {
-                throw new ApiError(400, 'invalid_input', 'Cannot change the role or permissions of the band owner');
+              const ctx = await requireMember(client, authUser, id);
+              const isOwner = ctx.workspace.owner_id === authUser.id || ctx.membership.role === 'owner';
+              const isBandAdmin = isOwner || ctx.membership.role === 'admin';
+              const isChordsAdmin = isChordsAdminRule(ctx.membership);
+              const isLyricsAdmin = isLyricsAdminRule(ctx.membership);
+              if (!isBandAdmin && !isChordsAdmin && !isLyricsAdmin) {
+                throw new ApiError(403, 'admin_permission_required');
               }
+
               const raw = serverMemberPatch.parse(await body(request));
+
+              const serverWs = getServerWorkspace(id);
+              const currentMembers = listServerWorkspaceMembers(id);
+              const targetMember = currentMembers.find((m) => m.userId === targetMemberId);
+              if (!targetMember && targetMemberId !== serverWs?.owner_id) {
+                throw new ApiError(404, 'not_found');
+              }
+              if (targetMemberId === serverWs?.owner_id || targetMember?.role === 'owner') {
+                throw new ApiError(403, 'forbidden', 'Cannot change the role or permissions of the band owner');
+              }
+
+              if (targetMember?.role === 'admin' && !isOwner) {
+                throw new ApiError(403, 'owner_required', 'Only the band owner can modify administrators');
+              }
+              if (raw.role === 'admin' && !isOwner) {
+                throw new ApiError(403, 'owner_required', 'Only the band owner can promote administrators');
+              }
+              if ((raw.chords_admin !== undefined || raw.lyrics_admin !== undefined) && !isOwner) {
+                throw new ApiError(403, 'owner_required', 'Only the band owner can grant or revoke area admin authority');
+              }
+              if ((raw.role !== undefined || raw.musicalRole !== undefined || raw.instrument !== undefined) && !isBandAdmin) {
+                throw new ApiError(403, 'admin_permission_required', 'Area administrators cannot change whole-band roles');
+              }
+              if (raw.chords_access !== undefined && !isBandAdmin && !isChordsAdmin) {
+                throw new ApiError(403, 'chords_admin_required', 'Missing chords admin authority');
+              }
+              if (raw.lyrics_access !== undefined && !isBandAdmin && !isLyricsAdmin) {
+                throw new ApiError(403, 'lyrics_admin_required', 'Missing lyrics admin authority');
+              }
+
               const updates: any = {};
               if (raw.role) {
                 updates.role = raw.role;
@@ -1296,7 +1399,16 @@ function dispatch(request: Request, context: Context) {
               return reply({ success: true, updated: true, updates });
             }
             if (method === 'DELETE') {
-              await requireWorkspaceAdmin(client, authUser, id);
+              const ctx = await requireWorkspaceAdmin(client, authUser, id);
+              const isOwner = ctx.workspace.owner_id === authUser.id || ctx.membership.role === 'owner';
+              const serverWs = getServerWorkspace(id);
+              const targetMember = listServerWorkspaceMembers(id).find((m) => m.userId === targetMemberId);
+              if (targetMemberId === serverWs?.owner_id || targetMember?.role === 'owner') {
+                throw new ApiError(403, 'forbidden', 'Cannot remove the band owner');
+              }
+              if (targetMember?.role === 'admin' && !isOwner) {
+                throw new ApiError(403, 'owner_required', 'Only the band owner can remove administrators');
+              }
               removeServerWorkspaceMember(id, targetMemberId);
               return reply({ success: true, removed: true });
             }
@@ -1330,17 +1442,23 @@ function dispatch(request: Request, context: Context) {
           const canManageLyrics = canManageAreaRule(ctx.membership, 'lyrics');
           const canLeadLive = ctx.membership.role === 'owner' || canManageChords || canManageLyrics;
 
-          const buildDemoSnapshot = (meta: ReturnType<typeof getLiveSessionForWorkspace>) => {
+          const buildDemoSnapshot = (
+            meta: ReturnType<typeof getLiveSessionForWorkspace>,
+            membership = ctx.membership
+          ) => {
             if (!meta || meta.archived) return null;
+            const canReadChords = hasChordsAccessRule(membership);
+            const canReadLyrics = hasLyricsAccessRule(membership);
+            if (!canReadChords && !canReadLyrics) return null;
             const songs = meta.songs || [];
             const idx = Math.max(1, Math.min(meta.songIndex || 1, Math.max(1, songs.length)));
             const currentChartId = songs[idx - 1];
             const wsData = loadWorkspaceData(id);
             const chartDoc = currentChartId ? wsData.charts.find((c) => c.id === currentChartId && !c.trashed_at) : null;
-            const lyricCandidates = wsData.charts.filter(
-              (c) => !c.trashed_at && (c.mode === 'lyrics' || Boolean(c.lyrics))
-            );
-            const matchingLyric = chartDoc
+            const lyricCandidates = canReadLyrics
+              ? wsData.charts.filter((c) => !c.trashed_at && (c.mode === 'lyrics' || Boolean(c.lyrics)))
+              : [];
+            const matchingLyric = chartDoc && canReadLyrics
               ? lyricCandidates.find(
                   (c) =>
                     normalizeLinkedChartIds(c.chart_id, c.chart_ids).includes(chartDoc.id) ||
@@ -1351,9 +1469,11 @@ function dispatch(request: Request, context: Context) {
                 ) ??
                 null
               : null;
-            const chordCandidates = wsData.charts.filter((c) => !c.trashed_at && c.mode !== 'lyrics');
+            const chordCandidates = canReadChords
+              ? wsData.charts.filter((c) => !c.trashed_at && c.mode !== 'lyrics')
+              : [];
             const chartDocLinkedIds = chartDoc ? normalizeLinkedChartIds(chartDoc.chart_id, chartDoc.chart_ids) : [];
-            const matchingChord = chartDoc
+            const matchingChord = chartDoc && canReadChords
               ? chordCandidates.find(
                   (c) => chartDocLinkedIds.includes(c.id) || (c as any).linkedLyricSheetId === chartDoc.id
                 ) ??
@@ -1364,12 +1484,30 @@ function dispatch(request: Request, context: Context) {
               : null;
 
             const override = currentChartId && meta.overrides ? meta.overrides[currentChartId] : null;
+            const chartMode = chartDoc?.mode || (override?.lyrics || chartDoc?.lyrics ? 'lyrics' : 'chords');
+            const filteredOverrides = meta.overrides
+              ? Object.fromEntries(
+                  Object.entries(meta.overrides).map(([k, v]) => [
+                    k,
+                    {
+                      ...v,
+                      ...(canReadChords ? {} : { content: undefined, key: undefined, bpm: undefined, timeSignature: undefined }),
+                      ...(canReadLyrics ? {} : { lyrics: undefined }),
+                    },
+                  ])
+                )
+              : {};
 
-            const isHost = meta.hostUserId === actorId && canLeadLive;
-            const isBackup = Boolean(meta.backupHostId && meta.backupHostId === actorId && canLeadLive);
+            const memberCanLead = membership.role === 'owner' || canManageAreaRule(membership, 'chords') || canManageAreaRule(membership, 'lyrics');
+            const isHost = meta.hostUserId === actorId && memberCanLead;
+            const isBackup = Boolean(meta.backupHostId && meta.backupHostId === actorId && memberCanLead);
             const hostDisconnected = meta.hostLastSeenAt
               ? Date.now() - new Date(meta.hostLastSeenAt).getTime() >= 20000
               : false;
+            const hasPermittedChart = Boolean(
+              (chartDoc && (chartMode === 'lyrics' ? (canReadLyrics || Boolean(matchingChord)) : (canReadChords || Boolean(matchingLyric)))) ||
+              (override && ((canReadChords && override.content) || (canReadLyrics && override.lyrics !== undefined)))
+            );
             return {
               id: meta.sessionId,
               name: meta.name || 'Live Session',
@@ -1386,24 +1524,33 @@ function dispatch(request: Request, context: Context) {
               sectionId: meta.sectionId ?? null,
               sectionLine: meta.sectionLine ?? null,
               sectionCueRevision: meta.sectionCueRevision ?? null,
-              chart: (chartDoc || override) ? {
+              chart: hasPermittedChart ? {
                 id: chartDoc?.id || override?.chartId || currentChartId,
                 title: override?.title || chartDoc?.title || 'Chart',
                 revision: override?.revision || chartDoc?.revision || 1,
-                key: override?.key || chartDoc?.key || chartDoc?.content?.key || matchingChord?.key || matchingChord?.content?.key,
-                bpm: override?.bpm || chartDoc?.bpm || chartDoc?.content?.bpm || matchingChord?.bpm || matchingChord?.content?.bpm,
-                timeSignature: override?.timeSignature || chartDoc?.timeSignature || chartDoc?.content?.timeSignature || matchingChord?.timeSignature,
-                mode: chartDoc?.mode || (override?.lyrics || chartDoc?.lyrics ? 'lyrics' : 'chords'),
-                lyrics: override?.lyrics !== undefined ? override.lyrics : (chartDoc?.lyrics || matchingLyric?.lyrics || undefined),
-                content: override?.content || chartDoc?.content || matchingChord?.content || { sections: [] },
+                key: canReadChords ? (override?.key || chartDoc?.key || chartDoc?.content?.key || matchingChord?.key || matchingChord?.content?.key) : undefined,
+                bpm: canReadChords ? (override?.bpm || chartDoc?.bpm || chartDoc?.content?.bpm || matchingChord?.bpm || matchingChord?.content?.bpm) : undefined,
+                timeSignature: canReadChords ? (override?.timeSignature || chartDoc?.timeSignature || chartDoc?.content?.timeSignature || matchingChord?.timeSignature) : undefined,
+                mode: chartMode,
+                lyrics: canReadLyrics ? (override?.lyrics !== undefined ? override.lyrics : (chartDoc?.lyrics || matchingLyric?.lyrics || undefined)) : undefined,
+                content: canReadChords ? (override?.content || chartDoc?.content || matchingChord?.content || { sections: [] }) : undefined,
                 isLiveDraft: Boolean(override),
               } : null,
-              sharedDraft: override ? { title: override.title, content: override.content, lyrics: override.lyrics } : undefined,
-              overrides: meta.overrides ?? {},
+              sharedDraft: override && ((canReadChords && override.content) || (canReadLyrics && override.lyrics !== undefined))
+                ? {
+                    title: override.title,
+                    content: canReadChords ? override.content : undefined,
+                    lyrics: canReadLyrics ? override.lyrics : undefined,
+                  }
+                : undefined,
+              overrides: filteredOverrides,
             };
           };
 
           if (subject === 'recovery') {
+            if (!hasChordsAccessRule(ctx.membership) && !hasLyricsAccessRule(ctx.membership)) {
+              throw new ApiError(403, 'forbidden');
+            }
             if (method === 'GET') {
               const recoverable = getRecoverableSessionForUser(id, actorId);
               if (!recoverable) return reply({ session: null });
@@ -1434,6 +1581,9 @@ function dispatch(request: Request, context: Context) {
           }
 
           if (subject === 'stream' && method === 'GET') {
+            if (!hasChordsAccessRule(ctx.membership) && !hasLyricsAccessRule(ctx.membership)) {
+              throw new ApiError(403, 'forbidden');
+            }
             const encoder = new TextEncoder();
             let unsubscribe: (() => void) | null = null;
             let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
@@ -1450,14 +1600,28 @@ function dispatch(request: Request, context: Context) {
 
                 // Send initial snapshot immediately
                 const initialMeta = getLiveSessionForWorkspace(id);
-                sendEvent('session', { session: buildDemoSnapshot(initialMeta) });
+                sendEvent('session', { session: buildDemoSnapshot(initialMeta, ctx.membership) });
 
                 unsubscribe = subscribeLiveEvents(id, (ev) => {
-                  const latest = ev.type === 'ended' ? null : getLiveSessionForWorkspace(id);
-                  sendEvent(ev.type, {
-                    session: buildDemoSnapshot(latest),
-                    event: ev,
-                  });
+                  void requireMember(client, authUser, id)
+                    .then((freshCtx) => {
+                      const canReadAny =
+                        hasChordsAccessRule(freshCtx.membership) || hasLyricsAccessRule(freshCtx.membership);
+                      if (!canReadAny) {
+                        sendEvent('ended', { session: null, revoked: true });
+                        if (unsubscribe) unsubscribe();
+                        return;
+                      }
+                      const latest = ev.type === 'ended' ? null : getLiveSessionForWorkspace(id);
+                      sendEvent(ev.type, {
+                        session: buildDemoSnapshot(latest, freshCtx.membership),
+                        event: ev,
+                      });
+                    })
+                    .catch(() => {
+                      sendEvent('ended', { session: null, revoked: true });
+                      if (unsubscribe) unsubscribe();
+                    });
                 });
 
                 keepAliveTimer = setInterval(() => {
@@ -1541,16 +1705,19 @@ function dispatch(request: Request, context: Context) {
           }
 
           if (!subject && method === 'GET') {
-            const meta = getLiveSessionForWorkspace(id);
-            return reply({ session: buildDemoSnapshot(meta) });
-          }
-
-          if (subject === 'lyrics' && method === 'GET') {
-            if (!hasLyricsAccessRule(ctx.membership) && !hasChordsAccessRule(ctx.membership)) {
+            if (!hasChordsAccessRule(ctx.membership) && !hasLyricsAccessRule(ctx.membership)) {
               throw new ApiError(403, 'forbidden');
             }
             const meta = getLiveSessionForWorkspace(id);
-            const snapshot = buildDemoSnapshot(meta);
+            return reply({ session: buildDemoSnapshot(meta, ctx.membership) });
+          }
+
+          if (subject === 'lyrics' && method === 'GET') {
+            if (!hasLyricsAccessRule(ctx.membership)) {
+              throw new ApiError(403, 'lyrics_access_required');
+            }
+            const meta = getLiveSessionForWorkspace(id);
+            const snapshot = buildDemoSnapshot(meta, ctx.membership);
             if (!snapshot) return reply({ session: null });
             return reply({
               session: {
@@ -2029,8 +2196,12 @@ function dispatch(request: Request, context: Context) {
       }
     }
     if (workspace && resource === 'lyric-rehearsal' && path.length === 3) {
-      if (method === 'GET') return reply(checked(await client.rpc('lyric_rehearsal', { workspace, action: 'read', input: {} })));
+      if (method === 'GET') {
+        await requireArea(client, user, workspace, 'lyrics', 'read');
+        return reply(checked(await client.rpc('lyric_rehearsal', { workspace, action: 'read', input: {} })));
+      }
       if (method === 'POST') {
+        await requireArea(client, user, workspace, 'lyrics', 'write');
         const revision = z.number().int().positive().max(2147483647);
         const input = z.discriminatedUnion('action', [
           z.strictObject({ action: z.literal('start'), setlistId: uuid }),
@@ -2689,6 +2860,7 @@ function dispatch(request: Request, context: Context) {
     }
     if (workspace && resource === 'chart-trash' && (method === 'GET' || method === 'POST')
       && (path.length === 3 || path.length === 4)) {
+      await requireArea(client, user, workspace, 'chords', method === 'GET' ? 'read' : 'write');
       const target = subject ? uuid.parse(subject) : undefined;
       if (!target && method !== 'GET') throw new ApiError(404, 'not_found');
       const action = method === 'GET' ? (target ? 'usage' : 'list')
@@ -2774,10 +2946,11 @@ function dispatch(request: Request, context: Context) {
                 description: w.description,
               };
             });
+          const personalWs = await ensurePersonalWorkspaceForUser(user, client);
           return reply([
             {
-              id: 'ws-personal',
-              name: 'Personal Workspace',
+              id: personalWs.id,
+              name: personalWs.name || 'Personal Workspace',
               kind: 'personal',
               owner_id: user.id,
               member_role: 'owner',
@@ -2855,6 +3028,17 @@ function dispatch(request: Request, context: Context) {
           if (w.kind === 'personal') return w.owner_id === user.id;
           return w.owner_id === user.id || roles.has(w.id);
         });
+
+        if (!validWorkspaces.some((w) => w.kind === 'personal' && w.owner_id === user.id)) {
+          const personalWs = await ensurePersonalWorkspaceForUser(user, client);
+          validWorkspaces.unshift({
+            id: personalWs.id,
+            name: personalWs.name,
+            kind: 'personal',
+            owner_id: personalWs.owner_id,
+            created_at: personalWs.createdAt,
+          } as any);
+        }
 
         const formatted = validWorkspaces.map((workspace) => {
           const m = roles.get(workspace.id);
@@ -3145,8 +3329,16 @@ function dispatch(request: Request, context: Context) {
         }
         if (path.length === 4 && method === 'PATCH') {
           const raw = (await body(request)) as Record<string, any>;
+          const ctx = await requireMember(client, user, workspace);
+          const isOwner = ctx.workspace.owner_id === user.id || ctx.membership.role === 'owner';
+          const isBandAdmin = isOwner || ctx.membership.role === 'admin';
+          const isChordsAdmin = isChordsAdminRule(ctx.membership);
+          const isLyricsAdmin = isLyricsAdminRule(ctx.membership);
           if (raw && (raw.chords_access !== undefined || raw.lyrics_access !== undefined || raw.chords_admin !== undefined || raw.lyrics_admin !== undefined)) {
             const areaPerms = workspaceInputs['member-area-permissions'].parse(raw);
+            if ((raw.chords_admin !== undefined || raw.lyrics_admin !== undefined) && !isOwner) {
+              throw new ApiError(403, 'owner_required', 'Only the band owner can grant or revoke area admin authority');
+            }
             const permResult = await client.rpc('update_member_area_permissions', {
               workspace,
               target_user: target,
@@ -3156,6 +3348,15 @@ function dispatch(request: Request, context: Context) {
               lyrics_admin: Boolean(areaPerms.lyrics_admin),
             });
             if (permResult.error?.code === 'PGRST202' || permResult.error?.code === '42883') {
+              if (!isBandAdmin && !isChordsAdmin && !isLyricsAdmin) {
+                throw new ApiError(403, 'admin_permission_required');
+              }
+              if (areaPerms.chords_access !== undefined && !isBandAdmin && !isChordsAdmin) {
+                throw new ApiError(403, 'chords_admin_required');
+              }
+              if (areaPerms.lyrics_access !== undefined && !isBandAdmin && !isLyricsAdmin) {
+                throw new ApiError(403, 'lyrics_admin_required');
+              }
               updateServerWorkspaceMember(workspace, target, {
                 chordsAccess: areaPerms.chords_access,
                 lyricsAccess: areaPerms.lyrics_access,
@@ -3173,6 +3374,12 @@ function dispatch(request: Request, context: Context) {
             }
           }
           if (raw && (raw.role || raw.musicalRole)) {
+            if (!isBandAdmin) {
+              throw new ApiError(403, 'admin_permission_required');
+            }
+            if (raw.role === 'admin' && !isOwner) {
+              throw new ApiError(403, 'owner_required');
+            }
             const roleUpdates: any = {};
             if (raw.role) {
               roleUpdates.role = raw.role;
@@ -3188,10 +3395,11 @@ function dispatch(request: Request, context: Context) {
               }
             }
             if (raw.musicalRole) roleUpdates.musicalRole = raw.musicalRole;
-            updateServerWorkspaceMember(workspace, target, roleUpdates);
-            return command('member-role', {
+            const roleRes = await command('member-role', {
               ...workspaceInputs['member-role'].parse(raw), id: target,
             });
+            updateServerWorkspaceMember(workspace, target, roleUpdates);
+            return roleRes;
           }
           return reply({ success: true, id: target });
         }

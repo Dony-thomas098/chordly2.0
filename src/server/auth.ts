@@ -197,12 +197,12 @@ export async function authOperation(client: Client, action: string, request: Req
       return reply({ accepted: true }, 202);
     }
     case 'logout': {
+      authError((await client.auth.signOut({ scope: 'local' })).error);
       try {
         const jar = await cookies();
         jar.delete('chordly_mock_user');
       } catch {}
-      authError((await client.auth.signOut({ scope: 'local' })).error);
-      return reply({});
+      return reply({ signedOut: true });
     }
     case 'reset': {
       const { email } = z.strictObject({ email: z.email().max(254) }).parse(await body(request));

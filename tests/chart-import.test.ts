@@ -24,10 +24,16 @@ vi.mock('../src/server/http', () => ({
   },
 }));
 
-function request(bytes = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])) {
+function request(
+  bytes = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  consent = true
+) {
   return new Request('http://localhost/api/chart-import?workspace=ws-personal', {
     method: 'POST',
-    headers: { 'Content-Type': 'image/png' },
+    headers: {
+      'Content-Type': 'image/png',
+      ...(consent ? { 'X-Chart-Import-Consent': 'true' } : {}),
+    },
     body: bytes,
   });
 }
@@ -124,5 +130,84 @@ describe('photo chart import', () => {
     expect(parsed.chordsText).toContain('[Palavi]');
     expect(parsed.chordsText).toContain('[BG]');
     expect(parsed.chordsText).toContain('|| G | F | C | G ||');
+  });
+
+  it('requires explicit consent on /api/chart-import and defaults photo conversion to zero-network local OCR', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'test-key');
+    const provider = vi.fn();
+    vi.stubGlobal('fetch', provider);
+
+    // 1. Server rejects upload without explicit consent header
+    const noConsentRes = await POST(request(undefined, false));
+    expect(noConsentRes.status).toBe(400);
+    expect(provider).not.toHaveBeenCalled();
+
+    // 2. Client local mode sends zero network image bytes
+    const { runPhotoConversion } = await import('../src/features/library/chord-editor/photo-json-page');
+    const mockFile = new File([Uint8Array.from([137, 80, 78, 71])], 'chart.png', { type: 'image/png' });
+    const fetchSpy = vi.fn();
+    const localOcrSpy = vi.fn(async () => ({
+      title: 'Local Song',
+      key: 'G',
+      timeSignature: '4/4',
+      bpm: '120',
+      chordsText: '[Verse]\n|| G | C ||',
+    }));
+
+    const localRes = await runPhotoConversion({
+      photo: mockFile,
+      mode: 'local',
+      cloudConsent: false,
+      workspaceId: 'ws-1',
+      fetchFn: fetchSpy as unknown as typeof fetch,
+      localOcrFn: localOcrSpy,
+    });
+    expect(localRes.usedBrowser).toBe(true);
+    expect(localOcrSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 3. Cloud mode without consent is blocked
+    await expect(
+      runPhotoConversion({
+        photo: mockFile,
+        mode: 'cloud',
+        cloudConsent: false,
+        workspaceId: 'ws-1',
+        fetchFn: fetchSpy as unknown as typeof fetch,
+      })
+    ).rejects.toThrow('cloud_consent_required');
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 4. Cloud mode with consent strips metadata first and sends consent header
+    const strippedBlob = new Blob([Uint8Array.from([1, 2, 3])], { type: 'image/png' });
+    const stripSpy = vi.fn(async () => ({ blob: strippedBlob, contentType: 'image/png' }));
+    const cloudFetchSpy = vi.fn(async () =>
+      Response.json({
+        data: {
+          chart: {
+            title: 'Cloud Song',
+            key: 'C',
+            bpm: '100',
+            timeSignature: '4/4',
+            chartType: 'chords',
+            sections: [{ id: 's1', name: 'Verse', lines: [{ id: 'l1', startSeparator: '|', bars: [{ id: 'b1', chord: 'C', separator: '|' }] }] }],
+          },
+        },
+      })
+    );
+    const cloudRes = await runPhotoConversion({
+      photo: mockFile,
+      mode: 'cloud',
+      cloudConsent: true,
+      workspaceId: 'ws-1',
+      fetchFn: cloudFetchSpy as unknown as typeof fetch,
+      stripMetadataFn: stripSpy,
+    });
+    expect(cloudRes.usedBrowser).toBe(false);
+    expect(stripSpy).toHaveBeenCalledTimes(1);
+    expect(cloudFetchSpy).toHaveBeenCalledTimes(1);
+    const [, init] = cloudFetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['X-Chart-Import-Consent']).toBe('true');
+    expect(init.body).toBe(strippedBlob);
   });
 });

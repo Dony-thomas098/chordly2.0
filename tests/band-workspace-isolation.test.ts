@@ -156,14 +156,22 @@ describe('Band Workspace Isolation', () => {
       expect(getLastWorkspaceId(account)).toBe('ws-personal');
     });
 
-    it('safely migrates legacy global storage into Personal Workspace without data loss', () => {
+    it('does not automatically import ownerless legacy global storage into an account without verified ownership', () => {
       const legacySongs = JSON.stringify([{ id: 'legacy-1', title: 'Legacy Chart', mode: 'chords' }]);
       localStorage.setItem('chordly_library_songs', legacySongs);
 
-      migrateLegacyStorageIfNeeded(account, 'ws-personal');
+      const res = migrateLegacyStorageIfNeeded(account, 'ws-personal');
+      expect(res.importedCount).toBe(0);
+      expect(res.skippedAmbiguousCount).toBe(1);
 
       const personalSongs = loadWorkspaceSongs(account, account.workspaces[0]);
-      expect(personalSongs.map((s) => s.title)).toContain('Legacy Chart');
+      expect(personalSongs.map((s) => s.title)).not.toContain('Legacy Chart');
+
+      // Explicit user confirmation imports ambiguous data into Personal Workspace only
+      const confirmed = migrateLegacyStorageIfNeeded(account, 'ws-personal', { allowAmbiguousImport: true });
+      expect(confirmed.importedCount).toBe(1);
+      const personalSongsAfter = loadWorkspaceSongs(account, account.workspaces[0]);
+      expect(personalSongsAfter.map((s) => s.title)).toContain('Legacy Chart');
 
       // Band workspaces must not be contaminated by legacy migration
       const alphaSongs = loadWorkspaceSongs(account, account.workspaces[1]);

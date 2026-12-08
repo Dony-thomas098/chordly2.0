@@ -29,10 +29,13 @@ export async function GET(request: Request) {
     const authUser = await requireUser(client, mockUser);
 
     const serverPersonal = loadWorkspacesFile().find(
-      (w) => w.kind === 'personal' && (w.owner_id === authUser.id || (authUser.email && w.owner_id === authUser.email))
+      (w) =>
+        w.kind === 'personal' &&
+        w.id !== 'ws-personal' &&
+        (w.owner_id === authUser.id ||
+          (Boolean(authUser.email) && w.owner_id.toLowerCase() === authUser.email!.toLowerCase()))
     );
-    const personalWsId = serverPersonal?.id || 'ws-personal';
-    const serverData = loadWorkspaceData(personalWsId);
+    const serverData = serverPersonal ? loadWorkspaceData(serverPersonal.id) : null;
 
     let dbPersonal: {
       workspace: Record<string, unknown> | null;
@@ -72,13 +75,15 @@ export async function GET(request: Request) {
         email: authUser.email,
         name: authUser.name,
       },
-      personalWorkspace: dbPersonal?.workspace ?? {
-        id: personalWsId,
-        name: serverPersonal?.name ?? 'Personal Workspace',
-        kind: 'personal',
-      },
-      folders: dbPersonal ? dbPersonal.folders : serverData.folders.filter((f) => !f.deleted_at),
-      charts: dbPersonal ? dbPersonal.charts : serverData.charts.filter((c) => !c.deleted_at),
+      personalWorkspace: dbPersonal?.workspace ?? (serverPersonal
+        ? {
+            id: serverPersonal.id,
+            name: serverPersonal.name ?? 'Personal Workspace',
+            kind: 'personal',
+          }
+        : null),
+      folders: dbPersonal ? dbPersonal.folders : (serverData ? serverData.folders.filter((f) => !f.deleted_at) : []),
+      charts: dbPersonal ? dbPersonal.charts : (serverData ? serverData.charts.filter((c) => !c.deleted_at) : []),
       setlists: dbPersonal ? dbPersonal.setlists : [],
     };
 

@@ -6,7 +6,12 @@ import type { Workspace, Account, SongBookmark, SongFavorite } from './types';
 import { isTestWorkspace } from './types';
 import { getSavedNavState, saveNavState } from './nav-state';
 import { parseStudioRoute, type StudioRouteState } from './studio-routes';
-import { clearActiveSession } from '../library/chord-editor/draft-history';
+import {
+  clearActiveSession,
+  clearDraftHistory,
+  getActiveSession,
+  purgeUnscopedLegacyDrafts,
+} from '../library/chord-editor/draft-history';
 import { ChartDisplayProvider, resolveInstrumentDefault } from '../library/chord-editor/chart-display-context';
 import {
   DEFAULT_USER_PREFERENCES,
@@ -28,6 +33,8 @@ import {
   getLastWorkspaceId,
   setLastWorkspaceId,
   migrateLegacyStorageIfNeeded,
+  inspectLegacyOwnerlessData,
+  discardLegacyOwnerlessData,
   hydrateAndMigrateUserCache,
   clearUserCaches,
   loadUserBookmarks,
@@ -57,6 +64,58 @@ function emitNetworkStatus(degraded: boolean) {
   try {
     window.dispatchEvent(new CustomEvent('chordly:network-status', { detail: { degraded } }));
   } catch {}
+}
+
+const AUTH_SYNC_CHANNEL = 'chordly_auth_sync';
+const SIGNOUT_EVENT_STORAGE_KEY = 'chordly_signout_event';
+
+export async function performConfirmedSignOut(params: {
+  userId?: string | null;
+  logoutFn?: () => Promise<unknown>;
+  clearCachesFn?: (userId?: string | null) => Promise<void>;
+  onConfirmed?: () => void;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const {
+    userId,
+    logoutFn = () => api('auth/logout', {}),
+    clearCachesFn = clearUserCaches,
+    onConfirmed,
+  } = params;
+
+  try {
+    await logoutFn();
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message === 'Offline'
+        ? 'You are offline. Sign-out requires a connection to revoke your server session.'
+        : 'Sign-out failed because the server could not revoke your session. Please try again.';
+    return { ok: false, error: message };
+  }
+
+  try {
+    localStorage.removeItem('chordly_cached_session');
+    localStorage.removeItem('chordly_returning_user');
+  } catch {}
+
+  await clearCachesFn(userId);
+
+  if (typeof window !== 'undefined') {
+    const payload = { type: 'signed_out', userId: userId ?? null, at: Date.now() };
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+        ch.postMessage(payload);
+        ch.close();
+      }
+    } catch {}
+    try {
+      localStorage.setItem(SIGNOUT_EVENT_STORAGE_KEY, JSON.stringify(payload));
+      localStorage.removeItem(SIGNOUT_EVENT_STORAGE_KEY);
+    } catch {}
+  }
+
+  if (onConfirmed) onConfirmed();
+  return { ok: true };
 }
 
 export async function api<T>(path: string, input?: object, method: 'POST' | 'PATCH' | 'DELETE' = 'POST'): Promise<T> {
@@ -134,6 +193,7 @@ export const DEMO_ACCOUNT: Account = {
 };
 
 export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean }> {
+  purgeUnscopedLegacyDrafts();
   try {
     const isReturningUser =
       typeof window !== 'undefined' &&
@@ -810,14 +870,17 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     });
     if (typeof window !== 'undefined') {
       try {
-        const rawSession = localStorage.getItem('chordly_active_edit_session');
-        if (rawSession) {
-          const parsed = JSON.parse(rawSession);
-          if (parsed?.songId === songIdOrTitle || parsed?.chart?.title?.toLowerCase().trim() === target) {
-            localStorage.removeItem('chordly_active_edit_session');
-          }
+        const draftScope = {
+          accountId: account?.userId,
+          workspaceId: activeWorkspace.id,
+          area: libraryMode,
+        };
+        const activeSession = getActiveSession(draftScope);
+        if (activeSession?.songId === songIdOrTitle) {
+          clearActiveSession(draftScope);
         }
-        localStorage.removeItem(`chordly_draft_history_${songIdOrTitle}`);
+        clearDraftHistory(songIdOrTitle, draftScope);
+        purgeUnscopedLegacyDrafts();
       } catch {}
     }
   }, [account, activeWorkspace.id, libraryMode]);
@@ -1110,7 +1173,17 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         }
 
         const personalWs = currentAcc.workspaces.find((w) => w.kind === 'personal') || currentAcc.workspaces[0];
-        migrateLegacyStorageIfNeeded(result, personalWs.id);
+        const migrationRes = migrateLegacyStorageIfNeeded(result, personalWs.id);
+        if (migrationRes.skippedAmbiguousCount > 0) {
+          const summary = inspectLegacyOwnerlessData();
+          if (summary.hasAmbiguousData) {
+            setPendingLegacyImport({
+              songsCount: summary.songsCount,
+              foldersCount: summary.foldersCount,
+              setlistsCount: summary.setlistsCount,
+            });
+          }
+        }
 
         const savedWsId = getLastWorkspaceId(result);
         const resolvedWs = (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) || personalWs;
@@ -2431,20 +2504,68 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     });
   }
 
-  function handleSignOut() {
-    const signingOutUserId = account?.userId;
+  const [pendingLegacyImport, setPendingLegacyImport] = useState<{
+    songsCount: number;
+    foldersCount: number;
+    setlistsCount: number;
+  } | null>(null);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleRemoteSignOut = (targetUserId?: string | null) => {
+      if (targetUserId && account?.userId && targetUserId !== account.userId) return;
+      void clearUserCaches(account?.userId).finally(() => {
+        setAccount(null);
+      });
+    };
+
+    let channel: BroadcastChannel | null = null;
     try {
-      localStorage.removeItem('chordly_cached_session');
-    } catch {}
-    void (async () => {
-      try {
-        await api('auth/logout', {});
-      } catch {
-        // continue
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+        channel.onmessage = (event) => {
+          if (event?.data?.type === 'signed_out') {
+            handleRemoteSignOut(event.data.userId);
+          }
+        };
       }
-      await clearUserCaches(signingOutUserId);
-      setAccount(null);
-    })();
+    } catch {}
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SIGNOUT_EVENT_STORAGE_KEY && event.newValue) {
+        try {
+          const parsed = JSON.parse(event.newValue);
+          if (parsed?.type === 'signed_out') {
+            handleRemoteSignOut(parsed.userId);
+          }
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      try {
+        channel?.close();
+      } catch {}
+    };
+  }, [account?.userId]);
+
+  async function handleSignOut(): Promise<boolean> {
+    if (isSigningOut) return false;
+    setIsSigningOut(true);
+    setSignOutError(null);
+    const result = await performConfirmedSignOut({
+      userId: account?.userId,
+      onConfirmed: () => setAccount(null),
+    });
+    setIsSigningOut(false);
+    if (!result.ok) {
+      setSignOutError(result.error);
+      return false;
+    }
+    return true;
   }
   const showAreaSwitcher = hasBothAreasAccess(activeWorkspace);
   const canManageCurrentArea = canManageArea(activeWorkspace, libraryMode);
@@ -2662,6 +2783,23 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     settingsCategory,
     setSettingsCategory,
     handleSignOut,
+    isSigningOut,
+    signOutError,
+    clearSignOutError: () => setSignOutError(null),
+    pendingLegacyImport,
+    confirmLegacyImport: () => {
+      if (!account) return;
+      const personalWs = account.workspaces.find((w) => w.kind === 'personal') || account.workspaces[0];
+      if (!personalWs) return;
+      migrateLegacyStorageIfNeeded(account, personalWs.id, { allowAmbiguousImport: true });
+      setPendingLegacyImport(null);
+      setSongs(loadWorkspaceSongs(account, activeWorkspace, libraryMode));
+      setFolders(loadWorkspaceFolders(account, activeWorkspace, libraryMode));
+    },
+    discardLegacyImport: () => {
+      discardLegacyOwnerlessData();
+      setPendingLegacyImport(null);
+    },
     handleOpenLiveSync,
     personalInstrument,
     setPersonalInstrument,

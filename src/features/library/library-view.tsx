@@ -46,6 +46,7 @@ import {
   saveLyricsEditSession,
   clearLyricsEditSession,
   clearDraftHistory,
+  type DraftScope,
 } from './chord-editor/draft-history';
 import { getSavedNavState, saveNavState } from '../shared/nav-state';
 import { loadDeletedFolderIds, markFoldersDeleted } from '../shared/deleted-folder-tombstones';
@@ -1311,6 +1312,10 @@ export function LibraryView({
   const isReadOnlyMode = !isOwnerOrAdmin && (isViewer || !hasAreaEditGrant);
   const canEdit = isOwnerOrAdmin || (!isViewer && hasAreaEditGrant && ['editor', 'owner', 'admin'].includes(activeWorkspace.member_role || 'editor'));
   const canPurge = isOwnerOrAdmin;
+  const draftScope = useMemo<DraftScope>(
+    () => ({ accountId: account?.userId, workspaceId: activeWorkspace?.id, area: mode }),
+    [account?.userId, activeWorkspace?.id, mode]
+  );
 
   // Mobile drawer open state
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -1471,7 +1476,7 @@ export function LibraryView({
     if (initialAction === 'newSong' && mode === 'lyrics') return 'newSong';
     if (initialSongTitle && initialAction !== 'newSong') return null; // Opening a song takes precedence over showing new song modal!
     if (initialAction === 'newSong') {
-      const draft = getNewSongModalDraft();
+      const draft = getNewSongModalDraft(draftScope);
       if (draft && (draft.content?.trim() || draft.title?.trim())) {
         return 'newSong';
       }
@@ -1551,7 +1556,7 @@ export function LibraryView({
       if (match) return match;
     }
     if (!initialAction && !initialSongTitle) {
-      const active = getActiveSession();
+      const active = getActiveSession(draftScope);
       if (active && active.isDirty) {
         if (active.songId === 'new') return 'new';
         if (active.songData) return active.songData;
@@ -1771,7 +1776,7 @@ export function LibraryView({
     }
     setMobileScreen('contents');
     setModalType(null);
-    clearLyricsEditSession();
+    clearLyricsEditSession(draftScope);
     saveNavState({
       screen: 'library',
       mode: 'lyrics',
@@ -1896,11 +1901,11 @@ export function LibraryView({
       setSelectedFolderId('__unfiled__');
     }
     setModalType(null);
-    clearLyricsEditSession();
+    clearLyricsEditSession(draftScope);
     setMobileScreen('contents');
     setNewSongTitle('');
     setNewSongContent('');
-    clearNewSongModalDraft();
+    clearNewSongModalDraft(draftScope);
     saveNavState({
       screen: 'library',
       mode: 'lyrics',
@@ -1941,7 +1946,7 @@ export function LibraryView({
       return;
     }
     if (initialSongTitle && initialAction !== 'editSong') {
-      const activeLyricsDraft = mode === 'lyrics' ? getLyricsEditSession() : null;
+      const activeLyricsDraft = mode === 'lyrics' ? getLyricsEditSession(draftScope) : null;
       if (!activeLyricsDraft || activeLyricsDraft.workspaceId !== activeWorkspace.id) {
         setModalType(null);
       }
@@ -2040,7 +2045,7 @@ export function LibraryView({
     setModalType(null);
     setNewSongTitle('');
     setNewSongContent('');
-    clearNewSongModalDraft();
+    clearNewSongModalDraft(draftScope);
     if (homeCreateOrigin === 'newSong') {
       setHomeCreateOrigin(null);
       if (onClearOpenedFromHomeCreate) onClearOpenedFromHomeCreate();
@@ -2612,19 +2617,19 @@ export function LibraryView({
   // New Song Form Inputs
   const [newSongTitle, setNewSongTitle] = useState(() => {
     if (initialAction === 'newSong' && initialSongTitle) return initialSongTitle;
-    const draft = getNewSongModalDraft();
+    const draft = getNewSongModalDraft(draftScope);
     return draft?.title || '';
   });
   const [newSongKey, setNewSongKey] = useState(() => {
-    const draft = getNewSongModalDraft();
+    const draft = getNewSongModalDraft(draftScope);
     return draft?.key || 'G';
   });
   const [newSongBpm, setNewSongBpm] = useState(() => {
-    const draft = getNewSongModalDraft();
+    const draft = getNewSongModalDraft(draftScope);
     return draft?.bpm || '72 BPM';
   });
   const [newSongContent, setNewSongContent] = useState(() => {
-    const draft = getNewSongModalDraft();
+    const draft = getNewSongModalDraft(draftScope);
     return draft?.content || '';
   });
 
@@ -2639,7 +2644,7 @@ export function LibraryView({
       return;
     }
 
-    const session = getLyricsEditSession();
+    const session = getLyricsEditSession(draftScope);
     if (!session || session.workspaceId !== activeWorkspace.id) {
       restoredLyricsSession.current = true;
       return;
@@ -2691,6 +2696,7 @@ export function LibraryView({
   useEffect(() => {
     if (modalType === 'editLyrics' && viewingSong) {
       saveLyricsEditSession({
+        accountId: account?.userId,
         workspaceId: activeWorkspace.id,
         songId: viewingSong.id,
         title: editLyricsTitle,
@@ -2699,9 +2705,10 @@ export function LibraryView({
         linkedChartIds: editLyricsChartIds,
         folderId: viewingSong.folder_id,
         lastModified: Date.now(),
-      });
+      }, draftScope);
     } else if (modalType === 'newSong' && mode === 'lyrics') {
       saveLyricsEditSession({
+        accountId: account?.userId,
         workspaceId: activeWorkspace.id,
         songId: 'new',
         title: newSongTitle,
@@ -2710,10 +2717,12 @@ export function LibraryView({
         linkedChartIds: editLyricsChartIds,
         folderId: selectedFolderId === '__unfiled__' ? null : selectedFolderId,
         lastModified: Date.now(),
-      });
+      }, draftScope);
     }
   }, [
+    account?.userId,
     activeWorkspace.id,
+    draftScope,
     editLyricsChartId,
     editLyricsChartIds,
     editLyricsContent,
@@ -2735,9 +2744,9 @@ export function LibraryView({
         key: newSongKey,
         bpm: newSongBpm,
         folderId: selectedFolderId,
-      });
+      }, draftScope);
     }
-  }, [newSongTitle, newSongContent, newSongKey, newSongBpm, selectedFolderId]);
+  }, [newSongTitle, newSongContent, newSongKey, newSongBpm, selectedFolderId, draftScope]);
 
   // Notice toast
   const [toastMessage, setToastMessage] = useState('');
@@ -3655,7 +3664,7 @@ export function LibraryView({
     setModalType(null);
     setNewSongTitle('');
     setNewSongContent('');
-    clearNewSongModalDraft();
+    clearNewSongModalDraft(draftScope);
     const folderName = folderId ? folders.find((f) => f.id === folderId)?.name : 'Library Root';
     showToast(`Added "${title}" to ${folderName || 'Library Root'}`);
   }
@@ -3723,11 +3732,11 @@ export function LibraryView({
 
     // Clean up active edit session and draft history so deleted song never auto-resurrects
     try {
-      const active = getActiveSession();
-      if (active && (active.songId === song.id || active.chart?.title?.toLowerCase().trim() === song.title.toLowerCase().trim())) {
-        clearActiveSession();
+      const active = getActiveSession(draftScope);
+      if (active && active.songId === song.id) {
+        clearActiveSession(draftScope);
       }
-      clearDraftHistory(song.id);
+      clearDraftHistory(song.id, draftScope);
     } catch {}
 
     // Purge from recently opened storage
@@ -3795,10 +3804,10 @@ export function LibraryView({
         setSongs((prev) => prev.filter((s) => s.id !== song.id && s.title.toLowerCase().trim() !== song.title.toLowerCase().trim()));
       }
       try {
-        clearDraftHistory(song.id);
-        const active = getActiveSession();
-        if (active && (active.songId === song.id || active.chart?.title?.toLowerCase().trim() === song.title.toLowerCase().trim())) {
-          clearActiveSession();
+        clearDraftHistory(song.id, draftScope);
+        const active = getActiveSession(draftScope);
+        if (active && active.songId === song.id) {
+          clearActiveSession(draftScope);
         }
       } catch {}
       showToast(`Permanently deleted "${song.title}"`);
@@ -4120,12 +4129,11 @@ export function LibraryView({
   }, [modalType, handleCloseNewFolderModal, handleCloseNewSongModal]);
 
   if (editingSong) {
-    const active = getActiveSession();
+    const active = getActiveSession(draftScope);
     const isMatchingSession =
       active &&
       active.isDirty &&
-      (active.songId === (editingSong === 'new' ? 'new' : (typeof editingSong === 'object' ? editingSong.id : '')) ||
-       active.chart?.title === (typeof editingSong === 'object' ? editingSong.title : 'New Song'));
+      active.songId === (editingSong === 'new' ? 'new' : (typeof editingSong === 'object' ? editingSong.id : ''));
 
     const chartData =
       editingSong === 'new' && initialChartDraft
@@ -4157,14 +4165,16 @@ export function LibraryView({
       <ChordEditor
         key={editingSong === 'new' ? initialChartDraft?.id : undefined}
         initialChart={chartData}
-        restoreDraftByTitle={!initialChartDraft}
+        accountId={account?.userId}
+        workspaceId={activeWorkspace?.id}
+        restoreDraftByTitle={false}
         folderName={activeFolder?.name || 'Library Root'}
         folderId={initialFolderIdForEditor}
         folders={folders.map((f) => ({ id: f.id, name: f.name, mode: f.mode }))}
         libraryMode={mode}
         onSave={handleSaveChartFromEditor}
         onClose={() => {
-          clearActiveSession();
+          clearActiveSession(draftScope);
           const wasSaving = isSavingChartRef.current;
           isSavingChartRef.current = false;
           setEditingSong(null);
@@ -6555,7 +6565,7 @@ export function LibraryView({
             const closingModal = modalType;
             setModalType(null);
             if (closingModal === 'editLyrics' || (closingModal === 'newSong' && mode === 'lyrics')) {
-              clearLyricsEditSession();
+              clearLyricsEditSession(draftScope);
             }
             if (homeCreateOrigin === 'newSong') {
               setHomeCreateOrigin(null);

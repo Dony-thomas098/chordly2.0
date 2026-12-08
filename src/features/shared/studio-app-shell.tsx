@@ -79,6 +79,126 @@ function StudioViewComposer() {
       onLeaveBand: s.handleLeaveBand,
       onOpenLiveSync: s.handleOpenLiveSync,
     }}>
+      {s.pendingLegacyImport && (
+        <div
+          role="dialog"
+          aria-label="Unverified local data detected"
+          style={{
+            position: 'fixed',
+            bottom: '1rem',
+            right: '1rem',
+            zIndex: 9998,
+            maxWidth: '420px',
+            background: '#1e1b2e',
+            color: '#f8fafc',
+            border: '1px solid #6366f1',
+            borderRadius: '0.65rem',
+            padding: '0.85rem 1rem',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.45)',
+            fontSize: '0.84rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.55rem',
+          }}
+        >
+          <strong>Unverified browser data found</strong>
+          <span>
+            This browser has legacy local data ({s.pendingLegacyImport.songsCount} songs, {s.pendingLegacyImport.foldersCount} folders) without verified account ownership. Would you like to import it into your Personal Workspace or discard it?
+          </span>
+          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              onClick={s.discardLegacyImport}
+              style={{
+                background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.3)',
+                color: '#f8fafc',
+                borderRadius: '0.4rem',
+                padding: '0.35rem 0.7rem',
+                cursor: 'pointer',
+                fontSize: '0.78rem',
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              onClick={s.confirmLegacyImport}
+              style={{
+                background: '#4f46e5',
+                border: 'none',
+                color: '#ffffff',
+                borderRadius: '0.4rem',
+                padding: '0.35rem 0.75rem',
+                cursor: 'pointer',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+              }}
+            >
+              Import to My Account
+            </button>
+          </div>
+        </div>
+      )}
+      {(s.isSigningOut || s.signOutError) && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            top: '0.75rem',
+            right: '0.75rem',
+            zIndex: 9999,
+            maxWidth: '420px',
+            background: s.signOutError ? '#7f1d1d' : '#1e1b4b',
+            color: '#f8fafc',
+            border: `1px solid ${s.signOutError ? '#f87171' : '#818cf8'}`,
+            borderRadius: '0.6rem',
+            padding: '0.75rem 1rem',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.45)',
+            fontSize: '0.85rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.5rem',
+          }}
+        >
+          <span>{s.isSigningOut ? 'Signing out and revoking server session…' : s.signOutError}</span>
+          {s.signOutError && (
+            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={s.clearSignOutError}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid rgba(255,255,255,0.35)',
+                  color: '#f8fafc',
+                  borderRadius: '0.4rem',
+                  padding: '0.3rem 0.65rem',
+                  cursor: 'pointer',
+                  fontSize: '0.78rem',
+                }}
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => void s.handleSignOut()}
+                style={{
+                  background: '#dc2626',
+                  border: 'none',
+                  color: '#ffffff',
+                  borderRadius: '0.4rem',
+                  padding: '0.3rem 0.75rem',
+                  cursor: 'pointer',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                }}
+              >
+                Retry Sign Out
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {s.liveViewerOpen && s.liveViewerSession && (
         <LivePerformanceViewer
           activeWorkspace={s.activeWorkspace}

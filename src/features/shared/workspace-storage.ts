@@ -1,4 +1,5 @@
 import type { Account, SongBookmark, SongFavorite, Workspace } from './types';
+import { clearAllDraftsForAccount } from '../library/chord-editor/draft-history';
 import { loadDeletedFolderIds } from './deleted-folder-tombstones';
 import {
   clearMirrorByPrefix,
@@ -575,34 +576,125 @@ export function copyPersonalLibraryToBandAreas(
   return report;
 }
 
-/**
- * Migration helper: Safely imports any legacy global storage items into the Personal Workspace
- * if the workspace does not yet have its own scoped entries, ensuring no user data is lost.
- */
-export function migrateLegacyStorageIfNeeded(account: Account | null, personalWorkspaceId: string): void {
+const LEGACY_SONGS_KEY = 'chordly_library_songs';
+const LEGACY_FOLDERS_KEY = 'chordly_library_folders';
+const LEGACY_SETLISTS_KEY = 'chordly_library_setlists';
+const LEGACY_OWNER_KEY = 'chordly_legacy_owner_id';
+
+function isRecordOwnedByUser(item: unknown, userId: string): boolean {
+  if (!item || typeof item !== 'object') return false;
+  const rec = item as Record<string, unknown>;
+  return rec.ownerId === userId || rec.owner_id === userId || rec.userId === userId || rec.created_by === userId;
+}
+
+export function inspectLegacyOwnerlessData(): {
+  songsCount: number;
+  foldersCount: number;
+  setlistsCount: number;
+  hasAmbiguousData: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return { songsCount: 0, foldersCount: 0, setlistsCount: 0, hasAmbiguousData: false };
+  }
+  const countItems = (key: string) => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return 0;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.length : 0;
+    } catch {
+      return 0;
+    }
+  };
+  const songsCount = countItems(LEGACY_SONGS_KEY);
+  const foldersCount = countItems(LEGACY_FOLDERS_KEY);
+  const setlistsCount = countItems(LEGACY_SETLISTS_KEY);
+  return {
+    songsCount,
+    foldersCount,
+    setlistsCount,
+    hasAmbiguousData: songsCount + foldersCount + setlistsCount > 0,
+  };
+}
+
+export function discardLegacyOwnerlessData(): void {
   if (typeof window === 'undefined') return;
   try {
-    const legacySongsKey = 'chordly_library_songs';
-    const legacySongs = localStorage.getItem(legacySongsKey);
-    const scopedKey = getWorkspaceStorageKey(account, personalWorkspaceId, 'songs');
-    if (legacySongs && !localStorage.getItem(scopedKey)) {
-      localStorage.setItem(scopedKey, legacySongs);
+    localStorage.removeItem(LEGACY_SONGS_KEY);
+    localStorage.removeItem(LEGACY_FOLDERS_KEY);
+    localStorage.removeItem(LEGACY_SETLISTS_KEY);
+    localStorage.removeItem(LEGACY_OWNER_KEY);
+  } catch {}
+}
+
+/**
+ * Migration helper: Imports ONLY legacy global storage records with verifiable ownership
+ * for `account.userId`. Ownerless/ambiguous records are NEVER imported automatically and
+ * require explicit user confirmation (`allowAmbiguousImport: true`).
+ */
+export function migrateLegacyStorageIfNeeded(
+  account: Account | null,
+  personalWorkspaceId: string,
+  options?: { allowAmbiguousImport?: boolean }
+): { importedCount: number; skippedAmbiguousCount: number } {
+  if (typeof window === 'undefined' || !account?.userId || !personalWorkspaceId) {
+    return { importedCount: 0, skippedAmbiguousCount: 0 };
+  }
+  const userId = account.userId;
+  const allowAmbiguous = Boolean(options?.allowAmbiguousImport);
+  let importedCount = 0;
+  let skippedAmbiguousCount = 0;
+
+  try {
+    const legacyOwner = localStorage.getItem(LEGACY_OWNER_KEY);
+    const keyPairs: Array<[string, 'songs' | 'folders' | 'setlists']> = [
+      [LEGACY_SONGS_KEY, 'songs'],
+      [LEGACY_FOLDERS_KEY, 'folders'],
+      [LEGACY_SETLISTS_KEY, 'setlists'],
+    ];
+
+    for (const [legacyKey, entity] of keyPairs) {
+      const raw = localStorage.getItem(legacyKey);
+      if (!raw) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsed)) continue;
+
+      const verified = parsed.filter(
+        (item) => legacyOwner === userId || isRecordOwnedByUser(item, userId)
+      );
+      const ambiguous = parsed.filter(
+        (item) => !(legacyOwner === userId || isRecordOwnedByUser(item, userId))
+      );
+
+      const toImport = allowAmbiguous ? [...verified, ...ambiguous] : verified;
+      skippedAmbiguousCount += allowAmbiguous ? 0 : ambiguous.length;
+
+      if (toImport.length > 0) {
+        const scopedKey = getWorkspaceStorageKey(account, personalWorkspaceId, entity);
+        if (!localStorage.getItem(scopedKey)) {
+          localStorage.setItem(scopedKey, JSON.stringify(toImport));
+        }
+        importedCount += toImport.length;
+      }
+
+      if (allowAmbiguous || ambiguous.length === 0) {
+        localStorage.removeItem(legacyKey);
+      } else if (verified.length > 0) {
+        localStorage.setItem(legacyKey, JSON.stringify(ambiguous));
+      }
     }
 
-    const legacyFoldersKey = 'chordly_library_folders';
-    const legacyFolders = localStorage.getItem(legacyFoldersKey);
-    const scopedFoldersKey = getWorkspaceStorageKey(account, personalWorkspaceId, 'folders');
-    if (legacyFolders && !localStorage.getItem(scopedFoldersKey)) {
-      localStorage.setItem(scopedFoldersKey, legacyFolders);
-    }
-
-    const legacySetlistsKey = 'chordly_library_setlists';
-    const legacySetlists = localStorage.getItem(legacySetlistsKey);
-    const scopedSetlistsKey = getWorkspaceStorageKey(account, personalWorkspaceId, 'setlists');
-    if (legacySetlists && !localStorage.getItem(scopedSetlistsKey)) {
-      localStorage.setItem(scopedSetlistsKey, legacySetlists);
+    if (allowAmbiguous) {
+      localStorage.removeItem(LEGACY_OWNER_KEY);
     }
   } catch {}
+
+  return { importedCount, skippedAmbiguousCount };
 }
 
 export interface SyncTombstone {
@@ -785,6 +877,7 @@ export async function clearUserCaches(userId?: string | null): Promise<void> {
   const prefix = userId ? `chordly_ws_usr_${userId}_` : 'chordly_ws_anon_';
   clearMirrorByPrefix(prefix);
   await idbDeleteByPrefix(prefix);
+  clearAllDraftsForAccount(userId);
 
   try {
     const keysToRemove: string[] = [];
@@ -793,6 +886,7 @@ export async function clearUserCaches(userId?: string | null): Promise<void> {
       if (!k) continue;
       if (
         k.startsWith(prefix) ||
+        k.startsWith('chordly_live_draft_') ||
         (userId && k === `chordly_last_workspace_usr_${userId}`) ||
         (userId && k === `chordly_user_workspaces_${userId}`)
       ) {

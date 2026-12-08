@@ -2003,9 +2003,12 @@ export function HomePage({
                   }
                   try {
                     await api('account', undefined, 'DELETE');
-                  } catch {}
+                  } catch {
+                    window.alert('Account deletion failed. Your account and session remain active — please try again.');
+                    return;
+                  }
                   setActiveModal(null);
-                  onSignOut();
+                  void onSignOut();
                 }}
                 style={{
                   flex: 1,

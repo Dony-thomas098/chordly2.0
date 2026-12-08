@@ -72,6 +72,68 @@ export class DuplicateFolderNameError extends Error {
   }
 }
 
+export class ForeignResourceConflictError extends Error {
+  constructor(
+    readonly resourceType: 'folder' | 'chart',
+    readonly resourceId: string
+  ) {
+    super(`Cross-workspace ${resourceType} ID is not permitted`);
+  }
+}
+
+export class AreaBoundaryError extends Error {
+  constructor(message = 'Cross-area mutation or mode change is not permitted') {
+    super(message);
+  }
+}
+
+export function findForeignResourceWorkspace(
+  workspaceId: string,
+  resourceType: 'folder' | 'chart',
+  resourceId: string
+): string | null {
+  if (!resourceId) return null;
+  for (const [otherWsId, data] of memoryStore.entries()) {
+    if (otherWsId === workspaceId) continue;
+    const exists =
+      resourceType === 'folder'
+        ? data.folders.some((f) => f.id === resourceId)
+        : data.charts.some((c) => c.id === resourceId);
+    if (exists) return otherWsId;
+  }
+  return null;
+}
+
+export async function verifyNoForeignDbResource(
+  workspaceId: string,
+  resourceType: 'folder' | 'chart',
+  resourceId: string
+): Promise<void> {
+  if (!resourceId) return;
+  if (findForeignResourceWorkspace(workspaceId, resourceType, resourceId)) {
+    throw new ForeignResourceConflictError(resourceType, resourceId);
+  }
+  const db = adminClient();
+  if (!db || !UUID_REGEX.test(resourceId)) return;
+  const tables =
+    resourceType === 'folder' ? (['folders', 'lyric_folders'] as const) : (['charts', 'lyric_sheets'] as const);
+  for (const table of tables) {
+    try {
+      const { data } = await db
+        .from(table)
+        .select('id, workspace_id')
+        .eq('id', resourceId)
+        .neq('workspace_id', workspaceId)
+        .maybeSingle();
+      if (data?.id) {
+        throw new ForeignResourceConflictError(resourceType, resourceId);
+      }
+    } catch (err) {
+      if (err instanceof ForeignResourceConflictError) throw err;
+    }
+  }
+}
+
 export interface WorkspaceData {
   workspaceId: string;
   revision: number;
@@ -248,45 +310,72 @@ function persistFolderToDb(workspaceId: string, folder: StoredFolder): void {
   const table = folder.mode === 'lyrics' ? 'lyric_folders' : 'folders';
   const parentId = folder.parent_id && UUID_REGEX.test(folder.parent_id) ? folder.parent_id : null;
   trackWrite(
-    Promise.resolve(
-      db
+    (async () => {
+      const { data: updated, error: updateError } = await db
         .from(table)
-        .upsert(
-          {
-            id: folder.id,
-            workspace_id: workspaceId,
-            parent_id: parentId,
-            name: folder.name,
-            deleted_at: null,
-          },
-          { onConflict: 'id' }
-        )
-    ).then(({ error }) => {
-      if (error) console.error(`[workspace-store] Failed to upsert ${table}:`, error.message);
-    })
+        .update({
+          parent_id: parentId,
+          name: folder.name,
+          deleted_at: null,
+        })
+        .eq('id', folder.id)
+        .eq('workspace_id', workspaceId)
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) {
+        console.error(`[workspace-store] Failed to update ${table}:`, updateError.message);
+        return;
+      }
+      if (!updated) {
+        const { error: insertError } = await db.from(table).insert({
+          id: folder.id,
+          workspace_id: workspaceId,
+          parent_id: parentId,
+          name: folder.name,
+          deleted_at: null,
+        });
+        if (insertError) {
+          console.error(`[workspace-store] Failed to insert ${table}:`, insertError.message);
+        }
+      }
+    })()
   );
 }
 
-function deleteFolderFromDb(workspaceId: string, folderId: string): void {
+function deleteFolderFromDb(workspaceId: string, folderId: string, area?: 'chords' | 'lyrics'): void {
   const db = adminClient();
   if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(folderId)) return;
   trackWrite(
     (async () => {
-      await Promise.all([
-        db.from('folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId),
-        db.from('charts').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId),
-        db.from('lyric_folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId),
-        db.from('lyric_sheets').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId),
-      ]);
-      const [folderRes, lyricFolderRes] = await Promise.all([
-        db.from('folders').delete().eq('workspace_id', workspaceId).eq('id', folderId),
-        db.from('lyric_folders').delete().eq('workspace_id', workspaceId).eq('id', folderId),
-      ]);
-      if (folderRes.error) {
-        console.error('[workspace-store] Failed to delete folder:', folderRes.error.message);
+      const touchChords = !area || area === 'chords';
+      const touchLyrics = !area || area === 'lyrics';
+      const unlinkTasks: Promise<unknown>[] = [];
+      if (touchChords) {
+        unlinkTasks.push(
+          Promise.resolve(db.from('folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId)),
+          Promise.resolve(db.from('charts').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId))
+        );
       }
-      if (lyricFolderRes.error) {
-        console.error('[workspace-store] Failed to delete lyric_folder:', lyricFolderRes.error.message);
+      if (touchLyrics) {
+        unlinkTasks.push(
+          Promise.resolve(db.from('lyric_folders').update({ parent_id: null }).eq('workspace_id', workspaceId).eq('parent_id', folderId)),
+          Promise.resolve(db.from('lyric_sheets').update({ folder_id: null }).eq('workspace_id', workspaceId).eq('folder_id', folderId))
+        );
+      }
+      await Promise.all(unlinkTasks);
+
+      if (touchChords) {
+        const folderRes = await db.from('folders').delete().eq('workspace_id', workspaceId).eq('id', folderId);
+        if (folderRes.error) {
+          console.error('[workspace-store] Failed to delete folder:', folderRes.error.message);
+        }
+      }
+      if (touchLyrics) {
+        const lyricFolderRes = await db.from('lyric_folders').delete().eq('workspace_id', workspaceId).eq('id', folderId);
+        if (lyricFolderRes.error) {
+          console.error('[workspace-store] Failed to delete lyric_folder:', lyricFolderRes.error.message);
+        }
       }
     })()
   );
@@ -300,9 +389,7 @@ function persistChartToDb(workspaceId: string, chart: StoredChart): void {
   if (chart.mode === 'lyrics') {
     const linkedChartIds = normalizeLinkedChartIds(chart.chart_id, chart.chart_ids).filter((id) => UUID_REGEX.test(id));
     const linkedChartId = linkedChartIds[0] ?? null;
-    const baseRow = {
-      id: chart.id,
-      workspace_id: workspaceId,
+    const mutableFields = {
       folder_id: folderId,
       title: chart.title,
       lyrics: chart.lyrics ?? chart.content?.text ?? '',
@@ -312,24 +399,50 @@ function persistChartToDb(workspaceId: string, chart: StoredChart): void {
       deleted_at: null,
     };
     trackWrite(
-      Promise.resolve(
-        db
+      (async () => {
+        let { data: updated, error: updateError } = await db
           .from('lyric_sheets')
-          .upsert(
-            {
-              ...baseRow,
-              chart_ids: linkedChartIds,
-            },
-            { onConflict: 'id' }
-          )
-      ).then(async ({ error }) => {
-        if (error && error.message?.includes('chart_ids')) {
-          const retry = await db.from('lyric_sheets').upsert(baseRow, { onConflict: 'id' });
-          if (retry.error) console.error('[workspace-store] Failed to upsert lyric_sheets:', retry.error.message);
+          .update({ ...mutableFields, chart_ids: linkedChartIds })
+          .eq('id', chart.id)
+          .eq('workspace_id', workspaceId)
+          .select('id')
+          .maybeSingle();
+
+        if (updateError && updateError.message?.includes('chart_ids')) {
+          const retry = await db
+            .from('lyric_sheets')
+            .update(mutableFields)
+            .eq('id', chart.id)
+            .eq('workspace_id', workspaceId)
+            .select('id')
+            .maybeSingle();
+          updated = retry.data;
+          updateError = retry.error;
+        }
+        if (updateError) {
+          console.error('[workspace-store] Failed to update lyric_sheets:', updateError.message);
           return;
         }
-        if (error) console.error('[workspace-store] Failed to upsert lyric_sheets:', error.message);
-      })
+        if (!updated) {
+          let { error: insertError } = await db.from('lyric_sheets').insert({
+            id: chart.id,
+            workspace_id: workspaceId,
+            ...mutableFields,
+            chart_ids: linkedChartIds,
+          });
+          if (insertError && insertError.message?.includes('chart_ids')) {
+            const retryInsert = await db.from('lyric_sheets').insert({
+              id: chart.id,
+              workspace_id: workspaceId,
+              ...mutableFields,
+            });
+            insertError = retryInsert.error;
+          }
+          if (insertError) {
+            console.error('[workspace-store] Failed to insert lyric_sheets:', insertError.message);
+          }
+        }
+      })()
     );
     return;
   }
@@ -343,49 +456,66 @@ function persistChartToDb(workspaceId: string, chart: StoredChart): void {
         }
       : { schemaVersion: 1, sections: [] };
 
+  const mutableChartFields = {
+    folder_id: folderId,
+    title: chart.title,
+    content,
+    revision: chart.revision || 1,
+    trashed_at: chart.trashed_at ?? null,
+    trashed_by_name: chart.trashed_by_name ?? null,
+    deleted_at: null,
+  };
+
   trackWrite(
-    Promise.resolve(
-      db
+    (async () => {
+      const { data: updated, error: updateError } = await db
         .from('charts')
-        .upsert(
-          {
-            id: chart.id,
-            workspace_id: workspaceId,
-            folder_id: folderId,
-            title: chart.title,
-            content,
-            revision: chart.revision || 1,
-            trashed_at: chart.trashed_at ?? null,
-            trashed_by_name: chart.trashed_by_name ?? null,
-            deleted_at: null,
-          },
-          { onConflict: 'id' }
-        )
-    ).then(({ error }) => {
-      if (error) console.error('[workspace-store] Failed to upsert charts:', error.message);
-    })
+        .update(mutableChartFields)
+        .eq('id', chart.id)
+        .eq('workspace_id', workspaceId)
+        .select('id')
+        .maybeSingle();
+      if (updateError) {
+        console.error('[workspace-store] Failed to update charts:', updateError.message);
+        return;
+      }
+      if (!updated) {
+        const { error: insertError } = await db.from('charts').insert({
+          id: chart.id,
+          workspace_id: workspaceId,
+          ...mutableChartFields,
+        });
+        if (insertError) {
+          console.error('[workspace-store] Failed to insert charts:', insertError.message);
+        }
+      }
+    })()
   );
 }
 
-function deleteChartFromDb(workspaceId: string, chartId: string): void {
+function deleteChartFromDb(workspaceId: string, chartId: string, area?: 'chords' | 'lyrics'): void {
   const db = adminClient();
   if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(chartId)) return;
   trackWrite(
     (async () => {
-      await db
-        .from('lyric_sheets')
-        .update({ chart_id: null })
-        .eq('workspace_id', workspaceId)
-        .eq('chart_id', chartId);
-      const [chartRes, lyricRes] = await Promise.all([
-        db.from('charts').delete().eq('workspace_id', workspaceId).eq('id', chartId),
-        db.from('lyric_sheets').delete().eq('workspace_id', workspaceId).eq('id', chartId),
-      ]);
-      if (chartRes.error) {
-        console.error('[workspace-store] Failed to delete chart:', chartRes.error.message);
+      const touchChords = !area || area === 'chords';
+      const touchLyrics = !area || area === 'lyrics';
+      if (touchChords) {
+        await db
+          .from('lyric_sheets')
+          .update({ chart_id: null })
+          .eq('workspace_id', workspaceId)
+          .eq('chart_id', chartId);
+        const chartRes = await db.from('charts').delete().eq('workspace_id', workspaceId).eq('id', chartId);
+        if (chartRes.error) {
+          console.error('[workspace-store] Failed to delete chart:', chartRes.error.message);
+        }
       }
-      if (lyricRes.error) {
-        console.error('[workspace-store] Failed to delete lyric_sheet:', lyricRes.error.message);
+      if (touchLyrics) {
+        const lyricRes = await db.from('lyric_sheets').delete().eq('workspace_id', workspaceId).eq('id', chartId);
+        if (lyricRes.error) {
+          console.error('[workspace-store] Failed to delete lyric_sheet:', lyricRes.error.message);
+        }
       }
     })()
   );
@@ -513,13 +643,14 @@ export function saveWorkspaceData(data: WorkspaceData): void {
 export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyrics' = 'chords') {
   const data = loadWorkspaceData(workspaceId);
 
-  const folders = data.folders.filter((f) => !f.deleted_at && (!f.mode || f.mode === mode));
+  const isModeMatch = (itemMode?: 'chords' | 'lyrics') => (itemMode === 'lyrics') === (mode === 'lyrics');
+  const folders = data.folders.filter((f) => !f.deleted_at && isModeMatch(f.mode));
   const deletedFolders = data.folders
-    .filter((f) => Boolean(f.deleted_at) && (!f.mode || f.mode === mode))
+    .filter((f) => Boolean(f.deleted_at) && isModeMatch(f.mode))
     .map((f) => ({ id: f.id, deleted_at: f.deleted_at!, revision: f.revision ?? 1 }));
   const activeCharts = data.charts.filter((c) => !c.trashed_at && !c.deleted_at);
   const deletedCharts = data.charts
-    .filter((c) => Boolean(c.deleted_at))
+    .filter((c) => Boolean(c.deleted_at) && isModeMatch(c.mode))
     .map((c) => ({ id: c.id, deleted_at: c.deleted_at!, revision: c.revision ?? 1 }));
 
   if (mode === 'chords') {
@@ -555,7 +686,7 @@ export function getWorkspaceLibrary(workspaceId: string, mode: 'chords' | 'lyric
       canPurge: true,
     };
   } else {
-    const sheets = activeCharts.filter((c) => c.mode === 'lyrics' || Boolean(c.lyrics));
+    const sheets = activeCharts.filter((c) => c.mode === 'lyrics');
     const chordTitleMap = new Map(
       activeCharts
         .filter((c) => c.mode !== 'lyrics')
@@ -629,6 +760,7 @@ export function upsertWorkspaceChart(
   workspaceId: string,
   input: {
     id?: string;
+    createNew?: boolean;
     title: string;
     folderId?: string | null;
     folder_id?: string | null;
@@ -646,11 +778,16 @@ export function upsertWorkspaceChart(
     created_by?: string | null;
   }
 ): StoredChart {
+  if (input.id && findForeignResourceWorkspace(workspaceId, 'chart', input.id)) {
+    throw new ForeignResourceConflictError('chart', input.id);
+  }
   const data = loadWorkspaceData(workspaceId);
   const isUuidWorkspace = UUID_REGEX.test(workspaceId);
-  const targetId = isUuidWorkspace
-    ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
-    : (input.id || 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
+  const targetId = input.createNew
+    ? (isUuidWorkspace ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
+    : isUuidWorkspace
+      ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
+      : (input.id || 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
 
   const hasExplicitLinks = input.chart_ids !== undefined || input.chart_id !== undefined;
   const resolvedInputChartIds = hasExplicitLinks
@@ -678,6 +815,10 @@ export function upsertWorkspaceChart(
 
   if (existingIdx >= 0) {
     const existing = data.charts[existingIdx];
+    const existingMode = existing.mode === 'lyrics' ? 'lyrics' : 'chords';
+    if (input.mode && input.mode !== existingMode) {
+      throw new AreaBoundaryError('Cannot change chart area/mode');
+    }
     if (
       input.expectedRevision !== undefined &&
       existing.revision !== input.expectedRevision &&
@@ -693,7 +834,7 @@ export function upsertWorkspaceChart(
       bpm: input.bpm || input.content?.bpm || existing.bpm || '120',
       timeSignature: input.content?.timeSignature || existing.timeSignature || '4/4',
       revision: (existing.revision || 1) + 1,
-      mode: input.mode || existing.mode || 'chords',
+      mode: existingMode,
       content: input.content !== undefined ? input.content : existing.content,
       lyrics: input.lyrics !== undefined ? (input.lyrics ?? undefined) : existing.lyrics,
       chart_id: resolvedInputChartIds !== undefined ? (resolvedInputChartIds[0] ?? null) : existing.chart_id,
@@ -740,10 +881,24 @@ export function upsertWorkspaceChart(
 /**
  * Soft-delete a chart as a tombstone so stale caches cannot resurrect it.
  */
-export function deleteWorkspaceChart(workspaceId: string, chartId: string): boolean {
+export function deleteWorkspaceChart(
+  workspaceId: string,
+  chartId: string,
+  expectedArea?: 'chords' | 'lyrics'
+): boolean {
+  if (findForeignResourceWorkspace(workspaceId, 'chart', chartId)) {
+    throw new ForeignResourceConflictError('chart', chartId);
+  }
   const data = loadWorkspaceData(workspaceId);
+  const existingAny = data.charts.find((c) => c.id === chartId);
+  const storedArea: 'chords' | 'lyrics' | undefined = existingAny
+    ? (existingAny.mode === 'lyrics' ? 'lyrics' : 'chords')
+    : expectedArea;
+  if (expectedArea && existingAny && storedArea !== expectedArea) {
+    throw new AreaBoundaryError('Cannot delete chart from another area');
+  }
   const existing = data.charts.find((c) => c.id === chartId && !c.deleted_at);
-  deleteChartFromDb(workspaceId, chartId);
+  deleteChartFromDb(workspaceId, chartId, storedArea);
   if (existing) {
     const now = Date.now();
     existing.deleted_at = new Date(now).toISOString();
@@ -765,6 +920,7 @@ export function upsertWorkspaceFolder(
   workspaceId: string,
   input: {
     id?: string;
+    createNew?: boolean;
     name?: string;
     parentId?: string | null;
     parent_id?: string | null;
@@ -776,11 +932,16 @@ export function upsertWorkspaceFolder(
     created_by?: string;
   }
 ): StoredFolder {
+  if (input.id && findForeignResourceWorkspace(workspaceId, 'folder', input.id)) {
+    throw new ForeignResourceConflictError('folder', input.id);
+  }
   const data = loadWorkspaceData(workspaceId);
   const isUuidWorkspace = UUID_REGEX.test(workspaceId);
-  const targetId = isUuidWorkspace
-    ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
-    : (input.id || 'f-' + Date.now());
+  const targetId = input.createNew
+    ? (isUuidWorkspace ? crypto.randomUUID() : 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
+    : isUuidWorkspace
+      ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
+      : (input.id || 'f-' + Date.now());
   const existingIdx = data.folders.findIndex((f) => f.id === targetId);
   const existing = existingIdx >= 0 ? data.folders[existingIdx] : undefined;
   const targetMode = input.mode || existing?.mode || 'chords';
@@ -813,6 +974,10 @@ export function upsertWorkspaceFolder(
 
   if (existingIdx >= 0) {
     const existing = data.folders[existingIdx];
+    const existingMode = existing.mode === 'lyrics' ? 'lyrics' : 'chords';
+    if (input.mode && input.mode !== existingMode) {
+      throw new AreaBoundaryError('Cannot change folder area/mode');
+    }
     const currentRev = existing.revision ?? 1;
     if (
       input.expectedRevision !== undefined &&
@@ -828,7 +993,7 @@ export function upsertWorkspaceFolder(
       themeId: input.themeId || existing.themeId,
       manualOrder: input.manualOrder !== undefined ? input.manualOrder : existing.manualOrder,
       revision: currentRev + 1,
-      mode: input.mode || existing.mode,
+      mode: existingMode,
       updatedAt: nowStr,
       updatedTimestamp: now,
     };
@@ -860,10 +1025,24 @@ export function upsertWorkspaceFolder(
 /**
  * Soft-delete a folder as a tombstone so stale caches cannot resurrect it.
  */
-export function deleteWorkspaceFolder(workspaceId: string, folderId: string): boolean {
+export function deleteWorkspaceFolder(
+  workspaceId: string,
+  folderId: string,
+  expectedArea?: 'chords' | 'lyrics'
+): boolean {
+  if (findForeignResourceWorkspace(workspaceId, 'folder', folderId)) {
+    throw new ForeignResourceConflictError('folder', folderId);
+  }
   const data = loadWorkspaceData(workspaceId);
+  const existingAny = data.folders.find((f) => f.id === folderId);
+  const storedArea: 'chords' | 'lyrics' | undefined = existingAny
+    ? (existingAny.mode === 'lyrics' ? 'lyrics' : 'chords')
+    : expectedArea;
+  if (expectedArea && existingAny && storedArea !== expectedArea) {
+    throw new AreaBoundaryError('Cannot delete folder from another area');
+  }
   const existing = data.folders.find((f) => f.id === folderId && !f.deleted_at);
-  deleteFolderFromDb(workspaceId, folderId);
+  deleteFolderFromDb(workspaceId, folderId, storedArea);
   if (existing) {
     const now = Date.now();
     existing.deleted_at = new Date(now).toISOString();
@@ -888,9 +1067,55 @@ export function syncWorkspace(
     folders?: any[];
     charts?: any[];
     clientRevision?: number;
+  },
+  permissions?: {
+    canWriteChords: boolean;
+    canWriteLyrics: boolean;
+    canReadChords: boolean;
+    canReadLyrics: boolean;
   }
 ): WorkspaceData {
+  const canWriteChords = permissions?.canWriteChords ?? true;
+  const canWriteLyrics = permissions?.canWriteLyrics ?? true;
+  const canReadChords = permissions?.canReadChords ?? true;
+  const canReadLyrics = permissions?.canReadLyrics ?? true;
+
   const server = loadWorkspaceData(workspaceId);
+
+  if (Array.isArray(incoming.folders)) {
+    for (const inFolder of incoming.folders) {
+      if (!inFolder?.id) continue;
+      if (findForeignResourceWorkspace(workspaceId, 'folder', inFolder.id)) {
+        throw new ForeignResourceConflictError('folder', inFolder.id);
+      }
+      const existing = server.folders.find((f) => f.id === inFolder.id);
+      const existingMode = existing ? (existing.mode === 'lyrics' ? 'lyrics' : 'chords') : undefined;
+      if (existingMode && inFolder.mode && inFolder.mode !== existingMode) {
+        throw new AreaBoundaryError('Cannot change folder area/mode during sync');
+      }
+      const effectiveArea = existingMode ?? (inFolder.mode === 'lyrics' ? 'lyrics' : 'chords');
+      if ((effectiveArea === 'chords' && !canWriteChords) || (effectiveArea === 'lyrics' && !canWriteLyrics)) {
+        throw new AreaBoundaryError(`Missing write permission for ${effectiveArea} folder`);
+      }
+    }
+  }
+  if (Array.isArray(incoming.charts)) {
+    for (const inChart of incoming.charts) {
+      if (!inChart?.id) continue;
+      if (findForeignResourceWorkspace(workspaceId, 'chart', inChart.id)) {
+        throw new ForeignResourceConflictError('chart', inChart.id);
+      }
+      const existing = server.charts.find((c) => c.id === inChart.id);
+      const existingMode = existing ? (existing.mode === 'lyrics' ? 'lyrics' : 'chords') : undefined;
+      if (existingMode && inChart.mode && inChart.mode !== existingMode) {
+        throw new AreaBoundaryError('Cannot change chart area/mode during sync');
+      }
+      const effectiveArea = existingMode ?? (inChart.mode === 'lyrics' ? 'lyrics' : 'chords');
+      if ((effectiveArea === 'chords' && !canWriteChords) || (effectiveArea === 'lyrics' && !canWriteLyrics)) {
+        throw new AreaBoundaryError(`Missing write permission for ${effectiveArea} chart`);
+      }
+    }
+  }
   let changed = false;
 
   if (Array.isArray(incoming.folders)) {
@@ -922,12 +1147,13 @@ export function syncWorkspace(
           existing.deleted_at = inFolder.deleted_at;
           existing.revision = Math.max(inRev, exRev) + 1;
           existing.updatedTimestamp = Date.now();
-          deleteFolderFromDb(workspaceId, existing.id);
+          deleteFolderFromDb(workspaceId, existing.id, existing.mode === 'lyrics' ? 'lyrics' : 'chords');
           changed = true;
         } else if (inRev > exRev) {
           server.folders[existingIdx] = {
             ...existing,
             ...inFolder,
+            mode: existing.mode === 'lyrics' ? 'lyrics' : 'chords',
             revision: inRev,
             updatedTimestamp: Date.now(),
           };
@@ -989,7 +1215,7 @@ export function syncWorkspace(
           existing.deleted_at = inChart.deleted_at;
           existing.revision = Math.max(inRev, exRev) + 1;
           existing.updatedTimestamp = Date.now();
-          deleteChartFromDb(workspaceId, existing.id);
+          deleteChartFromDb(workspaceId, existing.id, existing.mode === 'lyrics' ? 'lyrics' : 'chords');
           changed = true;
         } else if (inRev > exRev || (inRev === exRev && !existingHasContent && incomingHasContent)) {
           const existingLinks = normalizeLinkedChartIds(existing.chart_id, existing.chart_ids);
@@ -997,6 +1223,7 @@ export function syncWorkspace(
           const updatedChart: StoredChart = {
             ...existing,
             ...inChart,
+            mode: existing.mode === 'lyrics' ? 'lyrics' : 'chords',
             chart_id: nextLinks[0] ?? null,
             chart_ids: nextLinks,
             revision: inRev,
@@ -1017,7 +1244,11 @@ export function syncWorkspace(
     memoryStore.set(workspaceId, server);
   }
 
-  return server;
+  return {
+    ...server,
+    folders: server.folders.filter((f) => (f.mode === 'lyrics' ? canReadLyrics : canReadChords)),
+    charts: server.charts.filter((c) => (c.mode === 'lyrics' ? canReadLyrics : canReadChords)),
+  };
 }
 
 // --------------------------------------------------------------------------
@@ -1225,6 +1456,9 @@ export function saveWorkspacesFile(list: StoredWorkspace[]) {
 }
 
 export function saveServerWorkspace(ws: StoredWorkspace): void {
+  if (ws.id === 'ws-personal') {
+    throw new Error('Shared ws-personal alias is not permitted');
+  }
   const all = loadWorkspacesFile();
   const idx = all.findIndex((w) => w.id === ws.id);
   if (idx !== -1) {
@@ -1234,6 +1468,92 @@ export function saveServerWorkspace(ws: StoredWorkspace): void {
   }
   saveWorkspacesFile(all);
   persistWorkspaceToDb(ws);
+}
+
+/**
+ * Resolves the authenticated user's unique personal workspace UUID, creating one
+ * if needed. Never returns or migrates the legacy shared 'ws-personal' alias.
+ */
+export async function ensurePersonalWorkspaceForUser(
+  user: { id: string; email?: string | null },
+  client?: { from: (table: string) => any } | null
+): Promise<StoredWorkspace> {
+  const db = adminClient();
+  if (UUID_REGEX.test(user.id) && (db || client)) {
+    const queryClient = db ?? client!;
+    try {
+      const { data: existing } = await queryClient
+        .from('workspaces')
+        .select('id, name, kind, owner_id, created_at')
+        .eq('owner_id', user.id)
+        .eq('kind', 'personal')
+        .maybeSingle();
+      if (existing?.id) {
+        const ws: StoredWorkspace = {
+          id: existing.id,
+          name: existing.name || 'Personal Workspace',
+          kind: 'personal',
+          owner_id: existing.owner_id,
+          createdAt: existing.created_at || new Date().toISOString(),
+        };
+        const all = loadWorkspacesFile();
+        if (!all.some((w) => w.id === ws.id)) {
+          saveWorkspacesFile([...all, ws]);
+        }
+        return ws;
+      }
+
+      if (db) {
+        const newId = crypto.randomUUID();
+        const createdAt = new Date().toISOString();
+        const { data: inserted, error } = await db
+          .from('workspaces')
+          .insert({
+            id: newId,
+            kind: 'personal',
+            name: 'Personal Workspace',
+            owner_id: user.id,
+          })
+          .select('id, name, kind, owner_id, created_at')
+          .maybeSingle();
+        if (!error && inserted?.id) {
+          const ws: StoredWorkspace = {
+            id: inserted.id,
+            name: inserted.name || 'Personal Workspace',
+            kind: 'personal',
+            owner_id: inserted.owner_id,
+            createdAt: inserted.created_at || createdAt,
+          };
+          saveWorkspacesFile([...loadWorkspacesFile().filter((w) => w.id !== ws.id), ws]);
+          return ws;
+        }
+      }
+    } catch {
+      // Fall through to in-memory personal workspace resolution if DB is unavailable
+    }
+  }
+
+  const all = loadWorkspacesFile();
+  const existingServer = all.find(
+    (w) =>
+      w.kind === 'personal' &&
+      w.id !== 'ws-personal' &&
+      (w.owner_id === user.id ||
+        (Boolean(user.email) && w.owner_id.toLowerCase() === user.email!.toLowerCase()))
+  );
+  if (existingServer) {
+    return existingServer;
+  }
+
+  const created: StoredWorkspace = {
+    id: crypto.randomUUID(),
+    name: 'Personal Workspace',
+    kind: 'personal',
+    owner_id: user.id,
+    createdAt: new Date().toISOString(),
+  };
+  saveServerWorkspace(created);
+  return created;
 }
 
 export function getServerWorkspace(id: string): StoredWorkspace | null {
@@ -1297,15 +1617,25 @@ export function updateServerWorkspaceMember(
   updates: Partial<StoredWorkspaceMember>
 ): boolean {
   const ws = loadWorkspacesFile().find((w) => w.id === workspaceId);
+  const sanitizedUpdates = { ...updates };
   if (ws?.owner_id === userId) {
-    delete updates.role;
+    delete sanitizedUpdates.role;
+    delete sanitizedUpdates.chordsAccess;
+    delete sanitizedUpdates.lyricsAccess;
+    delete sanitizedUpdates.chordsAdmin;
+    delete sanitizedUpdates.lyricsAdmin;
+  } else if (sanitizedUpdates.role === 'owner') {
+    delete sanitizedUpdates.role;
   }
   const all = loadMembersFile();
   const idx = all.findIndex((m) => m.workspaceId === workspaceId && m.userId === userId);
   if (idx !== -1) {
+    if (all[idx].role === 'owner' && sanitizedUpdates.role) {
+      delete sanitizedUpdates.role;
+    }
     all[idx] = {
       ...all[idx],
-      ...updates,
+      ...sanitizedUpdates,
     };
     saveMembersFile(all);
     persistMemberToDb(all[idx]);

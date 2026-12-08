@@ -16,10 +16,10 @@ import {
   getLiveSession,
   getLiveSessionByJoinCode,
   grantGuestAccess,
+  hydrateLiveSessionCache,
   normalizeJoinCode,
   revokeGuestAccess,
   updateGuestPreferredView,
-  upsertLiveSession,
   type LiveGuestAccess,
   type LiveSessionMeta,
 } from './live-store';
@@ -68,15 +68,19 @@ async function fetchSessionFromDbById(sessionId: string): Promise<LiveSessionMet
     .eq('id', sessionId)
     .is('deleted_at', null)
     .maybeSingle();
-  if (!data) return null;
+  if (!data || data.deleted_at) return null;
+  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+    return null;
+  }
   const now = new Date().toISOString();
-  return upsertLiveSession({
+  return hydrateLiveSessionCache({
     sessionId: data.id,
     workspaceId: data.workspace_id,
     hostUserId: data.host_id,
     paused: false,
     createdAt: data.created_at || now,
     lastActivityAt: data.updated_at || now,
+    expiresAt: data.expires_at || undefined,
     joinCode: data.join_code || null,
     name: data.setlist_name,
     songs: Array.isArray(data.songs) ? data.songs : [],
@@ -101,15 +105,19 @@ async function fetchSessionFromDbByCode(code: string): Promise<LiveSessionMeta |
     .eq('join_code', normalized)
     .is('deleted_at', null)
     .maybeSingle();
-  if (!data) return null;
+  if (!data || data.deleted_at) return null;
+  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+    return null;
+  }
   const now = new Date().toISOString();
-  return upsertLiveSession({
+  return hydrateLiveSessionCache({
     sessionId: data.id,
     workspaceId: data.workspace_id,
     hostUserId: data.host_id,
     paused: false,
     createdAt: data.created_at || now,
     lastActivityAt: data.updated_at || now,
+    expiresAt: data.expires_at || undefined,
     joinCode: data.join_code,
     name: data.setlist_name,
     songs: Array.isArray(data.songs) ? data.songs : [],
@@ -276,35 +284,45 @@ export async function joinLiveSessionByCode(
 export async function getGuestRejoinSession(
   userId: string
 ): Promise<{ session: GuestSessionSnapshot | null }> {
+  const db = adminClient();
   let active = getActiveGuestSessionForUser(userId);
 
-  if (!active) {
-    const db = adminClient();
-    if (db && UUID_REGEX.test(userId)) {
-      const { data: guestRows } = await db
-        .from('live_session_guests')
-        .select('session_id, workspace_id, user_id, preferred_view, joined_at, last_seen_at')
-        .eq('user_id', userId)
-        .order('last_seen_at', { ascending: false })
-        .limit(1);
+  if (db && UUID_REGEX.test(userId)) {
+    const { data: guestRows } = await db
+      .from('live_session_guests')
+      .select('session_id, workspace_id, user_id, preferred_view, joined_at, last_seen_at')
+      .eq('user_id', userId)
+      .order('last_seen_at', { ascending: false })
+      .limit(1);
 
-      const row = guestRows?.[0];
-      if (row) {
-        const meta = await fetchSessionFromDbById(row.session_id);
-        if (meta && !meta.archived) {
-          const guest = grantGuestAccess({
-            sessionId: meta.sessionId,
-            workspaceId: meta.workspaceId,
-            userId,
-            preferredView: row.preferred_view === 'lyrics' ? 'lyrics' : 'chords',
-          });
-          active = { session: meta, guest };
-        }
+    const row = guestRows?.[0];
+    if (!row) {
+      if (active) {
+        revokeGuestAccess(active.session.sessionId, userId);
       }
+      return { session: null };
     }
+
+    const meta = await fetchSessionFromDbById(row.session_id);
+    if (!meta || meta.archived || row.workspace_id !== meta.workspaceId) {
+      if (active) {
+        revokeGuestAccess(active.session.sessionId, userId);
+      }
+      return { session: null };
+    }
+
+    const guest = grantGuestAccess({
+      sessionId: meta.sessionId,
+      workspaceId: meta.workspaceId,
+      userId,
+      preferredView: row.preferred_view === 'lyrics' ? 'lyrics' : 'chords',
+    });
+    active = { session: meta, guest };
   }
 
-  if (!active) return { session: null };
+  if (!active || active.guest.workspaceId !== active.session.workspaceId) {
+    return { session: null };
+  }
   return { session: await buildGuestSnapshot(active.session, active.guest) };
 }
 
@@ -312,10 +330,11 @@ export async function getGuestSessionState(
   userId: string,
   sessionId: string
 ): Promise<{ session: GuestSessionSnapshot | null; ended: boolean }> {
+  const db = adminClient();
   let meta = getLiveSession(sessionId);
   if (!meta) {
     meta = await fetchSessionFromDbById(sessionId);
-  } else if (adminClient() && UUID_REGEX.test(sessionId)) {
+  } else if (db && UUID_REGEX.test(sessionId)) {
     // Refresh latest song/section state from Postgres if configured
     const fresh = await fetchSessionFromDbById(sessionId);
     if (!fresh) {
@@ -329,27 +348,26 @@ export async function getGuestSessionState(
   }
 
   let guest = getGuestAccess(sessionId, userId);
-  if (!guest) {
-    const db = adminClient();
-    if (db && UUID_REGEX.test(sessionId) && UUID_REGEX.test(userId)) {
-      const { data: row } = await db
-        .from('live_session_guests')
-        .select('session_id, workspace_id, user_id, preferred_view')
-        .eq('session_id', sessionId)
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (row) {
-        guest = grantGuestAccess({
-          sessionId,
-          workspaceId: row.workspace_id,
-          userId,
-          preferredView: row.preferred_view === 'lyrics' ? 'lyrics' : 'chords',
-        });
-      }
+  if (db && UUID_REGEX.test(sessionId) && UUID_REGEX.test(userId)) {
+    const { data: row } = await db
+      .from('live_session_guests')
+      .select('session_id, workspace_id, user_id, preferred_view')
+      .eq('session_id', sessionId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!row || row.workspace_id !== meta.workspaceId) {
+      revokeGuestAccess(sessionId, userId);
+      throw new ApiError(403, 'forbidden');
     }
+    guest = grantGuestAccess({
+      sessionId,
+      workspaceId: row.workspace_id,
+      userId,
+      preferredView: row.preferred_view === 'lyrics' ? 'lyrics' : 'chords',
+    });
   }
 
-  if (!guest) {
+  if (!guest || guest.workspaceId !== meta.workspaceId) {
     throw new ApiError(403, 'forbidden');
   }
 
@@ -365,8 +383,11 @@ export async function setGuestPreferredView(
   if (state.ended || !state.session) {
     throw new ApiError(410, 'live_session_ended');
   }
-  updateGuestPreferredView(sessionId, userId, viewMode);
-  return { preferredView: viewMode };
+  const updated = updateGuestPreferredView(sessionId, userId, viewMode);
+  if (!updated) {
+    throw new ApiError(403, 'forbidden');
+  }
+  return { preferredView: updated.preferredView };
 }
 
 export function leaveGuestSession(userId: string, sessionId: string): void {

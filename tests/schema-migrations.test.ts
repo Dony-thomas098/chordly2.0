@@ -67,4 +67,17 @@ describe('Supabase database migrations and RLS coverage', () => {
     }
     expect(latest).toContain('private.touch_updated_at()');
   });
+
+  it('has unique numeric migration version prefixes across supabase/migrations', () => {
+    const files = fs
+      .readdirSync(migrationsDir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+    const seen = new Map<string, string>();
+    for (const file of files) {
+      const version = file.split('_')[0];
+      expect(seen.has(version), `Duplicate migration version ${version}: ${seen.get(version)} and ${file}`).toBe(false);
+      seen.set(version, file);
+    }
+  });
 });

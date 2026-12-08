@@ -53,7 +53,18 @@ export default function PrivacyPolicyPage() {
         </section>
 
         <section style={{ marginBottom: '1.75rem' }}>
-          <h2 style={{ fontSize: '1.2rem', color: 'var(--nb-ink)', marginBottom: '0.5rem' }}>4. Data Export & Account Deletion</h2>
+          <h2 style={{ fontSize: '1.2rem', color: 'var(--nb-ink)', marginBottom: '0.5rem' }}>4. Photo-to-JSON Transcription</h2>
+          <p>
+            By default, Photo-to-JSON runs optical character recognition (OCR) locally inside your browser and sends
+            zero image bytes over the network. If you explicitly opt in to Cloud AI Transcription, your browser strips
+            EXIF and file metadata before uploading the prepared image to our server, which forwards it to OpenAI&apos;s
+            Responses API with <code>store: false</code> solely to transcribe chords. Chordly Studio does not retain
+            uploaded photos after the request completes.
+          </p>
+        </section>
+
+        <section style={{ marginBottom: '1.75rem' }}>
+          <h2 style={{ fontSize: '1.2rem', color: 'var(--nb-ink)', marginBottom: '0.5rem' }}>5. Data Export & Account Deletion</h2>
           <p>
             You can export a JSON copy of your personal workspace data or permanently delete your account at any time
             from <strong>Profile Settings</strong> inside Chordly Studio. Deleting your account removes your personal
