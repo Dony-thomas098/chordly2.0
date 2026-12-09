@@ -3436,7 +3436,8 @@
   box-sizing: border-box !important;
 }
 
-.fullScreenWrapper .barCell {
+.fullScreenWrapper .barCell,
+.viewerParchmentWrapper .barCell {
   height: calc(clamp(30px, 3.6vw, 46px) * var(--chord-zoom, 1)) !important;
 }
 
@@ -3449,7 +3450,9 @@
 }
 
 .fullScreenWrapper .chordSymbolRoot,
-.fullScreenWrapper .lineTextContent {
+.viewerParchmentWrapper .chordSymbolRoot,
+.fullScreenWrapper .lineTextContent,
+.viewerParchmentWrapper .lineTextContent {
   font-size: calc(clamp(0.78rem, 2.2vw, 1.7rem) * var(--chord-zoom, 1)) !important;
 }
 
@@ -3469,7 +3472,9 @@
 }
 
 .fullScreenWrapper .lineStartSeparator,
-.fullScreenWrapper .barSeparatorSymbol {
+.viewerParchmentWrapper .lineStartSeparator,
+.fullScreenWrapper .barSeparatorSymbol,
+.viewerParchmentWrapper .barSeparatorSymbol {
   font-size: calc(clamp(0.78rem, 2.2vw, 1.7rem) * var(--chord-zoom, 1)) !important;
 }
 
@@ -3797,7 +3802,9 @@
   }
 
   .fullScreenWrapper .chordSymbolRoot,
-  .fullScreenWrapper .lineTextContent {
+  .viewerParchmentWrapper .chordSymbolRoot,
+  .fullScreenWrapper .lineTextContent,
+  .viewerParchmentWrapper .lineTextContent {
     font-size: calc(clamp(0.64rem, 2vw, 1.15rem) * var(--chord-zoom, 1)) !important;
   }
 
@@ -3824,7 +3831,9 @@
   }
 
   .fullScreenWrapper .lineStartSeparator,
-  .fullScreenWrapper .barSeparatorSymbol {
+  .viewerParchmentWrapper .lineStartSeparator,
+  .fullScreenWrapper .barSeparatorSymbol,
+  .viewerParchmentWrapper .barSeparatorSymbol {
     font-size: calc(clamp(0.64rem, 2vw, 1.15rem) * var(--chord-zoom, 1)) !important;
   }
 
@@ -6042,27 +6051,35 @@
 @media screen {
   .desktopTopBar { background: var(--nb-lime-wash); }
 
-  /* Full-screen zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
+  /* Viewer & Full-screen zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
   .fullScreenWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
+  .viewerParchmentWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
   .fullScreenWrapper .readingSheet .lineTextContent,
+  .viewerParchmentWrapper .readingSheet .lineTextContent,
   .fullScreenWrapper .readingSheet .lineStartSeparator,
-  .fullScreenWrapper .readingSheet .barSeparatorSymbol {
+  .viewerParchmentWrapper .readingSheet .lineStartSeparator,
+  .fullScreenWrapper .readingSheet .barSeparatorSymbol,
+  .viewerParchmentWrapper .readingSheet .barSeparatorSymbol {
     font-size: calc(clamp(0.75rem, 2.1vw, 1.55rem) * var(--chord-zoom, 1)) !important;
   }
 
-  .fullScreenWrapper .readingSheet .lineCueAnnotation {
+  .fullScreenWrapper .readingSheet .lineCueAnnotation,
+  .viewerParchmentWrapper .readingSheet .lineCueAnnotation {
     font-size: calc(clamp(0.68rem, 1.65vw, 0.9rem) * var(--chord-zoom, 1)) !important;
   }
 
-  .fullScreenWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot {
+  .fullScreenWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot,
+  .viewerParchmentWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot {
     font-size: calc(clamp(0.68rem, 1.9vw, 1.35rem) * var(--chord-zoom, 1)) !important;
   }
 
-  .fullScreenWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot {
+  .fullScreenWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot,
+  .viewerParchmentWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot {
     font-size: calc(clamp(0.62rem, 1.7vw, 1.2rem) * var(--chord-zoom, 1)) !important;
   }
 
-  .fullScreenWrapper .readingSheet .barCell {
+  .fullScreenWrapper .readingSheet .barCell,
+  .viewerParchmentWrapper .readingSheet .barCell {
     height: calc(clamp(28px, 3.4vw, 44px) * var(--chord-zoom, 1)) !important;
   }
 }
