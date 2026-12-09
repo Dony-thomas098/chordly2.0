@@ -183,7 +183,12 @@ export async function authOperation(client: Client, action: string, request: Req
       const redirectTo = new URL('/auth/callback', appOrigin).href;
       if (action === 'google') {
         const { data, error } = await client.auth.signInWithOAuth({
-          provider: 'google', options: { redirectTo, skipBrowserRedirect: true },
+          provider: 'google',
+          options: {
+            redirectTo,
+            skipBrowserRedirect: true,
+            queryParams: { prompt: 'select_account' },
+          },
         });
         authError(error);
         if (!data.url) throw new ApiError(503, 'auth_unavailable');

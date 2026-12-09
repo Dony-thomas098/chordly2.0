@@ -193,4 +193,37 @@ describe('auth validations and constraints', () => {
       else process.env.APP_ORIGIN = prevOrigin;
     }
   });
+
+  it('requests Google account selection (prompt=select_account) on OAuth sign-in', async () => {
+    const prevOrigin = process.env.APP_ORIGIN;
+    process.env.APP_ORIGIN = 'https://chordlystudio.vercel.app';
+    try {
+      const signInWithOAuth = vi.fn(async () => ({
+        data: { url: 'https://accounts.google.com/o/oauth2/v2/auth?prompt=select_account' },
+        error: null,
+      }));
+      const fakeClient = {
+        auth: { signInWithOAuth },
+      } as unknown as Parameters<typeof authOperation>[0];
+
+      const req = new Request('https://chordlystudio.vercel.app/api/auth/google', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const res = await authOperation(fakeClient, 'google', req);
+      expect(res.status).toBe(200);
+      expect(signInWithOAuth).toHaveBeenCalledWith({
+        provider: 'google',
+        options: {
+          redirectTo: 'https://chordlystudio.vercel.app/auth/callback',
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+    } finally {
+      if (prevOrigin === undefined) delete process.env.APP_ORIGIN;
+      else process.env.APP_ORIGIN = prevOrigin;
+    }
+  });
 });
