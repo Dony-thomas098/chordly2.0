@@ -97,6 +97,7 @@ import {
   listServerMembershipRequests,
   updateServerMembershipRequestState,
   listServerWorkspaceMembers,
+  hydrateWorkspaceMembersFromDb,
   addServerWorkspaceMember,
   updateServerWorkspaceMember,
   transferServerWorkspaceOwnership,
@@ -1312,8 +1313,8 @@ function dispatch(request: Request, context: Context) {
         if (resource === 'member-directory' || resource === 'members') {
           if (method === 'GET') {
             await requireMember(client, authUser, id);
+            const members = await hydrateWorkspaceMembersFromDb(id);
             const serverWs = getServerWorkspace(id);
-            const members = listServerWorkspaceMembers(id);
             return reply(members.map((m) => {
               const isOwner = m.role === 'owner' || m.userId === serverWs?.owner_id || (Boolean(serverWs?.owner_id) && m.email === serverWs?.owner_id);
               return {
@@ -1337,7 +1338,9 @@ function dispatch(request: Request, context: Context) {
               if (ctx.membership.role !== 'owner' && ctx.workspace.owner_id !== authUser.id) {
                 throw new ApiError(403, 'owner_required');
               }
+              await hydrateWorkspaceMembersFromDb(id);
               transferServerWorkspaceOwnership(id, targetMemberId);
+              await flushWorkspaceStoreWrites();
               return reply({ success: true, transferred: true });
             }
             if (method === 'PATCH') {
@@ -1352,8 +1355,8 @@ function dispatch(request: Request, context: Context) {
 
               const raw = serverMemberPatch.parse(await body(request));
 
+              const currentMembers = await hydrateWorkspaceMembersFromDb(id);
               const serverWs = getServerWorkspace(id);
-              const currentMembers = listServerWorkspaceMembers(id);
               const targetMember = currentMembers.find((m) => m.userId === targetMemberId);
               if (!targetMember && targetMemberId !== serverWs?.owner_id) {
                 throw new ApiError(404, 'not_found');
@@ -1396,13 +1399,15 @@ function dispatch(request: Request, context: Context) {
               if (raw.chords_admin !== undefined) updates.chordsAdmin = raw.role === 'viewer' ? false : Boolean(raw.chords_admin);
               if (raw.lyrics_admin !== undefined) updates.lyricsAdmin = raw.role === 'viewer' ? false : Boolean(raw.lyrics_admin);
               updateServerWorkspaceMember(id, targetMemberId, updates);
+              await flushWorkspaceStoreWrites();
               return reply({ success: true, updated: true, updates });
             }
             if (method === 'DELETE') {
               const ctx = await requireWorkspaceAdmin(client, authUser, id);
               const isOwner = ctx.workspace.owner_id === authUser.id || ctx.membership.role === 'owner';
+              const currentMembers = await hydrateWorkspaceMembersFromDb(id);
               const serverWs = getServerWorkspace(id);
-              const targetMember = listServerWorkspaceMembers(id).find((m) => m.userId === targetMemberId);
+              const targetMember = currentMembers.find((m) => m.userId === targetMemberId);
               if (targetMemberId === serverWs?.owner_id || targetMember?.role === 'owner') {
                 throw new ApiError(403, 'forbidden', 'Cannot remove the band owner');
               }
@@ -1410,6 +1415,7 @@ function dispatch(request: Request, context: Context) {
                 throw new ApiError(403, 'owner_required', 'Only the band owner can remove administrators');
               }
               removeServerWorkspaceMember(id, targetMemberId);
+              await flushWorkspaceStoreWrites();
               return reply({ success: true, removed: true });
             }
           }

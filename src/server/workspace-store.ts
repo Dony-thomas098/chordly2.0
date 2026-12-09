@@ -1590,6 +1590,101 @@ function saveMembersFile(members: StoredWorkspaceMember[]) {
   getStoreState().membersCache = members;
 }
 
+export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promise<StoredWorkspaceMember[]> {
+  if (!UUID_REGEX.test(workspaceId)) {
+    return listServerWorkspaceMembers(workspaceId);
+  }
+  const db = adminClient();
+  if (!db) {
+    return listServerWorkspaceMembers(workspaceId);
+  }
+  try {
+    const [wsRes, membersRes] = await Promise.all([
+      db.from('workspaces').select('id, name, kind, owner_id, created_at').eq('id', workspaceId).maybeSingle(),
+      db
+        .from('workspace_members')
+        .select('workspace_id, user_id, role, musical_role, instrument, chords_access, lyrics_access, chords_admin, lyrics_admin, created_at')
+        .eq('workspace_id', workspaceId),
+    ]);
+
+    if (wsRes.data?.id) {
+      const allWs = loadWorkspacesFile();
+      const wsIdx = allWs.findIndex((w) => w.id === wsRes.data!.id);
+      const hydratedWs: StoredWorkspace = {
+        id: wsRes.data.id,
+        name: wsRes.data.name || 'Band Workspace',
+        kind: (wsRes.data.kind === 'personal' ? 'personal' : 'band'),
+        owner_id: wsRes.data.owner_id,
+        createdAt: wsRes.data.created_at || new Date().toISOString(),
+      };
+      if (wsIdx >= 0) {
+        allWs[wsIdx] = { ...allWs[wsIdx], ...hydratedWs };
+      } else {
+        allWs.push(hydratedWs);
+      }
+      saveWorkspacesFile(allWs);
+    }
+
+    const rows = (membersRes.data || []) as Array<{
+      workspace_id: string;
+      user_id: string;
+      role: 'owner' | 'admin' | 'editor' | 'viewer';
+      musical_role: 'singer' | 'instrument';
+      instrument: string | null;
+      chords_access: boolean;
+      lyrics_access: boolean;
+      chords_admin: boolean;
+      lyrics_admin: boolean;
+      created_at?: string;
+    }>;
+
+    if (rows.length > 0) {
+      const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+      const { data: profiles } = await db
+        .from('profiles')
+        .select('id, display_name')
+        .in('id', userIds);
+      const profileMap = new Map<string, string | null>(
+        ((profiles || []) as Array<{ id: string; display_name?: string | null }>).map((p) => [
+          p.id,
+          p.display_name ?? null,
+        ])
+      );
+
+      const allMembers = loadMembersFile();
+      for (const row of rows) {
+        const idx = allMembers.findIndex(
+          (m) => m.workspaceId === row.workspace_id && m.userId === row.user_id
+        );
+        const existing = idx >= 0 ? allMembers[idx] : null;
+        const hydratedMember: StoredWorkspaceMember = {
+          workspaceId: row.workspace_id,
+          userId: row.user_id,
+          role: row.role,
+          musicalRole: row.musical_role || 'instrument',
+          instrument: row.instrument ?? null,
+          displayName: profileMap.get(row.user_id) ?? existing?.displayName ?? '',
+          email: existing?.email ?? null,
+          chordsAccess: Boolean(row.chords_access),
+          lyricsAccess: Boolean(row.lyrics_access),
+          chordsAdmin: Boolean(row.chords_admin),
+          lyricsAdmin: Boolean(row.lyrics_admin),
+          createdAt: row.created_at || existing?.createdAt || new Date().toISOString(),
+        };
+        if (idx >= 0) {
+          allMembers[idx] = hydratedMember;
+        } else {
+          allMembers.push(hydratedMember);
+        }
+      }
+      saveMembersFile(allMembers);
+    }
+  } catch (err) {
+    console.error('[workspace-store] Failed to hydrate workspace members from DB:', err);
+  }
+  return listServerWorkspaceMembers(workspaceId);
+}
+
 export function listServerWorkspaceMembers(workspaceId: string): StoredWorkspaceMember[] {
   const all = loadMembersFile();
   const ws = loadWorkspacesFile().find((w) => w.id === workspaceId);
