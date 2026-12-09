@@ -38,6 +38,7 @@ function StudioViewComposer() {
         onSuccess={async () => {
           const { account: loadedAcc, mockAuthEnabled: allowMock } = await loadAccount();
           s.setMockAuthEnabled(allowMock);
+          s.setSessionVerified(Boolean(loadedAcc));
           s.setAccount(loadedAcc);
         }}
         initialFailure={s.failure}
@@ -245,7 +246,7 @@ function StudioViewComposer() {
         }}
       />
 
-      {!s.liveViewerOpen && (
+      {!s.liveViewerOpen && s.sessionVerified && (
         <LiveRecoveryBanner
           activeWorkspace={s.activeWorkspace.kind === 'band' ? s.activeWorkspace : null}
           api={api}

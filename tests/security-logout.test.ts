@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { performConfirmedSignOut, RequestError } from '../src/features/shared/studio-store';
+import { loadAccount, performConfirmedSignOut, RequestError } from '../src/features/shared/studio-store';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -115,5 +115,25 @@ describe('Issue 9: Confirmed logout security', () => {
       type: 'signed_out',
       userId: 'usr-logout-1',
     });
+  });
+
+  it('clears stale session hints and does not prefetch workspaces when /api/me returns 401', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    }));
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      const result = await loadAccount();
+      expect(result).toEqual({ account: null, mockAuthEnabled: false });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain('/api/me');
+      expect(localStorage.getItem('chordly_cached_session')).toBeNull();
+      expect(localStorage.getItem('chordly_returning_user')).toBeNull();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });

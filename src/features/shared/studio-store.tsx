@@ -194,17 +194,14 @@ export const DEMO_ACCOUNT: Account = {
 
 export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean }> {
   purgeUnscopedLegacyDrafts();
+  const clearStaleSessionHints = () => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem('chordly_cached_session');
+      localStorage.removeItem('chordly_returning_user');
+    } catch {}
+  };
   try {
-    const isReturningUser =
-      typeof window !== 'undefined' &&
-      (() => {
-        try {
-          return localStorage.getItem('chordly_returning_user') === '1';
-        } catch {
-          return false;
-        }
-      })();
-
     type MeResponse = {
       email: string | null;
       profile: {
@@ -223,18 +220,16 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       mockAuthEnabled?: boolean;
     };
 
-    const [res, prefetchedWorkspaces] = await Promise.all([
-      api<MeResponse>('me'),
-      isReturningUser ? api<Workspace[]>('workspaces').catch(() => null) : Promise.resolve(null),
-    ]);
+    const res = await api<MeResponse>('me');
     const mockAuthEnabled = Boolean(res?.mockAuthEnabled);
-    if (!res || !res.profile || !res.email) return { account: null, mockAuthEnabled };
-    let workspaces: Workspace[] = prefetchedWorkspaces ?? [];
-    if (!prefetchedWorkspaces) {
-      try {
-        workspaces = await api<Workspace[]>('workspaces');
-      } catch {}
+    if (!res || !res.profile || !res.email) {
+      clearStaleSessionHints();
+      return { account: null, mockAuthEnabled };
     }
+    let workspaces: Workspace[] = [];
+    try {
+      workspaces = await api<Workspace[]>('workspaces');
+    } catch {}
 
     let dismissed = new Set<string>();
     if (typeof window !== 'undefined') {
@@ -348,6 +343,7 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
     };
   } catch (error) {
     if (error instanceof RequestError && (error.status === 401 || error.status === 404)) {
+      clearStaleSessionHints();
       return { account: null, mockAuthEnabled: false };
     }
     return { account: null, mockAuthEnabled: false };
@@ -356,6 +352,7 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
 
 function useStudioState(initialRoute?: Partial<StudioRouteState>) {
   const [account, setAccount] = useState<Account | null>(null);
+  const [sessionVerified, setSessionVerified] = useState(false);
   const [mockAuthEnabled, setMockAuthEnabled] = useState(false);
   const [dismissedWorkspaceIds, setDismissedWorkspaceIds] = useState<Set<string>>(() => {
     if (typeof window !== 'undefined') {
@@ -1155,7 +1152,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         if (!currentAcc) {
           try {
             localStorage.removeItem('chordly_cached_session');
+            localStorage.removeItem('chordly_returning_user');
           } catch {}
+          setSessionVerified(false);
           setAccount(null);
           return;
         }
@@ -1164,6 +1163,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           ...currentAcc,
           workspaces: filteredWorkspaces.length ? filteredWorkspaces : DEMO_ACCOUNT.workspaces,
         };
+        setSessionVerified(true);
         setAccount(currentAcc);
         if (currentAcc.userId) {
           try {
@@ -1598,7 +1598,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
 
   // Check if the signed-in user has an active guest session to Rejoin on Home
   useEffect(() => {
-    if (!account || liveViewerOpen) return;
+    if (!account || !sessionVerified || liveViewerOpen) return;
     let cancelled = false;
     api<{ session: any | null }>('live/rejoin')
       .then((res) => {
@@ -1606,11 +1606,11 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [account?.userId, liveViewerOpen, currentScreen]);
+  }, [account?.userId, sessionVerified, liveViewerOpen, currentScreen]);
 
   // Auto-detect newly approved band workspaces and add them to workspace switcher
   useEffect(() => {
-    if (!account) return;
+    if (!account || !sessionVerified) return;
 
     let isSubscribed = true;
 
@@ -1706,7 +1706,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       isSubscribed = false;
       clearInterval(interval);
     };
-  }, [account?.userId, account?.workspaces.length, dismissedWorkspaceIds]);
+  }, [account?.userId, account?.workspaces.length, dismissedWorkspaceIds, sessionVerified]);
 
   function handleWorkspaceUpdated(updated: Workspace) {
     if (account) {
@@ -2160,8 +2160,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       return;
     }
     setFavorites(loadUserFavorites(account));
+    if (!sessionVerified) return;
     void refreshFavorites();
-  }, [account?.userId, refreshFavorites]);
+  }, [account?.userId, sessionVerified, refreshFavorites]);
 
   async function handleToggleFavorite(
     song: LibrarySong,
@@ -2364,7 +2365,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     if (typeof window === 'undefined') return;
     const onOnline = () => {
       setIsOnline(true);
-      void refreshBookmarks();
+      if (sessionVerified && account?.userId) {
+        void refreshBookmarks();
+      }
     };
     const onOffline = () => setIsOnline(false);
     window.addEventListener('online', onOnline);
@@ -2373,7 +2376,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [refreshBookmarks]);
+  }, [account?.userId, sessionVerified, refreshBookmarks]);
 
   useEffect(() => {
     if (!account?.userId) {
@@ -2383,8 +2386,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       return;
     }
     setBookmarks(loadUserBookmarks(account));
+    if (!sessionVerified) return;
     void refreshBookmarks();
-  }, [account?.userId, refreshBookmarks]);
+  }, [account?.userId, sessionVerified, refreshBookmarks]);
 
   async function handleCreateBookmark(input: {
     workspaceId: string;
@@ -2517,6 +2521,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const handleRemoteSignOut = (targetUserId?: string | null) => {
       if (targetUserId && account?.userId && targetUserId !== account.userId) return;
       void clearUserCaches(account?.userId).finally(() => {
+        setSessionVerified(false);
         setAccount(null);
       });
     };
@@ -2558,7 +2563,10 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setSignOutError(null);
     const result = await performConfirmedSignOut({
       userId: account?.userId,
-      onConfirmed: () => setAccount(null),
+      onConfirmed: () => {
+        setSessionVerified(false);
+        setAccount(null);
+      },
     });
     setIsSigningOut(false);
     if (!result.ok) {
@@ -2621,6 +2629,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       if (event.persisted) {
         void loadAccount().then(({ account: loadedAcc, mockAuthEnabled: allowMock }) => {
           setMockAuthEnabled(allowMock);
+          setSessionVerified(Boolean(loadedAcc));
           setAccount(loadedAcc);
         });
       }
@@ -2636,7 +2645,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
 
   // Auto-open live session when navigating directly to `/live/[sessionId]`
   useEffect(() => {
-    if (!initialRoute?.liveSessionId || !account || !activeWorkspace?.id) return;
+    if (!initialRoute?.liveSessionId || !account || !sessionVerified || !activeWorkspace?.id) return;
     let active = true;
     api<{ session: any }>(`workspaces/${activeWorkspace.id}/live`)
       .then((res) => {
@@ -2648,7 +2657,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [initialRoute?.liveSessionId, account, activeWorkspace?.id]);
+  }, [initialRoute?.liveSessionId, account, sessionVerified, activeWorkspace?.id]);
 
   function handleOpenLiveSync(targetSetlistOrSongId?: LibrarySetlist | string, targetSongIds?: string[]) {
     if (typeof targetSetlistOrSongId === 'string') {
@@ -2811,6 +2820,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     capoBySong,
     getSongCapo,
     setSongCapo,
+    sessionVerified,
+    setSessionVerified,
   };
 }
 
