@@ -1590,9 +1590,18 @@ function saveMembersFile(members: StoredWorkspaceMember[]) {
   getStoreState().membersCache = members;
 }
 
-export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promise<StoredWorkspaceMember[]> {
+export async function hydrateWorkspaceMembersFromDb(
+  workspaceId: string,
+  options?: { force?: boolean }
+): Promise<StoredWorkspaceMember[]> {
   if (!UUID_REGEX.test(workspaceId)) {
     return listServerWorkspaceMembers(workspaceId);
+  }
+  if (!options?.force) {
+    const cached = listServerWorkspaceMembers(workspaceId);
+    if (cached.length > 0) {
+      return cached;
+    }
   }
   const db = adminClient();
   if (!db) {
@@ -1655,19 +1664,58 @@ export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promis
       );
 
       const allMembers = loadMembersFile();
+      const missingIdentityIds = rows
+        .filter((row) => {
+          const existing = allMembers.find(
+            (m) => m.workspaceId === row.workspace_id && m.userId === row.user_id
+          );
+          const hasName = Boolean(profileMap.get(row.user_id) || existing?.displayName);
+          const hasEmail = Boolean(existing?.email);
+          return !hasName || !hasEmail;
+        })
+        .map((r) => r.user_id);
+
+      const authUserMap = new Map<string, { email: string | null; displayName: string | null }>();
+      if (missingIdentityIds.length > 0 && db.auth?.admin?.getUserById) {
+        await Promise.all(
+          missingIdentityIds.map(async (uid) => {
+            try {
+              const { data } = await db.auth.admin.getUserById(uid);
+              const u = data?.user;
+              if (u) {
+                const metaName =
+                  (u.user_metadata?.full_name as string | undefined) ||
+                  (u.user_metadata?.name as string | undefined) ||
+                  null;
+                authUserMap.set(uid, {
+                  email: u.email ?? null,
+                  displayName: metaName,
+                });
+              }
+            } catch {}
+          })
+        );
+      }
+
       for (const row of rows) {
         const idx = allMembers.findIndex(
           (m) => m.workspaceId === row.workspace_id && m.userId === row.user_id
         );
         const existing = idx >= 0 ? allMembers[idx] : null;
+        const authInfo = authUserMap.get(row.user_id);
         const hydratedMember: StoredWorkspaceMember = {
           workspaceId: row.workspace_id,
           userId: row.user_id,
           role: row.role,
           musicalRole: row.musical_role || 'instrument',
           instrument: row.instrument ?? null,
-          displayName: profileMap.get(row.user_id) ?? existing?.displayName ?? '',
-          email: existing?.email ?? null,
+          displayName:
+            profileMap.get(row.user_id) ||
+            existing?.displayName ||
+            authInfo?.displayName ||
+            authInfo?.email?.split('@')[0] ||
+            '',
+          email: existing?.email || authInfo?.email || null,
           chordsAccess: Boolean(row.chords_access),
           lyricsAccess: Boolean(row.lyrics_access),
           chordsAdmin: Boolean(row.chords_admin),

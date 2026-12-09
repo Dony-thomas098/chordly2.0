@@ -283,11 +283,33 @@ export function ManageBandModal({
       return;
     }
     setMemberActionError('');
-    try {
-      const isViewer = newRole === 'viewer';
-      const updatedChordsAdmin = isViewer ? false : Boolean(targetMember.chords_admin);
-      const updatedLyricsAdmin = isViewer ? false : Boolean(targetMember.lyrics_admin);
+    const previousMember = targetMember;
+    const isViewer = newRole === 'viewer';
+    const updatedChordsAdmin = isViewer ? false : Boolean(targetMember.chords_admin);
+    const updatedLyricsAdmin = isViewer ? false : Boolean(targetMember.lyrics_admin);
 
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.user_id === targetMember.user_id
+          ? {
+              ...m,
+              role: newRole,
+              chords_admin: updatedChordsAdmin,
+              lyrics_admin: updatedLyricsAdmin,
+            }
+          : m
+      )
+    );
+    if (onWorkspaceUpdated && targetMember.user_id === account?.userId) {
+      onWorkspaceUpdated({
+        ...workspace,
+        member_role: newRole,
+        chords_admin: updatedChordsAdmin,
+        lyrics_admin: updatedLyricsAdmin,
+      });
+    }
+
+    try {
       const cleanInstrument = typeof targetMember.instrument === 'string' && targetMember.instrument.trim()
         ? targetMember.instrument.trim()
         : null;
@@ -298,27 +320,18 @@ export function ManageBandModal({
         chords_admin: updatedChordsAdmin,
         lyrics_admin: updatedLyricsAdmin,
       }, 'PATCH');
+    } catch (err: any) {
       setMembers((prev) =>
-        prev.map((m) =>
-          m.user_id === targetMember.user_id
-            ? {
-                ...m,
-                role: newRole,
-                chords_admin: updatedChordsAdmin,
-                lyrics_admin: updatedLyricsAdmin,
-              }
-            : m
-        )
+        prev.map((m) => (m.user_id === targetMember.user_id ? previousMember : m))
       );
       if (onWorkspaceUpdated && targetMember.user_id === account?.userId) {
         onWorkspaceUpdated({
           ...workspace,
-          member_role: newRole,
-          chords_admin: updatedChordsAdmin,
-          lyrics_admin: updatedLyricsAdmin,
+          member_role: previousMember.role,
+          chords_admin: previousMember.chords_admin,
+          lyrics_admin: previousMember.lyrics_admin,
         });
       }
-    } catch (err: any) {
       setMemberActionError(err?.message || 'Failed to update member role.');
     }
   }
@@ -353,6 +366,31 @@ export function ManageBandModal({
       if (value) updatedLyricsAccess = true;
     }
 
+    const previousMember = targetMember;
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.user_id === targetMember.user_id
+          ? {
+              ...m,
+              chords_access: updatedChordsAccess,
+              lyrics_access: updatedLyricsAccess,
+              chords_admin: updatedChordsAdmin,
+              lyrics_admin: updatedLyricsAdmin,
+            }
+          : m
+      )
+    );
+
+    if (onWorkspaceUpdated && targetMember.user_id === account?.userId) {
+      onWorkspaceUpdated({
+        ...workspace,
+        chords_access: updatedChordsAccess,
+        lyrics_access: updatedLyricsAccess,
+        chords_admin: updatedChordsAdmin,
+        lyrics_admin: updatedLyricsAdmin,
+      });
+    }
+
     try {
       await api(`workspaces/${workspace.id}/members/${targetMember.user_id}`, {
         chords_access: updatedChordsAccess,
@@ -360,31 +398,19 @@ export function ManageBandModal({
         chords_admin: updatedChordsAdmin,
         lyrics_admin: updatedLyricsAdmin,
       }, 'PATCH');
-
+    } catch (err: any) {
       setMembers((prev) =>
-        prev.map((m) =>
-          m.user_id === targetMember.user_id
-            ? {
-                ...m,
-                chords_access: updatedChordsAccess,
-                lyrics_access: updatedLyricsAccess,
-                chords_admin: updatedChordsAdmin,
-                lyrics_admin: updatedLyricsAdmin,
-              }
-            : m
-        )
+        prev.map((m) => (m.user_id === targetMember.user_id ? previousMember : m))
       );
-
       if (onWorkspaceUpdated && targetMember.user_id === account?.userId) {
         onWorkspaceUpdated({
           ...workspace,
-          chords_access: updatedChordsAccess,
-          lyrics_access: updatedLyricsAccess,
-          chords_admin: updatedChordsAdmin,
-          lyrics_admin: updatedLyricsAdmin,
+          chords_access: previousMember.chords_access,
+          lyrics_access: previousMember.lyrics_access,
+          chords_admin: previousMember.chords_admin,
+          lyrics_admin: previousMember.lyrics_admin,
         });
       }
-    } catch (err: any) {
       setMemberActionError(err?.message || 'Failed to update area permissions.');
     }
   }
