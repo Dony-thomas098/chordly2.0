@@ -288,10 +288,13 @@ export function ManageBandModal({
       const updatedChordsAdmin = isViewer ? false : Boolean(targetMember.chords_admin);
       const updatedLyricsAdmin = isViewer ? false : Boolean(targetMember.lyrics_admin);
 
+      const cleanInstrument = typeof targetMember.instrument === 'string' && targetMember.instrument.trim()
+        ? targetMember.instrument.trim()
+        : null;
       await api(`workspaces/${workspace.id}/members/${targetMember.user_id}`, {
         role: newRole,
         musicalRole: targetMember.musical_role,
-        instrument: targetMember.instrument,
+        instrument: targetMember.musical_role === 'singer' ? null : cleanInstrument,
         chords_admin: updatedChordsAdmin,
         lyrics_admin: updatedLyricsAdmin,
       }, 'PATCH');

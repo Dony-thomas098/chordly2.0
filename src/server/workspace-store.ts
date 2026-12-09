@@ -1603,9 +1603,13 @@ export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promis
       db.from('workspaces').select('id, name, kind, owner_id, created_at').eq('id', workspaceId).maybeSingle(),
       db
         .from('workspace_members')
-        .select('workspace_id, user_id, role, musical_role, instrument, chords_access, lyrics_access, chords_admin, lyrics_admin, created_at')
+        .select('workspace_id, user_id, role, musical_role, instrument, chords_access, lyrics_access, chords_admin, lyrics_admin')
         .eq('workspace_id', workspaceId),
     ]);
+
+    if (membersRes.error) {
+      console.error('[workspace-store] Failed to select workspace_members:', membersRes.error.message);
+    }
 
     if (wsRes.data?.id) {
       const allWs = loadWorkspacesFile();
@@ -1635,7 +1639,6 @@ export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promis
       lyrics_access: boolean;
       chords_admin: boolean;
       lyrics_admin: boolean;
-      created_at?: string;
     }>;
 
     if (rows.length > 0) {
@@ -1669,7 +1672,7 @@ export async function hydrateWorkspaceMembersFromDb(workspaceId: string): Promis
           lyricsAccess: Boolean(row.lyrics_access),
           chordsAdmin: Boolean(row.chords_admin),
           lyricsAdmin: Boolean(row.lyrics_admin),
-          createdAt: row.created_at || existing?.createdAt || new Date().toISOString(),
+          createdAt: existing?.createdAt || new Date().toISOString(),
         };
         if (idx >= 0) {
           allMembers[idx] = hydratedMember;
