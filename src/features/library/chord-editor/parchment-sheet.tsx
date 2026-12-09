@@ -785,9 +785,9 @@ export function ParchmentSheet({
                           {/* Bar track: flex container that occupies proportional width (e.g. 25% for 2 bars, 50% for 4 bars, 100% for 8 bars) with NO unwanted gap */}
                           <div
                             className={`${styles.lineBarsTrack} ${isRepeatEnd ? styles.repeatTrackEndCol : ''} ${
-                              line.bars.length >= 8
+                              maxBarsAcrossChart >= 8
                                 ? styles.denseEightBarTrack
-                                : line.bars.length >= 6
+                                : maxBarsAcrossChart >= 6
                                 ? styles.denseSixBarTrack
                                 : ''
                             }`}
