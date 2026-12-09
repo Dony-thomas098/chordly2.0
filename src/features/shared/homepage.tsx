@@ -1570,7 +1570,7 @@ export function HomePage({
                 const folderName = String(new FormData(form).get('folderName') || '').trim();
                 if (!folderName) return;
                 const newFolder: LibraryFolder = {
-                  id: 'f-' + Date.now(),
+                  id: typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : 'f-' + Date.now(),
                   name: folderName,
                   parent_id: null,
                   themeId: 'worship',
@@ -1580,14 +1580,26 @@ export function HomePage({
                   created_by: account?.email,
                 };
                 if (activeWorkspace?.id) {
-                  void api(`workspaces/${activeWorkspace.id}/folders`, {
+                  void api<{ id?: string; revision?: number }>(`workspaces/${activeWorkspace.id}/folders`, {
                     id: newFolder.id,
                     name: newFolder.name,
                     parentId: newFolder.parent_id,
                     themeId: newFolder.themeId,
                     mode: newFolder.mode,
                     created_by: account?.email,
-                  }, 'POST').catch(() => {});
+                  }, 'POST')
+                    .then((saved) => {
+                      if (saved?.id && saved.id !== newFolder.id && onUpdateFolders) {
+                        onUpdateFolders((prev) =>
+                          prev.map((f) =>
+                            f.id === newFolder.id
+                              ? { ...f, id: saved.id!, revision: saved.revision ?? f.revision }
+                              : f
+                          )
+                        );
+                      }
+                    })
+                    .catch(() => {});
                 }
                 if (onUpdateFolders) {
                   onUpdateFolders((prev) => [...prev, newFolder]);

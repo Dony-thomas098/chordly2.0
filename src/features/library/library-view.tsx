@@ -3290,13 +3290,26 @@ export function LibraryView({
 
     setFolders((prev) => [...prev, newFolder]);
     if (activeWorkspace?.id) {
-      void api(`workspaces/${activeWorkspace.id}/folders`, {
+      void api<{ id?: string; revision?: number }>(`workspaces/${activeWorkspace.id}/folders`, {
         id: newFolder.id,
         name: newFolder.name,
         parentId: newFolder.parent_id,
         themeId: newFolder.themeId,
         mode: newFolder.mode,
-      }).catch(() => {});
+      })
+        .then((saved) => {
+          if (saved?.id && saved.id !== newFolder.id) {
+            setFolders((prev) =>
+              prev.map((f) =>
+                f.id === newFolder.id
+                  ? { ...f, id: saved.id!, revision: saved.revision ?? f.revision }
+                  : f
+              )
+            );
+            setSelectedFolderId((curr) => (curr === newFolder.id ? saved.id! : curr));
+          }
+        })
+        .catch(() => {});
     }
     setSelectedFolderId(newFolder.id);
     setMobileScreen('contents');

@@ -783,8 +783,12 @@ export function upsertWorkspaceChart(
   }
   const data = loadWorkspaceData(workspaceId);
   const isUuidWorkspace = UUID_REGEX.test(workspaceId);
+  const hasUsableId = Boolean(input.id && (!isUuidWorkspace || UUID_REGEX.test(input.id)));
+  const idAlreadyExists = hasUsableId && data.charts.some((c) => c.id === input.id);
   const targetId = input.createNew
-    ? (isUuidWorkspace ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
+    ? (hasUsableId && !idAlreadyExists
+        ? input.id!
+        : (isUuidWorkspace ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)))
     : isUuidWorkspace
       ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
       : (input.id || 's-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7));
@@ -937,8 +941,12 @@ export function upsertWorkspaceFolder(
   }
   const data = loadWorkspaceData(workspaceId);
   const isUuidWorkspace = UUID_REGEX.test(workspaceId);
+  const hasUsableId = Boolean(input.id && (!isUuidWorkspace || UUID_REGEX.test(input.id)));
+  const idAlreadyExists = hasUsableId && data.folders.some((f) => f.id === input.id);
   const targetId = input.createNew
-    ? (isUuidWorkspace ? crypto.randomUUID() : 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7))
+    ? (hasUsableId && !idAlreadyExists
+        ? input.id!
+        : (isUuidWorkspace ? crypto.randomUUID() : 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7)))
     : isUuidWorkspace
       ? (input.id && UUID_REGEX.test(input.id) ? input.id : crypto.randomUUID())
       : (input.id || 'f-' + Date.now());
@@ -1123,6 +1131,15 @@ export function syncWorkspace(
       if (!inFolder || !inFolder.id || !inFolder.name) continue;
       const existingIdx = server.folders.findIndex((f) => f.id === inFolder.id);
       if (existingIdx === -1) {
+        const inMode = inFolder.mode === 'lyrics' ? 'lyrics' : 'chords';
+        const normalizedName = String(inFolder.name).trim().toLowerCase();
+        const duplicateByName = server.folders.find(
+          (f) =>
+            !f.deleted_at &&
+            (f.mode === 'lyrics' ? 'lyrics' : 'chords') === inMode &&
+            f.name.trim().toLowerCase() === normalizedName
+        );
+        if (duplicateByName) continue;
         const addedFolder: StoredFolder = {
           id: inFolder.id,
           name: inFolder.name,
