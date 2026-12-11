@@ -11,6 +11,7 @@ import type { LibraryFolder, LibrarySong, LibrarySetlist } from '../library/libr
 import { SetlistPresent } from './setlist-present';
 import { SetlistTimer } from './setlist-timer';
 import { saveNavState } from '../shared/nav-state';
+import { resolveHierarchicalBack } from '../shared/hierarchical-nav';
 import { saveOfflineSetlistSnapshot, isSetlistPreparedOffline, type OfflineSetlistSnapshot } from '../library/offline-chart';
 import { canPrintArea } from '../print/print-permissions';
 
@@ -23,6 +24,7 @@ export interface SetlistViewProps {
   onSelectWorkspace: (workspace: Workspace) => void;
   onModeChange: (mode: 'chords' | 'lyrics') => void;
   onBackHome: () => void;
+  onRegisterBackHandler?: (fn: (() => boolean) | null) => void;
   onOpenLibrary: (folderId?: string | null, action?: 'newSong' | 'newFolder' | null) => void;
   onOpenFavorites?: () => void;
   onOpenBookmarks?: () => void;
@@ -60,6 +62,7 @@ export function SetlistView({
   onSelectWorkspace,
   onModeChange,
   onBackHome,
+  onRegisterBackHandler,
   onOpenLibrary,
   onOpenFavorites,
   onOpenBookmarks,
@@ -180,31 +183,10 @@ export function SetlistView({
     }
   }, [initialSetlistId]);
 
-  // Sync setlist sub-pages on browser Back/Forward (`popstate`)
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const onPopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const presentParam = params.get('present');
-      const setlistParam = params.get('setlist');
-      if (!presentParam) {
-        setPresentationSetlist(null);
-      }
-      if (!setlistParam) {
-        setMobileScreen('deck');
-      } else {
-        setSelectedSetlistId(setlistParam);
-        setMobileScreen('detail');
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
-
   const handleSelectSetlist = useCallback((stlId: string) => {
     setSelectedSetlistId(stlId);
     setMobileScreen('detail');
-    saveNavState({ screen: 'setlists', setlistId: stlId, mode }, { push: true });
+    saveNavState({ screen: 'setlists', setlistId: stlId, mode });
   }, [mode]);
 
   const handleBackToDeck = useCallback(() => {
@@ -213,9 +195,31 @@ export function SetlistView({
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.delete('setlist');
-      window.history.replaceState({ screen: 'setlists', mobileScreen: 'deck' }, '', url.toString());
+      window.history.replaceState({ screen: 'setlists', mobileScreen: 'deck', chordlyNavGuard: true }, '', url.toString());
     }
   }, [mode]);
+
+  // Register parent-based hierarchical back handler with StudioProvider
+  useEffect(() => {
+    if (!onRegisterBackHandler) return;
+    onRegisterBackHandler(() => {
+      const action = resolveHierarchicalBack({
+        screen: 'setlists',
+        setlistLevel: presentationSetlist ? 'present' : mobileScreen,
+        selectedSetlistId,
+      });
+      if (action.type === 'close_setlist_present') {
+        setPresentationSetlist(null);
+        return true;
+      }
+      if (action.type === 'go_setlists_main') {
+        handleBackToDeck();
+        return true;
+      }
+      return false;
+    });
+    return () => onRegisterBackHandler(null);
+  }, [onRegisterBackHandler, presentationSetlist, mobileScreen, selectedSetlistId, handleBackToDeck]);
 
   // Add Songs Picker Modal State
   const [pickerSearch, setPickerSearch] = useState('');

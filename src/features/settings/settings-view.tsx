@@ -95,11 +95,7 @@ export function SettingsView({
   }, [initialDisplayName]);
 
   const handleMobileBackToList = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1 && selectedCategory) {
-      window.history.back();
-    } else {
-      onSelectCategory(null);
-    }
+    onSelectCategory(null);
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {

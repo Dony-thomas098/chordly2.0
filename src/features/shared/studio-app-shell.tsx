@@ -366,7 +366,7 @@ function StudioViewComposer() {
                     ? `/tools/${toolId}?op=${encodeURIComponent(opId)}`
                     : `/tools/${toolId}`
                   : '/tools';
-                window.history.pushState({ screen: 'tools', toolId, toolOp: opId }, '', nextUrl);
+                window.history.replaceState({ chordlyNavGuard: true }, '', nextUrl);
               }
             }}
           />
@@ -409,6 +409,7 @@ function StudioViewComposer() {
           onModeChange={s.handleSetlistModeChange}
           onBackHome={s.handleBackHome}
           onOpenLibrary={s.handleOpenLibrary}
+          onRegisterBackHandler={s.registerSetlistBackHandler}
           onOpenFavorites={s.handleOpenFavorites}
           onOpenBookmarks={s.handleOpenBookmarks}
           onOpenSong={s.handleOpenSong}
@@ -496,6 +497,7 @@ function StudioViewComposer() {
           }}
           onOpenLiveSync={s.handleOpenLiveSync}
           onOpenPrintStudio={(opts) => s.handleOpenPrintStudio(opts)}
+          onRegisterBackHandler={s.registerLibraryBackHandler}
         />
       )}
 

@@ -5,6 +5,7 @@ import type { LibraryFolder, LibrarySong, LibrarySetlist, RecentlyOpenedRecord }
 import type { Workspace, Account, SongBookmark, SongFavorite } from './types';
 import { isTestWorkspace } from './types';
 import { getSavedNavState, saveNavState } from './nav-state';
+import { buildHierarchicalUrl, resolveHierarchicalBack } from './hierarchical-nav';
 import { parseStudioRoute, type StudioRouteState } from './studio-routes';
 import {
   clearActiveSession,
@@ -2061,6 +2062,11 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setOpenedFromHomeCreate(null);
   }
 
+  function syncHistoryUrl(url: string) {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    window.history.replaceState({ chordlyNavGuard: true }, '', url);
+  }
+
   function handleOpenPrintStudio(opts?: {
     studioType?: 'chords' | 'lyrics';
     songIds?: string[];
@@ -2070,28 +2076,25 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setPrintInitialSongIds(opts?.songIds && opts.songIds.length > 0 ? opts.songIds : null);
     setPrintInitialSetlistId(opts?.setlistId ?? null);
     setCurrentScreen('print');
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams();
-      if (opts?.studioType) params.set('studio', opts.studioType);
-      if (opts?.setlistId) params.set('setlist', opts.setlistId);
-      if (opts?.songIds && opts.songIds.length === 1) params.set('song', opts.songIds[0]);
-      const qs = params.toString();
-      window.history.pushState({ screen: 'print' }, '', qs ? `/print?${qs}` : '/print');
-    }
+    const params = new URLSearchParams();
+    if (opts?.studioType) params.set('studio', opts.studioType);
+    if (opts?.setlistId) params.set('setlist', opts.setlistId);
+    if (opts?.songIds && opts.songIds.length === 1) params.set('song', opts.songIds[0]);
+    const qs = params.toString();
+    syncHistoryUrl(qs ? `/print?${qs}` : '/print');
   }
 
   function handleOpenTools(toolId?: string | null, opId?: string | null) {
     setCurrentScreen('tools');
     setCurrentToolId(toolId ?? null);
     setCurrentToolOpId(opId ?? null);
-    if (typeof window !== 'undefined') {
-      const nextUrl = toolId
-        ? opId
-          ? `/tools/${toolId}?op=${encodeURIComponent(opId)}`
-          : `/tools/${toolId}`
-        : '/tools';
-      window.history.pushState({ screen: 'tools', toolId, toolOp: opId }, '', nextUrl);
-    }
+    syncHistoryUrl(
+      buildHierarchicalUrl({
+        screen: 'tools',
+        toolId: toolId ?? null,
+        toolOpId: opId ?? null,
+      })
+    );
     saveNavState({
       screen: 'tools',
       mode: libraryMode,
@@ -2110,10 +2113,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const nextCat = category ?? null;
     setCurrentScreen('settings');
     setSettingsCategory(nextCat);
-    if (typeof window !== 'undefined') {
-      const nextUrl = nextCat ? `/settings/${nextCat}` : '/settings';
-      window.history.pushState({ screen: 'settings', settingsCategory: nextCat }, '', nextUrl);
-    }
+    syncHistoryUrl(buildHierarchicalUrl({ screen: 'settings', settingsCategory: nextCat }));
   }
 
   function handleOpenFavorites() {
@@ -2122,9 +2122,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setOpenedFromBookmarks(false);
     setInitialSectionId(null);
     setCurrentScreen('favorites');
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ screen: 'favorites' }, '', '/favorites');
-    }
+    syncHistoryUrl('/favorites');
     saveNavState({
       screen: 'favorites',
       openedFromRecent: false,
@@ -2316,9 +2314,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setOpenedFromBookmarks(false);
     setInitialSectionId(null);
     setCurrentScreen('bookmarks');
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ screen: 'bookmarks' }, '', '/bookmarks');
-    }
+    syncHistoryUrl('/bookmarks');
     saveNavState({
       screen: 'bookmarks',
       openedFromRecent: false,
@@ -2331,9 +2327,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setInitialSectionId(null);
     setInitialSongTitle(null);
     setCurrentScreen('bookmarks');
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ screen: 'bookmarks' }, '', '/bookmarks');
-    }
+    syncHistoryUrl('/bookmarks');
     saveNavState({
       screen: 'bookmarks',
     });
@@ -2486,14 +2480,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setCurrentToolId(null);
     setCurrentToolOpId(null);
     setCurrentScreen('home');
-    if (
-      typeof window !== 'undefined' &&
-      (window.location.pathname.startsWith('/settings') ||
-        window.location.pathname.startsWith('/print') ||
-        window.location.pathname.startsWith('/tools'))
-    ) {
-      window.history.pushState({ screen: 'home' }, '', '/?view=home');
-    }
+    syncHistoryUrl('/?view=home');
     saveNavState({
       screen: 'home',
       folderId: null,
@@ -2578,51 +2565,74 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
   const showAreaSwitcher = hasBothAreasAccess(activeWorkspace);
   const canManageCurrentArea = canManageArea(activeWorkspace, libraryMode);
 
-  // Anchor Home beneath deep-linked module URLs and sync browser back/forward (`popstate`) with route state
+  const libraryBackHandlerRef = useRef<(() => boolean) | null>(null);
+  const setlistBackHandlerRef = useRef<(() => boolean) | null>(null);
+
+  const registerLibraryBackHandler = useCallback((fn: (() => boolean) | null) => {
+    libraryBackHandlerRef.current = fn;
+  }, []);
+
+  const registerSetlistBackHandler = useCallback((fn: (() => boolean) | null) => {
+    setlistBackHandlerRef.current = fn;
+  }, []);
+
+  const handleHierarchicalBack = useCallback(() => {
+    if (liveViewerOpen) {
+      setLiveViewerOpen(false);
+      return;
+    }
+    if (currentScreen === 'library' && libraryBackHandlerRef.current?.()) {
+      return;
+    }
+    if (currentScreen === 'setlists' && setlistBackHandlerRef.current?.()) {
+      return;
+    }
+    const action = resolveHierarchicalBack({
+      screen: currentScreen,
+      settingsCategory,
+      toolId: currentToolId,
+      toolOpId: currentToolOpId,
+    });
+    switch (action.type) {
+      case 'close_tool_op':
+        handleOpenTools(currentToolId, null);
+        break;
+      case 'go_tools_main':
+        handleOpenTools(null, null);
+        break;
+      case 'go_settings_main':
+        handleOpenSettings(null);
+        break;
+      case 'go_home':
+        handleBackHome();
+        break;
+      case 'stay_home':
+      default:
+        break;
+    }
+  }, [liveViewerOpen, currentScreen, settingsCategory, currentToolId, currentToolOpId]);
+
+  const hierarchicalBackRef = useRef(handleHierarchicalBack);
+  useEffect(() => {
+    hierarchicalBackRef.current = handleHierarchicalBack;
+  }, [handleHierarchicalBack]);
+
+  // Parent-based hierarchical Back handler: keep one sentinel guard entry so browser/Android Back
+  // always traverses up the parent hierarchy instead of replaying unrelated module history or exiting.
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const initialParsed = parseStudioRoute(window.location.pathname, window.location.search);
-    if (initialParsed.screen !== 'home' && !window.history.state?.chordlyAnchored) {
+    if (account && !window.history.state?.chordlyNavGuard) {
       const targetUrl = window.location.pathname + window.location.search + window.location.hash;
-      window.history.replaceState({ screen: 'home', chordlyAnchored: true }, '', '/?view=home');
-      window.history.pushState({ screen: initialParsed.screen, chordlyAnchored: true }, '', targetUrl);
-    } else if (account && initialParsed.screen === 'home' && !window.history.state?.chordlyHomeGuard) {
-      window.history.replaceState({ screen: 'home', chordlyHomeBase: true }, '', '/?view=home');
-      window.history.pushState({ screen: 'home', chordlyHomeGuard: true }, '', '/?view=home');
+      window.history.replaceState({ chordlyNavBase: true }, '', '/?view=home');
+      window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
     }
 
     const onPopState = () => {
-      if (window.history.state?.chordlyEditorGuard) return;
-      const parsed = parseStudioRoute(window.location.pathname, window.location.search);
-      if (account && parsed.screen === 'home' && window.history.state?.chordlyHomeBase) {
-        // Prevent Back from leaving the logged-in Home page into external OAuth pages (e.g. accounts.google.com)
-        window.history.pushState({ screen: 'home', chordlyHomeGuard: true }, '', '/?view=home');
-        setCurrentScreen('home');
-        return;
-      }
-      const searchParams = new URLSearchParams(window.location.search);
-      const actionParam = searchParams.get('action');
-      setCurrentScreen(parsed.screen);
-      setSettingsCategory(parsed.settingsCategory ?? null);
-      setInitialFolderId(parsed.folderId);
-      setInitialSongTitle(parsed.songId);
-      setInitialSetlistId(parsed.setlistId);
-      setInitialAction(
-        actionParam === 'newSong' || actionParam === 'newFolder' ? actionParam : null
-      );
-      if (parsed.screen === 'home') {
-        setOpenedFromHomeCreate(null);
-        setOpenedFromRecent(false);
-        setOpenedFromSetlist(false);
-      }
-      if (parsed.screen === 'tools') {
-        setCurrentToolId(parsed.toolId ?? null);
-        setCurrentToolOpId(parsed.toolOp ?? null);
-      }
-      if (!parsed.liveSessionId) {
-        setLiveViewerOpen(false);
-      }
+      if (window.history.state?.chordlyEditorGuard || window.history.state?.chordlyFullscreen) return;
+      hierarchicalBackRef.current();
+      const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
+      window.history.pushState({ chordlyNavGuard: true }, '', restoredUrl || '/?view=home');
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
@@ -2822,6 +2832,9 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setSongCapo,
     sessionVerified,
     setSessionVerified,
+    registerLibraryBackHandler,
+    registerSetlistBackHandler,
+    handleHierarchicalBack,
   };
 }
 
