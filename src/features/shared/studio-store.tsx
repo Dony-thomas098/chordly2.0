@@ -2397,14 +2397,59 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error('You are offline. Connect to the internet to save bookmarks.');
     }
-    const res = await api<{ bookmark: SongBookmark; created: boolean; updated: boolean }>('bookmarks', input, 'POST');
+    const previousBookmarks = bookmarks;
+    const targetSection = input.sectionId ?? null;
+    const targetBar = input.barId ?? null;
+    const existingMatch = bookmarks.find(
+      (b) =>
+        b.workspaceId === input.workspaceId &&
+        b.chartId === input.chartId &&
+        (b.sectionId ?? null) === targetSection &&
+        (b.barId ?? null) === targetBar
+    );
+    const tempId = existingMatch?.id || `temp-bm-${Date.now()}`;
+    const nowIso = new Date().toISOString();
+    const optimisticBookmark: SongBookmark = existingMatch
+      ? {
+          ...existingMatch,
+          title: input.title !== undefined ? input.title : existingMatch.title,
+          note: input.note !== undefined ? input.note : existingMatch.note,
+          targetLabel: input.targetLabel !== undefined ? input.targetLabel : existingMatch.targetLabel,
+          updatedAt: nowIso,
+        }
+      : {
+          id: tempId,
+          userId: account?.userId || '',
+          workspaceId: input.workspaceId,
+          chartId: input.chartId,
+          sectionId: targetSection,
+          barId: targetBar,
+          title: input.title ?? null,
+          note: input.note ?? null,
+          targetLabel: input.targetLabel ?? null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
     setBookmarks((prev) => {
-      const filtered = prev.filter((b) => b.id !== res.bookmark.id);
-      const next = [res.bookmark, ...filtered];
+      const filtered = prev.filter((b) => b.id !== tempId);
+      const next = [optimisticBookmark, ...filtered];
       saveUserBookmarks(account, next);
       return next;
     });
-    return res;
+    try {
+      const res = await api<{ bookmark: SongBookmark; created: boolean; updated: boolean }>('bookmarks', input, 'POST');
+      setBookmarks((prev) => {
+        const filtered = prev.filter((b) => b.id !== tempId && b.id !== res.bookmark.id);
+        const next = [res.bookmark, ...filtered];
+        saveUserBookmarks(account, next);
+        return next;
+      });
+      return res;
+    } catch (err) {
+      setBookmarks(previousBookmarks);
+      saveUserBookmarks(account, previousBookmarks);
+      throw err;
+    }
   }
 
   async function handleUpdateBookmark(
@@ -2414,26 +2459,55 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error('You are offline. Connect to the internet to edit bookmarks.');
     }
-    const res = await api<{ bookmark: SongBookmark }>(`bookmarks/${encodeURIComponent(bookmarkId)}`, patch, 'PATCH');
+    const previousBookmarks = bookmarks;
+    const nowIso = new Date().toISOString();
     setBookmarks((prev) => {
-      const next = prev.map((b) => (b.id === bookmarkId ? res.bookmark : b));
+      const next = prev.map((b) =>
+        b.id === bookmarkId
+          ? {
+              ...b,
+              title: patch.title !== undefined ? patch.title : b.title,
+              note: patch.note !== undefined ? patch.note : b.note,
+              updatedAt: nowIso,
+            }
+          : b
+      );
       saveUserBookmarks(account, next);
       return next;
     });
-    return res.bookmark;
+    try {
+      const res = await api<{ bookmark: SongBookmark }>(`bookmarks/${encodeURIComponent(bookmarkId)}`, patch, 'PATCH');
+      setBookmarks((prev) => {
+        const next = prev.map((b) => (b.id === bookmarkId ? res.bookmark : b));
+        saveUserBookmarks(account, next);
+        return next;
+      });
+      return res.bookmark;
+    } catch (err) {
+      setBookmarks(previousBookmarks);
+      saveUserBookmarks(account, previousBookmarks);
+      throw err;
+    }
   }
 
   async function handleDeleteBookmark(bookmarkId: string): Promise<SongBookmark | null> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       throw new Error('You are offline. Connect to the internet to remove bookmarks.');
     }
+    const previousBookmarks = bookmarks;
     const existing = bookmarks.find((b) => b.id === bookmarkId) ?? null;
-    await api<{ deleted: boolean }>(`bookmarks/${encodeURIComponent(bookmarkId)}`, undefined, 'DELETE');
     setBookmarks((prev) => {
       const next = prev.filter((b) => b.id !== bookmarkId);
       saveUserBookmarks(account, next);
       return next;
     });
+    try {
+      await api<{ deleted: boolean }>(`bookmarks/${encodeURIComponent(bookmarkId)}`, undefined, 'DELETE');
+    } catch (err) {
+      setBookmarks(previousBookmarks);
+      saveUserBookmarks(account, previousBookmarks);
+      throw err;
+    }
     return existing;
   }
 
