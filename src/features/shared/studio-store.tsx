@@ -1304,8 +1304,15 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                 const deletedFolderIds = loadDeletedFolderIds(result, resolvedWs.id, 'chords');
                 const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
                 setFolders((prev) => {
+                  const prevMap = new Map(prev.map((p) => [p.id, p]));
                   const sMap = new Map(clean.map((f) => [f.id, f]));
-                  const merged = [...clean];
+                  const merged = clean.map((f) => {
+                    const local = prevMap.get(f.id);
+                    if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
+                      return { ...f, themeId: local.themeId };
+                    }
+                    return f;
+                  });
                   for (const p of prev) {
                     if (!sMap.has(p.id)) {
                       merged.push(p);
@@ -1476,8 +1483,15 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
             const deletedFolderIds = loadDeletedFolderIds(account, workspace.id, 'chords');
             const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
             setFolders((prev) => {
+              const prevMap = new Map(prev.map((p) => [p.id, p]));
               const sMap = new Map(clean.map((f) => [f.id, f]));
-              const merged = [...clean];
+              const merged = clean.map((f) => {
+                const local = prevMap.get(f.id);
+                if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
+                  return { ...f, themeId: local.themeId };
+                }
+                return f;
+              });
               for (const p of prev) {
                 if (!sMap.has(p.id)) {
                   merged.push(p);

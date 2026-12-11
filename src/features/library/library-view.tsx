@@ -2839,6 +2839,9 @@ export function LibraryView({
               if (existing && (existing.revision || 1) > (f.revision || 1)) {
                 return existing;
               }
+              if (existing?.themeId && existing.themeId !== DEFAULT_THEME_ID && f.themeId === DEFAULT_THEME_ID) {
+                return { ...f, themeId: existing.themeId };
+              }
               return f;
             });
             const localOnly = prev.filter((f) => !serverMap.has(f.id));
@@ -3422,7 +3425,11 @@ export function LibraryView({
       void api(`workspaces/${activeWorkspace.id}/folders/${targetFolderForModal.id}`, { themeId: selectedThemeInput }, 'PATCH').catch(() => {});
     }
     setFolders((prev) =>
-      prev.map((f) => (f.id === targetFolderForModal.id ? { ...f, themeId: selectedThemeInput } : f))
+      prev.map((f) =>
+        f.id === targetFolderForModal.id
+          ? { ...f, themeId: selectedThemeInput, revision: (f.revision || 1) + 1 }
+          : f
+      )
     );
     setModalType(null);
     setTargetFolderForModal(null);

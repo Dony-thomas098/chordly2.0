@@ -309,32 +309,59 @@ function persistFolderToDb(workspaceId: string, folder: StoredFolder): void {
   if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(folder.id)) return;
   const table = folder.mode === 'lyrics' ? 'lyric_folders' : 'folders';
   const parentId = folder.parent_id && UUID_REGEX.test(folder.parent_id) ? folder.parent_id : null;
+  const themeId = folder.themeId || 'worship';
   trackWrite(
     (async () => {
-      const { data: updated, error: updateError } = await db
+      const updatePayload: Record<string, unknown> = {
+        parent_id: parentId,
+        name: folder.name,
+        deleted_at: null,
+        theme_id: themeId,
+      };
+      let { data: updated, error: updateError } = await db
         .from(table)
-        .update({
-          parent_id: parentId,
-          name: folder.name,
-          deleted_at: null,
-        })
+        .update(updatePayload)
         .eq('id', folder.id)
         .eq('workspace_id', workspaceId)
         .select('id')
         .maybeSingle();
+
+      if (updateError && updateError.message?.includes('theme_id')) {
+        ({ data: updated, error: updateError } = await db
+          .from(table)
+          .update({
+            parent_id: parentId,
+            name: folder.name,
+            deleted_at: null,
+          })
+          .eq('id', folder.id)
+          .eq('workspace_id', workspaceId)
+          .select('id')
+          .maybeSingle());
+      }
 
       if (updateError) {
         console.error(`[workspace-store] Failed to update ${table}:`, updateError.message);
         return;
       }
       if (!updated) {
-        const { error: insertError } = await db.from(table).insert({
+        let { error: insertError } = await db.from(table).insert({
           id: folder.id,
           workspace_id: workspaceId,
           parent_id: parentId,
           name: folder.name,
           deleted_at: null,
+          theme_id: themeId,
         });
+        if (insertError && insertError.message?.includes('theme_id')) {
+          ({ error: insertError } = await db.from(table).insert({
+            id: folder.id,
+            workspace_id: workspaceId,
+            parent_id: parentId,
+            name: folder.name,
+            deleted_at: null,
+          }));
+        }
         if (insertError) {
           console.error(`[workspace-store] Failed to insert ${table}:`, insertError.message);
         }
@@ -543,6 +570,7 @@ export async function hydrateWorkspaceFromDb(workspaceId: string): Promise<Works
       id: f.id,
       name: f.name,
       parent_id: f.parent_id ?? null,
+      themeId: f.theme_id || 'worship',
       deleted_at: f.deleted_at ?? null,
       mode: 'chords' as const,
       updatedAt: f.updated_at || 'Recently',
@@ -552,6 +580,7 @@ export async function hydrateWorkspaceFromDb(workspaceId: string): Promise<Works
       id: f.id,
       name: f.name,
       parent_id: f.parent_id ?? null,
+      themeId: f.theme_id || 'worship',
       deleted_at: f.deleted_at ?? null,
       mode: 'lyrics' as const,
       updatedAt: f.updated_at || 'Recently',
