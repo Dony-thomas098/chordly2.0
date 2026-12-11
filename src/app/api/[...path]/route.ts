@@ -335,19 +335,23 @@ function dispatch(request: Request, context: Context) {
       if (path.length === 2 && id && method === 'PATCH') {
         const bookmarkId = entityId.parse(id);
         const patch = serverBookmarkPatch.parse(await body(request));
+        await hydrateUserBookmarksFromDb(userId);
         const updated = updateUserBookmark(userId, bookmarkId, patch);
         if (!updated) {
           throw new ApiError(404, 'not_found');
         }
+        await flushWorkspaceStoreWrites();
         return reply({ bookmark: updated });
       }
 
       if (path.length === 2 && id && method === 'DELETE') {
         const bookmarkId = entityId.parse(id);
+        await hydrateUserBookmarksFromDb(userId);
         const removed = deleteUserBookmark(userId, bookmarkId);
         if (!removed) {
           throw new ApiError(404, 'not_found');
         }
+        await flushWorkspaceStoreWrites();
         return reply({ deleted: true, id: bookmarkId });
       }
 
@@ -411,10 +415,12 @@ function dispatch(request: Request, context: Context) {
 
       if (path.length === 2 && id && method === 'DELETE') {
         const favoriteId = entityId.parse(id);
+        await hydrateUserFavoritesFromDb(userId);
         const removed = deleteUserFavorite(userId, favoriteId);
         if (!removed) {
           throw new ApiError(404, 'not_found');
         }
+        await flushWorkspaceStoreWrites();
         return reply({ deleted: true, id: favoriteId });
       }
 
