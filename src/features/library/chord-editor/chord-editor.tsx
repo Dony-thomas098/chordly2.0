@@ -243,7 +243,7 @@ export function ChordEditor({
     ? '||:'
     : (activeBar?.separator || (selectedBarIndex >= 0 && (selectedBarIndex + 1) % 4 === 0 ? '||' : '|'));
 
-  // Detect mobile & tablet devices (or screens < 1180px where sidebars squash sheet)
+  // Detect mobile & tablet devices (or genuinely narrow screens < 960px)
   useEffect(() => {
     function checkViewport() {
       if (typeof window === 'undefined') return;
@@ -253,25 +253,28 @@ export function ChordEditor({
       const isIPad = /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       // Mobile & tablet user agent detection
       const isMobileOrTabletUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Tablet|Silk/i.test(ua);
-      // Touch-based pointer (phones, tablets, touchscreens)
-      const hasCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      const isTouchDevice =
-        ('ontouchstart' in window || navigator.maxTouchPoints > 1) &&
-        !window.matchMedia('(pointer: fine) and (min-width: 1200px)').matches;
-      // Below 1180px, 3-column layout squashes the parchment sheet between 2 sidebars
-      const isNarrowScreen = window.innerWidth < 1180;
+      // Touch-only primary pointer (phones/tablets without mouse/trackpad hover),
+      // so Windows/Mac touchscreen laptops with a fine pointer stay in desktop mode.
+      const isTouchOnlyPointer = Boolean(
+        window.matchMedia &&
+          window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
+          !window.matchMedia('(any-pointer: fine)').matches
+      );
+      const isNarrowScreen = window.innerWidth < 960;
 
-      // On all devices EXCEPT wide desktop PC & Macs (with mouse pointer and width >= 1180px),
-      // hide side options behind the 3-dot menu and use the clean single-column editor layout
       const shouldUseMobileTabletLayout =
-        isIPad || isMobileOrTabletUA || isTouchDevice || (hasCoarsePointer && isNarrowScreen) || isNarrowScreen;
+        isIPad || isMobileOrTabletUA || isTouchOnlyPointer || isNarrowScreen;
 
       setIsMobile(shouldUseMobileTabletLayout);
     }
 
     checkViewport();
     window.addEventListener('resize', checkViewport);
-    return () => window.removeEventListener('resize', checkViewport);
+    window.addEventListener('focus', checkViewport);
+    return () => {
+      window.removeEventListener('resize', checkViewport);
+      window.removeEventListener('focus', checkViewport);
+    };
   }, []);
 
   // Update chart state and push to undo history
