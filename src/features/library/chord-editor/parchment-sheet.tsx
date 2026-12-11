@@ -754,7 +754,7 @@ export function ParchmentSheet({
                           )}
                       </div>
                     ) : (
-                      <div className={styles.lineBarsCol}>
+                      <div className={`${styles.lineBarsCol} ${isRepeatLine ? `${styles.repeatLineCol} ${repeatBorderRadiusClass}` : ''}`}>
                         <div className={styles.lineBarsRow}>
                         {/* Line start separator: defaults to "||", or "||:" / "|:" if repeat starts from line start */}
                         <span

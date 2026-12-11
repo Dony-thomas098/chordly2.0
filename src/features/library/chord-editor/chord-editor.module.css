@@ -1060,19 +1060,25 @@
   color: #dc2626 !important;
 }
 
-/* Repetition Section Shaded Background - Highlight removed */
+/* Repetition Section Soft Tint (non-bold) */
 .repeatLineCol {
+  background: rgba(180, 120, 40, 0.065) !important;
+  padding: 2px 6px !important;
+  border-left: 2px solid rgba(220, 38, 38, 0.28) !important;
+}
+
+.cleanPrintSheet .repeatLineCol {
   background: transparent !important;
-  background-color: transparent !important;
   padding: 0 !important;
+  border-left: none !important;
 }
 
 .repeatLineSingle {
-  border-radius: 0 !important;
+  border-radius: 8px !important;
 }
 
 .repeatLineFirst {
-  border-radius: 0 !important;
+  border-radius: 8px 8px 0 0 !important;
 }
 
 .repeatLineMiddle {
@@ -1080,7 +1086,7 @@
 }
 
 .repeatLineLast {
-  border-radius: 0 !important;
+  border-radius: 0 0 8px 8px !important;
 }
 
 .repeatTrackEndCol {
