@@ -2446,7 +2446,15 @@ export function ChordEditor({
           <button
             type="button"
             className={styles.mobileKeypadTab}
-            style={{ marginLeft: 'auto', background: 'transparent', color: 'var(--nb-ink)', fontWeight: 600, flex: '0 0 auto', padding: '0.35rem 0.75rem' }}
+            style={{
+              marginLeft: 'auto',
+              background: 'rgba(255,255,255,0.12)',
+              color: '#f5f5f4',
+              border: '1px solid rgba(255,255,255,0.22)',
+              fontWeight: 700,
+              flex: '0 0 auto',
+              padding: '0.35rem 0.75rem',
+            }}
             onClick={() => setShowMobileKeypad(false)}
             title="Hide Keypad"
           >
@@ -2512,11 +2520,11 @@ export function ChordEditor({
               type="button"
               onClick={handleToggleTwoChordBar}
               style={{
-                background: activeBar.events && activeBar.events.length >= 2 ? '#d4af37' : 'rgba(212,175,55,0.16)',
-                color: activeBar.events && activeBar.events.length >= 2 ? 'var(--nb-on-accent)' : 'var(--nb-accent-text)',
-                border: '1px solid rgba(212,175,55,0.45)',
+                background: activeBar.events && activeBar.events.length >= 2 ? '#facc15' : 'rgba(250,204,21,0.16)',
+                color: activeBar.events && activeBar.events.length >= 2 ? '#18181b' : '#fde047',
+                border: '1px solid rgba(250,204,21,0.5)',
                 borderRadius: '6px',
-                padding: '0.25rem 0.5rem',
+                padding: '0.25rem 0.55rem',
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -2530,9 +2538,9 @@ export function ChordEditor({
                 type="button"
                 onClick={() => setActiveEventIndex(idx)}
                 style={{
-                  background: Math.min(activeEventIndex, activeBar.events!.length - 1) === idx ? 'rgba(212,175,55,0.28)' : 'rgba(255,255,255,0.08)',
-                  color: 'var(--nb-ink)',
-                  border: Math.min(activeEventIndex, activeBar.events!.length - 1) === idx ? '1px solid #d4af37' : '1px solid rgba(255,255,255,0.15)',
+                  background: Math.min(activeEventIndex, activeBar.events!.length - 1) === idx ? 'rgba(250,204,21,0.28)' : 'rgba(255,255,255,0.1)',
+                  color: '#f5f5f4',
+                  border: Math.min(activeEventIndex, activeBar.events!.length - 1) === idx ? '1px solid #facc15' : '1px solid rgba(255,255,255,0.2)',
                   borderRadius: '6px',
                   padding: '0.22rem 0.45rem',
                   fontSize: '0.72rem',
@@ -2582,9 +2590,11 @@ export function ChordEditor({
             type="button"
             style={{
               marginLeft: 'auto',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--nb-accent-text)',
+              background: 'rgba(183,239,22,0.18)',
+              border: '1px solid rgba(183,239,22,0.5)',
+              borderRadius: '6px',
+              padding: '0.3rem 0.65rem',
+              color: '#d9f99d',
               fontSize: '0.78rem',
               fontWeight: 700,
               cursor: 'pointer',

@@ -73,6 +73,7 @@ interface ParchmentSheetProps {
   activeSectionId?: string | null;
   sectionIdPrefix?: string;
   onSelectSection?: (sectionId: string, sectionName: string) => void;
+  highlightRepeats?: boolean;
 }
 
 /**
@@ -251,6 +252,7 @@ export function ParchmentSheet({
   activeSectionId = null,
   sectionIdPrefix = 'chart-section-',
   onSelectSection,
+  highlightRepeats = true,
 }: ParchmentSheetProps) {
   const isCleanPrint = printMode === 'clean';
   const sheetRef = React.useRef<HTMLDivElement>(null);
@@ -527,7 +529,7 @@ export function ParchmentSheet({
                 const isRepeatStart = rInfo.isStart;
                 const isRepeatEnd = rInfo.isEnd;
                 const isRepeatLine = rInfo.isRepeat;
-                const repeatTheme = isRepeatLine && !isCleanPrint && rInfo.repeatIdx >= 0
+                const repeatTheme = highlightRepeats && isRepeatLine && !isCleanPrint && rInfo.repeatIdx >= 0
                   ? REPEAT_HIGHLIGHT_PALETTE[rInfo.repeatIdx % REPEAT_HIGHLIGHT_PALETTE.length]
                   : null;
                 const repeatTopRadius = isRepeatStart ? '8px' : '0px';

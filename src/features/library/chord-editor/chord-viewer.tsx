@@ -88,6 +88,14 @@ export function ChordViewer({
   const [fullScreenToast, setFullScreenToast] = useState('');
   const [showViewerMoreMenu, setShowViewerMoreMenu] = useState(false);
   const [jumpSectionId, setJumpSectionId] = useState<string | null>(initialSectionId ?? null);
+  const [highlightRepeats, setHighlightRepeats] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return localStorage.getItem('chordly_highlight_repeats') !== '0';
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     setJumpSectionId(initialSectionId ?? null);
@@ -260,6 +268,7 @@ export function ChordViewer({
             transposeSteps={transposeSteps}
             zoom={zoom}
             fullScreen={true}
+            highlightRepeats={highlightRepeats}
           />
         </div>
         {/* Floating Draggable Zoom Controls */}
@@ -517,26 +526,33 @@ export function ChordViewer({
           {/* Desktop Print, PDF, Offline & Full Screen Actions */}
           <div className={styles.desktopViewerActions}>
             {canPrint && (
-              <>
-                <button
-                  type="button"
-                  className={styles.fitBtn}
-                  onClick={() => (onOpenPrintStudio ? onOpenPrintStudio() : handlePrint('clean'))}
-                  title="Open in Print Studio (Clean Print)"
-                >
-                  🖨️ Clean Print
-                </button>
-
-                <button
-                  type="button"
-                  className={styles.fitBtn}
-                  onClick={() => handlePrint('styled')}
-                  title="Styled PDF (Cream parchment with gold filigree)"
-                >
-                  📄 Styled PDF
-                </button>
-              </>
+              <button
+                type="button"
+                className={styles.fitBtn}
+                onClick={() => (onOpenPrintStudio ? onOpenPrintStudio() : handlePrint('clean'))}
+                title="Open in Print Studio (Clean Print)"
+              >
+                🖨️ Clean Print
+              </button>
             )}
+
+            <button
+              type="button"
+              className={styles.fitBtn}
+              aria-pressed={highlightRepeats}
+              onClick={() =>
+                setHighlightRepeats((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem('chordly_highlight_repeats', next ? '1' : '0');
+                  } catch {}
+                  return next;
+                })
+              }
+              title={highlightRepeats ? 'Turn off repeat section highlight' : 'Highlight repeated sections'}
+            >
+              ✨ {highlightRepeats ? 'Highlight: On' : 'Highlight: Off'}
+            </button>
 
             {onDownloadOffline && (
               <button
@@ -659,33 +675,37 @@ export function ChordViewer({
                   </button>
 
                   {canPrint && (
-                    <>
-                      <button
-                        type="button"
-                        className={styles.mobileMoreMenuItem}
-                        onClick={() => {
-                          setShowViewerMoreMenu(false);
-                          if (onOpenPrintStudio) onOpenPrintStudio();
-                          else handlePrint('clean');
-                        }}
-                      >
-                        <span>🖨️</span>
-                        <span>Clean Print</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className={styles.mobileMoreMenuItem}
-                        onClick={() => {
-                          setShowViewerMoreMenu(false);
-                          handlePrint('styled');
-                        }}
-                      >
-                        <span>📄</span>
-                        <span>Styled PDF</span>
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      className={styles.mobileMoreMenuItem}
+                      onClick={() => {
+                        setShowViewerMoreMenu(false);
+                        if (onOpenPrintStudio) onOpenPrintStudio();
+                        else handlePrint('clean');
+                      }}
+                    >
+                      <span>🖨️</span>
+                      <span>Clean Print</span>
+                    </button>
                   )}
+
+                  <button
+                    type="button"
+                    className={styles.mobileMoreMenuItem}
+                    onClick={() => {
+                      setShowViewerMoreMenu(false);
+                      setHighlightRepeats((prev) => {
+                        const next = !prev;
+                        try {
+                          localStorage.setItem('chordly_highlight_repeats', next ? '1' : '0');
+                        } catch {}
+                        return next;
+                      });
+                    }}
+                  >
+                    <span>✨</span>
+                    <span>{highlightRepeats ? 'Highlight: On' : 'Highlight: Off'}</span>
+                  </button>
 
                   {onDownloadOffline && (
                     <button
@@ -777,6 +797,7 @@ export function ChordViewer({
             printMode={printMode}
             zoom={zoom}
             activeSectionId={resolvedPosition.sectionId}
+            highlightRepeats={highlightRepeats}
           />
         </div>
       </main>
