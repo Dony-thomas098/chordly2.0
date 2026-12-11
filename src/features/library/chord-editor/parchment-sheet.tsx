@@ -215,6 +215,15 @@ export function MusicalRepeatSign({ separator }: { separator: string }) {
  * Parchment Sheet: Center piece of the Chordly Studio Chord Editor & Viewer.
  * Preserves dark brown/cream/gold aesthetic, pastel badges, and exact musical structure.
  */
+const REPEAT_HIGHLIGHT_PALETTE = [
+  { bg: 'rgba(220, 38, 38, 0.065)', border: 'rgba(220, 38, 38, 0.35)' },   // Warm rose
+  { bg: 'rgba(37, 99, 235, 0.065)', border: 'rgba(37, 99, 235, 0.35)' },   // Soft indigo
+  { bg: 'rgba(5, 150, 105, 0.065)', border: 'rgba(5, 150, 105, 0.35)' },   // Sage emerald
+  { bg: 'rgba(217, 119, 6, 0.075)', border: 'rgba(217, 119, 6, 0.38)' },   // Warm amber
+  { bg: 'rgba(124, 58, 237, 0.065)', border: 'rgba(124, 58, 237, 0.35)' }, // Soft violet
+  { bg: 'rgba(13, 148, 136, 0.065)', border: 'rgba(13, 148, 136, 0.35)' }, // Deep teal
+] as const;
+
 export function ParchmentSheet({
   chart,
   selectedBar,
@@ -478,18 +487,28 @@ export function ParchmentSheet({
           '--chord-zoom': `${zoom / 100}`,
         } as React.CSSProperties}
       >
-        {chart.sections.map((section, sIdx) => {
-          // Track repeat status across lines in this section:
+        {(() => {
+          let chartRepeatIdx = -1;
+          return chart.sections.map((section, sIdx) => {
+          // Track repeat status and distinct repeat block index across lines in this section:
           let inSectionRepeat = false;
-          const repeatLineMap = new Map<string, { isStart: boolean; isEnd: boolean; isRepeat: boolean }>();
+          const repeatLineMap = new Map<string, { isStart: boolean; isEnd: boolean; isRepeat: boolean; repeatIdx: number }>();
           section.lines.forEach((l) => {
             const isStart = l.startSeparator === '||:' || l.startSeparator === '|:';
-            if (isStart) inSectionRepeat = true;
+            if (isStart) {
+              inSectionRepeat = true;
+              chartRepeatIdx += 1;
+            }
             const isEnd = l.bars.some((b) => b.separator === ':||' || b.separator === ':||:');
+            const isRepeat = inSectionRepeat || isStart || isEnd;
+            if (isRepeat && chartRepeatIdx < 0) {
+              chartRepeatIdx = 0;
+            }
             repeatLineMap.set(l.id, {
               isStart,
               isEnd,
-              isRepeat: inSectionRepeat || isStart || isEnd,
+              isRepeat,
+              repeatIdx: isRepeat ? chartRepeatIdx : -1,
             });
             if (isEnd) inSectionRepeat = false;
           });
@@ -504,20 +523,15 @@ export function ParchmentSheet({
             >
               {section.lines.map((line, lIdx) => {
                 const isFirstLine = lIdx === 0;
-                const rInfo = repeatLineMap.get(line.id) || { isStart: false, isEnd: false, isRepeat: false };
+                const rInfo = repeatLineMap.get(line.id) || { isStart: false, isEnd: false, isRepeat: false, repeatIdx: -1 };
                 const isRepeatStart = rInfo.isStart;
                 const isRepeatEnd = rInfo.isEnd;
                 const isRepeatLine = rInfo.isRepeat;
-
-                const repeatBorderRadiusClass = isRepeatLine
-                  ? isRepeatStart && isRepeatEnd
-                    ? styles.repeatLineSingle
-                    : isRepeatStart
-                    ? styles.repeatLineFirst
-                    : isRepeatEnd
-                    ? styles.repeatLineLast
-                    : styles.repeatLineMiddle
-                  : '';
+                const repeatTheme = isRepeatLine && !isCleanPrint && rInfo.repeatIdx >= 0
+                  ? REPEAT_HIGHLIGHT_PALETTE[rInfo.repeatIdx % REPEAT_HIGHLIGHT_PALETTE.length]
+                  : null;
+                const repeatTopRadius = isRepeatStart ? '8px' : '0px';
+                const repeatBottomRadius = isRepeatEnd ? '8px' : '0px';
 
                 return (
                   <div key={line.id} className={styles.musicalLineRow}>
@@ -754,13 +768,22 @@ export function ParchmentSheet({
                           )}
                       </div>
                     ) : (
-                      <div className={`${styles.lineBarsCol} ${isRepeatLine ? `${styles.repeatLineCol} ${repeatBorderRadiusClass}` : ''}`}>
+                      <div className={styles.lineBarsCol}>
                         <div className={styles.lineBarsRow}>
                         {/* Line start separator: defaults to "||", or "||:" / "|:" if repeat starts from line start */}
                         <span
                           className={`${styles.lineStartSeparator} ${
                             isRepeatStart ? styles.repeatLineStart : ''
                           } ${isEditing ? styles.clickableSeparator : ''}`}
+                          style={repeatTheme ? {
+                            background: repeatTheme.bg,
+                            borderLeft: `2px solid ${repeatTheme.border}`,
+                            padding: '2px clamp(4px, 0.6vw, 8px) 2px 6px',
+                            marginRight: 0,
+                            alignSelf: 'stretch',
+                            borderTopLeftRadius: repeatTopRadius,
+                            borderBottomLeftRadius: repeatBottomRadius,
+                          } : undefined}
                           onClick={() => {
                             if (isEditing && onToggleLineStartRepeat) {
                               onToggleLineStartRepeat(section.id, line.id);
@@ -799,6 +822,14 @@ export function ParchmentSheet({
                               maxWidth: `${Math.min(100, (line.bars.length / maxBarsAcrossChart) * 100)}%`,
                               minWidth: 0,
                               boxSizing: 'border-box',
+                              ...(repeatTheme ? {
+                                background: repeatTheme.bg,
+                                paddingTop: '2px',
+                                paddingBottom: '2px',
+                                paddingRight: '6px',
+                                borderTopRightRadius: repeatTopRadius,
+                                borderBottomRightRadius: repeatBottomRadius,
+                              } : {}),
                             }}
                           >
                             {line.bars.map((bar, bIdx) => {
@@ -1071,7 +1102,8 @@ export function ParchmentSheet({
               )}
             </div>
           );
-        })}
+        });
+        })()}
       </div>
     </div>
   );
