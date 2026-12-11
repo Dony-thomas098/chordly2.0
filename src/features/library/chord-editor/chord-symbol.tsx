@@ -882,15 +882,18 @@ function SingleChordView({ chordStr }: { chordStr: string }) {
   let extSymbol = parsed.extension;
 
   // Symbol replacements:
-  // Maj7 -> triangle Δ (or Δ7)
+  // Maj7 -> triangle Δ (e.g. CΔ, CmΔ)
   // dim -> degree symbol ° (or °7)
   // aug -> plus +
   if (parsed.quality === 'maj' || parsed.quality === 'M') {
     qualitySymbol = 'Δ';
     if (extSymbol === '7' || !extSymbol) {
-      qualitySymbol = 'Δ7';
       extSymbol = '';
     }
+  } else if (isMinor && /^(maj|Maj|Δ|△)/.test(extSymbol)) {
+    const majTail = extSymbol.replace(/^(maj|Maj|Δ|△)/, '');
+    qualitySymbol = 'Δ';
+    extSymbol = majTail === '7' || !majTail ? '' : majTail;
   } else if (parsed.quality === 'dim') {
     qualitySymbol = '°';
     if (extSymbol === '°') extSymbol = '';

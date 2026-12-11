@@ -568,7 +568,7 @@ export function ChordEditor({
     }
   }, [chart.sections, selectedBar]);
 
-  // Auto-scroll active bar into view both horizontally in its scroll row and vertically above keypad
+  // Auto-scroll active bar into view both horizontally and vertically inside its scroll container (mobile + desktop)
   useEffect(() => {
     if (!selectedBar?.barId) return;
 
@@ -580,20 +580,36 @@ export function ChordEditor({
       }) ?? candidates[0];
       if (!el) return;
 
-      // 1. Horizontal scroll within .mobileBarsScrollRow
-      const scrollParent = el.closest(`.${styles.mobileBarsScrollRow}`) as HTMLElement | null;
-      if (scrollParent) {
-        const parentRect = scrollParent.getBoundingClientRect();
-        const elRect = el.getBoundingClientRect();
+      const findScrollParent = (node: HTMLElement, axis: 'x' | 'y'): HTMLElement | null => {
+        let cur = node.parentElement;
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const style = window.getComputedStyle(cur);
+          const overflow = axis === 'x' ? style.overflowX : style.overflowY;
+          const canScroll =
+            (overflow === 'auto' || overflow === 'scroll') &&
+            (axis === 'x' ? cur.scrollWidth > cur.clientWidth + 2 : cur.scrollHeight > cur.clientHeight + 2);
+          if (canScroll) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      };
+
+      const elRect = el.getBoundingClientRect();
+
+      // 1. Horizontal scroll within nearest horizontally scrollable container (.mobileBarsScrollRow or desktop parchment pane)
+      const scrollParentX = findScrollParent(el, 'x');
+      if (scrollParentX) {
+        const parentRect = scrollParentX.getBoundingClientRect();
         if (elRect.left < parentRect.left + 24) {
-          scrollParent.scrollBy({ left: elRect.left - parentRect.left - 40, behavior: 'smooth' });
+          scrollParentX.scrollBy({ left: elRect.left - parentRect.left - 40, behavior: 'smooth' });
         } else if (elRect.right > parentRect.right - 24) {
-          scrollParent.scrollBy({ left: elRect.right - parentRect.right + 40, behavior: 'smooth' });
+          scrollParentX.scrollBy({ left: elRect.right - parentRect.right + 40, behavior: 'smooth' });
         }
       }
 
-      // 2. Vertical scroll so the active bar stays in the visible band between header and docked keypad
-      const elRect = el.getBoundingClientRect();
+      // 2. Vertical scroll so the active bar stays in the visible band of its scroll container & viewport
+      const scrollParentY = findScrollParent(el, 'y');
+      const containerRect = scrollParentY?.getBoundingClientRect();
       const keypad = document.querySelector(`.${styles.dockedMobileKeypad}`);
       const keypadRect = keypad?.getBoundingClientRect();
       const keypadTop = keypadRect && keypadRect.height > 0 ? keypadRect.top : window.innerHeight;
@@ -601,21 +617,20 @@ export function ChordEditor({
       const headerRect = header?.getBoundingClientRect();
       const headerBottom = headerRect && headerRect.height > 0 ? headerRect.bottom : 60;
 
-      const safeTop = headerBottom + 20;
-      const safeBottom = keypadTop - 28;
-      const scrollContainer = el.closest(`.${styles.mobileScrollArea}`) as HTMLElement | null;
+      const safeTop = Math.max(headerBottom + 16, containerRect ? containerRect.top + 16 : 0);
+      const safeBottom = Math.min(keypadTop - 24, containerRect ? containerRect.bottom - 20 : window.innerHeight - 24);
 
       if (elRect.top < safeTop) {
         const delta = elRect.top - safeTop;
-        if (scrollContainer) {
-          scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+        if (scrollParentY) {
+          scrollParentY.scrollBy({ top: delta, behavior: 'smooth' });
         } else {
           window.scrollBy({ top: delta, behavior: 'smooth' });
         }
       } else if (elRect.bottom > safeBottom) {
         const delta = elRect.bottom - safeBottom + 16;
-        if (scrollContainer) {
-          scrollContainer.scrollBy({ top: delta, behavior: 'smooth' });
+        if (scrollParentY) {
+          scrollParentY.scrollBy({ top: delta, behavior: 'smooth' });
         } else {
           window.scrollBy({ top: delta, behavior: 'smooth' });
         }
@@ -2456,9 +2471,9 @@ export function ChordEditor({
                   type="button"
                   className={`${styles.keypadBtn} ${styles.keypadBtnModifier}`}
                   onClick={() => handleChordInput(mod)}
-                  title={mod === 'maj7' ? 'Major 7th (Δ7)' : mod === 'dim' ? 'Diminished (°)' : mod === 'aug' ? 'Augmented (+)' : mod === '/' ? 'Slash / Multi-chord' : mod}
+                  title={mod === 'maj7' ? 'Major 7th (Δ)' : mod === 'dim' ? 'Diminished (°)' : mod === 'aug' ? 'Augmented (+)' : mod === '/' ? 'Slash / Multi-chord' : mod}
                 >
-                  {mod === 'maj7' ? 'Δ7' : mod === 'dim' ? 'dim °' : mod === 'aug' ? 'aug +' : mod}
+                  {mod === 'maj7' ? 'Δ' : mod === 'dim' ? 'dim °' : mod === 'aug' ? 'aug +' : mod}
                 </button>
               ))}
             </>
@@ -3850,9 +3865,9 @@ export function ChordEditor({
                     className={`${styles.keypadBtn} ${styles.keypadBtnModifier}`}
                     onClick={() => handleChordInput(m)}
                     disabled={readOnly}
-                    title={m === 'maj7' ? 'Major 7th (Δ7)' : m}
+                    title={m === 'maj7' ? 'Major 7th (Δ)' : m}
                   >
-                    {m === 'maj7' ? 'Δ7' : m}
+                    {m === 'maj7' ? 'Δ' : m}
                   </button>
                 ))}
 

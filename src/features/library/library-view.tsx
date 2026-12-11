@@ -6291,9 +6291,6 @@ export function LibraryView({
 
 
                                 </div>
-                                <p className={styles.songSubtitle}>
-                                  {song.updatedAt || 'Recently updated'} • {mode === 'chords' ? 'Line-bar chord sheet' : 'Lyrics sheet'}
-                                </p>
                               </div>
                             </div>
 
@@ -6466,9 +6463,6 @@ export function LibraryView({
 
 
                               </div>
-                              <span style={{ fontSize: '0.68rem', color: '#9f9aa8' }}>
-                                {song.updatedAt || 'Recent'}
-                              </span>
                             </div>
                           </div>
                         );
