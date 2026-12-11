@@ -63,11 +63,9 @@ const TOOLS_CATALOG: ToolDefinition[] = [
     title: 'Instrument Tuner',
     category: 'Pitch & Tuning',
     icon: '🎛️',
-    description: 'Audio string pitch reference tone synthesizer and live chromatic microphone pitch detector for guitar, bass, and ukulele.',
+    description: 'Audio string pitch reference tone synthesizer for guitar, bass, and ukulele.',
     operations: [
       { id: 'reference', title: 'String Reference Tones', icon: '🔊', summary: 'Click individual guitar strings (E A D G B E) for pitch reference' },
-      { id: 'mic', title: 'Live Chromatic Mic Tuner', icon: '🎙️', summary: 'Microphone pitch detector with cents needle & in-tune lock' },
-      { id: 'alternate', title: 'Alternate Tunings', icon: '🎸', summary: 'Drop D, DADGAD, Half Step Down (Eb), Open G, Open D' },
     ],
   },
   {
@@ -691,14 +689,10 @@ function MetronomeToolOperations({ opId }: { opId: string }) {
 /* ==========================================================================
    TOOL 3: INSTRUMENT TUNER OPERATIONS
    ========================================================================== */
-function TunerToolOperations({ opId }: { opId: string }) {
+function TunerToolOperations({ opId: _opId }: { opId: string }) {
   const [playingString, setPlayingString] = useState<string | null>(null);
-  const [micActive, setMicActive] = useState(false);
-  const [detectedPitch, setDetectedPitch] = useState<{ note: string; cents: number; hz: number } | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscRef = useRef<OscillatorNode | null>(null);
-  const micStreamRef = useRef<MediaStream | null>(null);
-  const micIntervalRef = useRef<number | null>(null);
 
   const standardStrings = [
     { name: 'E2', hz: 82.41, label: '6th String (Low E)' },
@@ -747,147 +741,26 @@ function TunerToolOperations({ opId }: { opId: string }) {
         oscRef.current.stop();
         oscRef.current.disconnect();
       }
-      if (micStreamRef.current) {
-        micStreamRef.current.getTracks().forEach((t) => t.stop());
-      }
-      if (micIntervalRef.current) {
-        clearInterval(micIntervalRef.current);
-      }
     };
   }, []);
 
-  const startMicTuner = async () => {
-    if (micActive) {
-      if (micStreamRef.current) micStreamRef.current.getTracks().forEach((t) => t.stop());
-      if (micIntervalRef.current) clearInterval(micIntervalRef.current);
-      setMicActive(false);
-      setDetectedPitch(null);
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      micStreamRef.current = stream;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      }
-      const ctx = audioCtxRef.current;
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      source.connect(analyser);
-
-      const buffer = new Float32Array(analyser.fftSize);
-      setMicActive(true);
-
-      micIntervalRef.current = window.setInterval(() => {
-        analyser.getFloatTimeDomainData(buffer);
-        // Autocorrelation pitch detection
-        let sumSq = 0;
-        for (let i = 0; i < buffer.length; i++) sumSq += buffer[i] * buffer[i];
-        if (sumSq / buffer.length < 0.0001) return;
-
-        let bestR = 0;
-        let bestPeriod = 0;
-        for (let period = 30; period < 500; period++) {
-          let r = 0;
-          for (let i = 0; i < buffer.length - period; i++) {
-            r += buffer[i] * buffer[i + period];
-          }
-          if (r > bestR) {
-            bestR = r;
-            bestPeriod = period;
-          }
-        }
-        if (bestPeriod > 0) {
-          const hz = ctx.sampleRate / bestPeriod;
-          if (hz >= 60 && hz <= 800) {
-            const noteNum = 12 * (Math.log(hz / 440) / Math.log(2)) + 69;
-            const nearest = Math.round(noteNum);
-            const cents = Math.round((noteNum - nearest) * 100);
-            const notes = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-            const noteName = notes[((nearest % 12) + 12) % 12];
-            setDetectedPitch({ note: noteName, cents, hz: Math.round(hz * 10) / 10 });
-          }
-        }
-      }, 100);
-    } catch {
-      alert('Microphone access denied or unavailable.');
-    }
-  };
-
-  if (opId === 'reference') {
-    return (
-      <div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
-          {standardStrings.map((s) => (
-            <button
-              key={s.name}
-              type="button"
-              className={playingString === s.name ? styles.toolActionBtn : styles.toolActionBtnSecondary}
-              onClick={() => playTone(s.hz, s.name)}
-              style={{ padding: '1rem', flexDirection: 'column', gap: '0.25rem' }}
-            >
-              <span style={{ fontSize: '1.4rem', fontWeight: 800 }}>{s.name}</span>
-              <span style={{ fontSize: '0.74rem', opacity: 0.8 }}>{s.hz} Hz</span>
-              <span style={{ fontSize: '0.7rem', opacity: 0.65 }}>{playingString === s.name ? 'Playing…' : 'Tap to hear'}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (opId === 'mic') {
-    return (
-      <div style={{ textAlign: 'center' }}>
-        <button
-          type="button"
-          className={styles.toolActionBtn}
-          onClick={startMicTuner}
-          style={{ marginBottom: '1.5rem' }}
-        >
-          {micActive ? '⏹ Stop Microphone Tuner' : '🎙️ Start Microphone Tuner'}
-        </button>
-
-        {micActive && (
-          <div className={styles.toolResultBox} style={{ maxWidth: '400px', margin: '0 auto' }}>
-            <div style={{ fontSize: '3rem', fontWeight: 900, color: detectedPitch && Math.abs(detectedPitch.cents) < 5 ? 'var(--nb-success-text)' : 'var(--nb-accent-text)' }}>
-              {detectedPitch ? detectedPitch.note : '—'}
-            </div>
-            <div style={{ fontSize: '1rem', color: 'var(--nb-ink)' }}>
-              {detectedPitch ? `${detectedPitch.hz} Hz` : 'Listening for instrument…'}
-            </div>
-            {detectedPitch && (
-              <div style={{ marginTop: '0.85rem' }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: Math.abs(detectedPitch.cents) < 5 ? '#22c55e' : detectedPitch.cents < 0 ? '#ef4444' : '#3b82f6' }}>
-                  {Math.abs(detectedPitch.cents) < 5 ? 'IN TUNE ✓' : detectedPitch.cents < 0 ? `${detectedPitch.cents} cents (Flat)` : `+${detectedPitch.cents} cents (Sharp)`}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // Alternate Tunings
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem' }}>
-      {[
-        { name: 'Drop D', notes: 'D A D G B E', desc: 'Heavy rock, worship ballads, deep low bass' },
-        { name: 'DADGAD', notes: 'D A D G A D', desc: 'Celtic, open folk, ethereal acoustic worship' },
-        { name: 'Half-Step Down', notes: 'Eb Ab Db Gb Bb Eb', desc: 'Hendrix, SRV, easier vocal reach' },
-        { name: 'Open G', notes: 'D G D G B D', desc: 'Keith Richards, blues slide guitar' },
-      ].map((alt) => (
-        <div key={alt.name} className={styles.toolResultBox} style={{ margin: 0 }}>
-          <h4 style={{ color: 'var(--nb-ink)', margin: '0 0 0.35rem' }}>{alt.name}</h4>
-          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--nb-accent-text)', letterSpacing: '0.1em' }}>
-            {alt.notes}
-          </div>
-          <p style={{ color: 'var(--nb-muted)', fontSize: '0.78rem', margin: '0.4rem 0 0' }}>{alt.desc}</p>
-        </div>
-      ))}
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.75rem' }}>
+        {standardStrings.map((s) => (
+          <button
+            key={s.name}
+            type="button"
+            className={playingString === s.name ? styles.toolActionBtn : styles.toolActionBtnSecondary}
+            onClick={() => playTone(s.hz, s.name)}
+            style={{ padding: '1rem', flexDirection: 'column', gap: '0.25rem' }}
+          >
+            <span style={{ fontSize: '1.4rem', fontWeight: 800 }}>{s.name}</span>
+            <span style={{ fontSize: '0.74rem', opacity: 0.8 }}>{s.hz} Hz</span>
+            <span style={{ fontSize: '0.7rem', opacity: 0.65 }}>{playingString === s.name ? 'Playing…' : 'Tap to hear'}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
