@@ -3769,6 +3769,18 @@ export function ChordEditor({
             </button>
           )}
 
+          {!readOnly && (
+            <button
+              type="button"
+              className={styles.fitBtn}
+              aria-pressed={showMobileKeypad}
+              onClick={() => setShowMobileKeypad((v) => !v)}
+              title={showMobileKeypad ? 'Hide Chord Keypad' : 'Show Chord Keypad'}
+            >
+              ⌨ {showMobileKeypad ? 'Hide Keypad' : 'Keypad'}
+            </button>
+          )}
+
           <button
             type="button"
             className={styles.fitBtn}
