@@ -6288,8 +6288,11 @@ export function LibraryView({
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                                   <h4 className={styles.songTitle}>{capitalizeName(song.title)}</h4>
-
-
+                                  {mode === 'chords' && (song.timeSignature || song.content?.timeSignature) && (
+                                    <span className={styles.bpmBadge} title="Time Signature">
+                                      {song.timeSignature || song.content?.timeSignature}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -6427,11 +6430,16 @@ export function LibraryView({
                                     onClick={(e) => handleToggleSelectSong(song.id, e)}
                                   />
                                 )}
-                                <h4 className={styles.songTitle}>
-                                  {capitalizeName(song.title)}
-                                </h4>
-
-
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', minWidth: 0 }}>
+                                  <h4 className={styles.songTitle}>
+                                    {capitalizeName(song.title)}
+                                  </h4>
+                                  {mode === 'chords' && (song.timeSignature || song.content?.timeSignature) && (
+                                    <span className={styles.bpmBadge} title="Time Signature">
+                                      {song.timeSignature || song.content?.timeSignature}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <button
                                 type="button"
