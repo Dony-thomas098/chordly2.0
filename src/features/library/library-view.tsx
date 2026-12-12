@@ -330,11 +330,19 @@ function StudioLyricsEditorModal({
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const savedBaselineRef = useRef({ title, content });
 
   const handleRequestClose = useCallback(() => {
     setShowTitleReminder(false);
+    const isDirty =
+      title !== savedBaselineRef.current.title ||
+      content !== savedBaselineRef.current.content;
+    if (!isDirty) {
+      onClose();
+      return;
+    }
     setShowCloseConfirm(true);
-  }, []);
+  }, [title, content, onClose]);
 
   const handleAttemptSave = useCallback(async () => {
     if (savingRef.current) return;
@@ -347,13 +355,14 @@ function StudioLyricsEditorModal({
     setIsSaving(true);
     try {
       await onSave();
+      savedBaselineRef.current = { title, content };
     } catch {
       // Errors are handled and surfaced by onSave
     } finally {
       savingRef.current = false;
       setIsSaving(false);
     }
-  }, [title, onSave]);
+  }, [title, content, onSave]);
 
   const handleUndo = useCallback(() => {
     if (historyIndex <= 0) return;
@@ -1496,6 +1505,11 @@ export function LibraryView({
   const setEditLyricsChartId = useCallback((chartId: string | null) => {
     setEditLyricsChartIds(chartId ? [chartId] : []);
   }, []);
+  useEffect(() => {
+    if (modalType === 'newSong' && mode === 'lyrics') {
+      setEditLyricsChartIds([]);
+    }
+  }, [modalType, mode]);
   const isAdminForLink = canLinkLyricsToChordChartRule(activeWorkspace);
   const [editLyricsContent, setEditLyricsContent] = useState('');
 
@@ -1908,6 +1922,7 @@ export function LibraryView({
     setMobileScreen('contents');
     setNewSongTitle('');
     setNewSongContent('');
+    setEditLyricsChartIds([]);
     clearNewSongModalDraft(draftScope);
     saveNavState({
       screen: 'library',
@@ -2048,6 +2063,7 @@ export function LibraryView({
     setModalType(null);
     setNewSongTitle('');
     setNewSongContent('');
+    setEditLyricsChartIds([]);
     clearNewSongModalDraft(draftScope);
     if (homeCreateOrigin === 'newSong') {
       setHomeCreateOrigin(null);
@@ -3717,6 +3733,7 @@ export function LibraryView({
     setModalType(null);
     setNewSongTitle('');
     setNewSongContent('');
+    setEditLyricsChartIds([]);
     clearNewSongModalDraft(draftScope);
     const folderName = folderId ? folders.find((f) => f.id === folderId)?.name : 'Library Root';
     showToast(`Added "${title}" to ${folderName || 'Library Root'}`);
@@ -4316,13 +4333,13 @@ export function LibraryView({
           padding: '0.75rem 1.25rem',
           borderRadius: '10px',
           boxShadow: '0 12px 35px rgba(0, 0, 0, 0.85)',
-          zIndex: 1000,
+          zIndex: 9999,
           fontSize: '0.88rem',
           display: 'flex',
           alignItems: 'center',
           gap: '0.5rem',
         }}>
-          <span style={{ color: 'var(--nb-accent-text)' }}>✓</span>
+          <span style={{ color: '#a3e635', fontWeight: 800 }}>✓</span>
           <span>{toastMessage}</span>
         </div>
       )}
@@ -5751,22 +5768,6 @@ export function LibraryView({
 
 
                   </div>
-
-                  {(mode === 'lyrics' || viewingSong.mode === 'lyrics') && !lyricsFullScreen && (
-                    <DraggableZoomPill
-                      zoom={lyricsZoom}
-                      min={50}
-                      max={250}
-                      onZoomOut={() => setLyricsZoom((z) => Math.max(50, z - 10))}
-                      onZoomIn={() => setLyricsZoom((z) => Math.min(250, z + 10))}
-                      onReset={() => setLyricsZoom(100)}
-                      className={chordStyles.floatingZoomControls}
-                      buttonClassName={chordStyles.zoomBtn}
-                      valueClassName={chordStyles.zoomValue}
-                      storageKey="chordly_viewer_zoom_pos"
-                      title="Drag anywhere to move · Adjust Lyrics Text Size"
-                    />
-                  )}
                 </div>
               </>
             ) : activeFolder ? (
@@ -6607,6 +6608,7 @@ export function LibraryView({
           ========================================================================= */}
       {((modalType === 'editLyrics' && viewingSong) || (modalType === 'newSong' && mode === 'lyrics')) && (
         <StudioLyricsEditorModal
+          key={modalType === 'editLyrics' ? `edit-${viewingSong?.id || 'song'}` : 'new-lyrics'}
           isEdit={modalType === 'editLyrics'}
           title={modalType === 'editLyrics' ? editLyricsTitle : newSongTitle}
           onTitleChange={modalType === 'editLyrics' ? setEditLyricsTitle : setNewSongTitle}
@@ -6635,7 +6637,7 @@ export function LibraryView({
           linkedChartId={editLyricsChartId}
           linkedChartIds={editLyricsChartIds}
           initialLinkedTitles={
-            viewingSong?.linked_charts
+            modalType === 'editLyrics' && viewingSong?.linked_charts
               ? Object.fromEntries(viewingSong.linked_charts.map((c) => [c.id, c.title]))
               : undefined
           }

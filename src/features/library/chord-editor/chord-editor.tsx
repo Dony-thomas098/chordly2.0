@@ -164,6 +164,8 @@ export function ChordEditor({
 
   // Unsaved changes confirm modal
   const [unsavedConfirmModalOpen, setUnsavedConfirmModalOpen] = useState(false);
+  const [saveConfirmToast, setSaveConfirmToast] = useState<string | null>(null);
+  const saveToastTimerRef = useRef<number | null>(null);
 
   // Selected bar coordinates
   const [selectedBar, setSelectedBar] = useState<SelectedBarPos | null>(() => {
@@ -330,21 +332,26 @@ export function ChordEditor({
     }
   }, [historyIndex, history, onChartChange]);
 
-  // Check if chart has unsaved modifications compared to initial chart
+  const [lastSavedChart, setLastSavedChart] = useState<ChordChartData>(initialChart);
+
+  // Check if chart has unsaved modifications compared to last saved chart
   const isDirty = useMemo(() => {
+    if (saveStatus === 'saved') return false;
     if (saveStatus === 'draft') return true;
-    if (historyIndex > 0) return true;
-    if (chart.title !== initialChart.title) return true;
-    if (chart.key !== initialChart.key) return true;
-    if (chart.bpm !== initialChart.bpm) return true;
-    if (chart.timeSignature !== initialChart.timeSignature) return true;
-    if (chart.sections.length !== initialChart.sections.length) return true;
+    if (chart.title !== lastSavedChart.title) return true;
+    if (chart.key !== lastSavedChart.key) return true;
+    if (chart.bpm !== lastSavedChart.bpm) return true;
+    if (chart.timeSignature !== lastSavedChart.timeSignature) return true;
+    if (chart.sections.length !== lastSavedChart.sections.length) return true;
     try {
-      return JSON.stringify(chart) !== JSON.stringify(initialChart);
+      return JSON.stringify(chart) !== JSON.stringify(lastSavedChart);
     } catch {
       return false;
     }
-  }, [chart, initialChart, historyIndex, saveStatus]);
+  }, [chart, lastSavedChart, saveStatus]);
+
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
 
   const editorGuardActiveRef = useRef(false);
 
@@ -361,7 +368,7 @@ export function ChordEditor({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [saveStatus, isDirty, readOnly]);
 
-  // Intercept browser/hardware Back button in edit mode to show the confirmation dialog
+  // Intercept browser/hardware Back button in edit mode only when unsaved changes exist
   useEffect(() => {
     if (typeof window === 'undefined' || readOnly) return;
     const guardTimer = window.setTimeout(() => {
@@ -374,6 +381,12 @@ export function ChordEditor({
     function handleEditorPopState(e: PopStateEvent) {
       if (!editorGuardActiveRef.current) return;
       e.stopImmediatePropagation();
+      if (!isDirtyRef.current) {
+        editorGuardActiveRef.current = false;
+        clearActiveSession(draftScope);
+        if (onClose) onClose();
+        return;
+      }
       window.history.pushState({ chordlyEditorGuard: true }, '', window.location.href);
       setUnsavedConfirmModalOpen(true);
     }
@@ -383,7 +396,7 @@ export function ChordEditor({
       window.clearTimeout(guardTimer);
       window.removeEventListener('popstate', handleEditorPopState, true);
     };
-  }, [readOnly]);
+  }, [readOnly, draftScope, onClose]);
 
   function handleRevertToOriginal() {
     setHistory([initialChart]);
@@ -433,12 +446,17 @@ export function ChordEditor({
       if (onSave) {
         await onSave(chart, targetFolderId);
       }
+      setLastSavedChart(chart);
       setSaveStatus('saved');
       clearActiveSession(draftScope);
       setRestoredBannerVisible(false);
       setSaveDestinationModalOpen(false);
       if ((shouldClose || isPendingCloseAfterSave) && onClose) {
         onClose();
+      } else {
+        setSaveConfirmToast(`Saved "${chart.title || 'Untitled'}"`);
+        if (saveToastTimerRef.current) window.clearTimeout(saveToastTimerRef.current);
+        saveToastTimerRef.current = window.setTimeout(() => setSaveConfirmToast(null), 3000);
       }
     } catch {
       setSaveStatus('draft');
@@ -456,16 +474,12 @@ export function ChordEditor({
   }
 
   function handleCloseClick() {
-    if (isLiveSync) {
-      if (onClose) onClose();
-      return;
-    }
-    if (readOnly) {
+    if (isLiveSync || readOnly || !isDirty) {
       clearActiveSession(draftScope);
       if (onClose) onClose();
       return;
     }
-    // Always show the confirmation popup dialog when pressing back in edit chart mode
+    // Only show confirmation dialog when there are unsaved changes
     setUnsavedConfirmModalOpen(true);
   }
 
@@ -2221,6 +2235,34 @@ export function ChordEditor({
               </button>
             </div>
           </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Save Confirmation Toast */}
+      {saveConfirmToast && mounted && createPortal(
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '1.5rem',
+            right: '1.5rem',
+            background: 'rgba(20, 17, 26, 0.96)',
+            border: '1px solid #a3e635',
+            color: '#ffffff',
+            padding: '0.7rem 1.15rem',
+            borderRadius: '10px',
+            boxShadow: '0 12px 35px rgba(0, 0, 0, 0.65)',
+            zIndex: 999999,
+            fontSize: '0.88rem',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
+          <span style={{ color: '#a3e635', fontWeight: 800 }}>✓</span>
+          <span>{saveConfirmToast}</span>
         </div>,
         document.body
       )}

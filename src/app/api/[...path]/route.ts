@@ -971,8 +971,15 @@ function dispatch(request: Request, context: Context) {
             const db = adminClient();
             if (!db) return;
             await flushWorkspaceStoreWrites();
-            const saved = checked(await db.from('lyric_sheets').select('chart_id,revision')
-              .eq('workspace_id', workspaceId).eq('id', chart.id).maybeSingle());
+            const { data: saved, error: savedError } = await db
+              .from('lyric_sheets')
+              .select('chart_id,revision')
+              .eq('workspace_id', workspaceId)
+              .eq('id', chart.id)
+              .maybeSingle();
+            if (savedError) {
+              checked({ data: null, error: savedError });
+            }
             if (!saved || saved.chart_id !== (chart.chart_id ?? null) || saved.revision !== chart.revision) {
               throw new ApiError(409, 'lyrics_save_failed', 'The lyrics sheet or chord chart link could not be saved.');
             }
