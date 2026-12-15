@@ -158,9 +158,11 @@ function persistSessionToDb(session: LiveSessionMeta): void {
         host_id: session.hostUserId,
         setlist_name: session.name || 'Live Session',
         revision: session.revision || 1,
-        join_code: session.joinCode ?? null,
         expires_at: session.expiresAt,
       };
+      if (session.joinCode) {
+        updatePayload.join_code = session.joinCode;
+      }
       if (songs.length > 0) {
         updatePayload.songs = songs;
         updatePayload.song_index = Math.max(1, Math.min(session.songIndex || 1, songs.length));
@@ -392,10 +394,13 @@ export function upsertLiveSession(
   if (existing?.archived && !meta.archived) {
     return existing;
   }
-  const expiresAt = meta.expiresAt ?? new Date(Date.now() + LIVE_RECOVERY_WINDOW_MS).toISOString();
+  const expiresAt = meta.expiresAt ?? existing?.expiresAt ?? new Date(Date.now() + LIVE_RECOVERY_WINDOW_MS).toISOString();
+  const resolvedJoinCode = meta.joinCode
+    ? normalizeJoinCode(meta.joinCode)
+    : (existing?.joinCode ?? meta.joinCode);
   const record: LiveSessionMeta = {
     ...meta,
-    joinCode: meta.joinCode ? normalizeJoinCode(meta.joinCode) : meta.joinCode,
+    joinCode: resolvedJoinCode,
     expiresAt,
     archived: meta.archived ?? false,
   };

@@ -2546,11 +2546,11 @@ function dispatch(request: Request, context: Context) {
       const session = (snap.data as any)?.session;
       if (!session || session.id !== input.sessionId || !session.host) throw new ApiError(403, 'forbidden');
       let existing = getLiveSession(input.sessionId);
-      if (!existing) {
-        let existingJoinCode: string | null = null;
-        let existingSongs: string[] = Array.isArray(session.queuedChartIds) ? session.queuedChartIds : [];
+      if (!existing || !existing.joinCode) {
+        let existingJoinCode: string | null = existing?.joinCode ?? null;
+        let existingSongs: string[] = Array.isArray(session.queuedChartIds) ? session.queuedChartIds : (existing?.songs ?? []);
         const dbAdmin = adminClient();
-        if (dbAdmin) {
+        if (dbAdmin && !existingJoinCode) {
           const { data: dbRow } = await dbAdmin
             .from('live_sessions')
             .select('join_code, songs')
@@ -2564,11 +2564,12 @@ function dispatch(request: Request, context: Context) {
         }
         const joinCode = existingJoinCode || generateUniqueJoinCode();
         existing = upsertLiveSession({
+          ...(existing ?? {}),
           sessionId: input.sessionId,
           workspaceId: workspace,
           hostUserId: user.id,
-          paused: false,
-          createdAt: new Date().toISOString(),
+          paused: existing?.paused ?? false,
+          createdAt: existing?.createdAt ?? new Date().toISOString(),
           lastActivityAt: new Date().toISOString(),
           joinCode,
           name: session.name,
@@ -2584,6 +2585,7 @@ function dispatch(request: Request, context: Context) {
           role: 'host',
           lastSeenAt: new Date().toISOString(),
         });
+        await flushLiveStoreWrites();
       }
       return reply({ ok: true, joinCode: existing.joinCode ?? null });
     }
@@ -2911,13 +2913,14 @@ function dispatch(request: Request, context: Context) {
         const bandLiveResult = checked(rpcRes) as any;
         if (input.action === 'start' && bandLiveResult?.session?.id) {
           let existingJoinCode: string | null = getLiveSession(bandLiveResult.session.id)?.joinCode ?? null;
-          if (!existingJoinCode && reusedExistingOnStart) {
+          if (!existingJoinCode) {
             const dbAdmin = adminClient();
             if (dbAdmin) {
               const { data: row } = await dbAdmin
                 .from('live_sessions')
                 .select('join_code')
                 .eq('id', bandLiveResult.session.id)
+                .is('deleted_at', null)
                 .maybeSingle();
               existingJoinCode = row?.join_code ?? null;
             }
@@ -2937,6 +2940,7 @@ function dispatch(request: Request, context: Context) {
             songIndex: bandLiveResult.session.index || 1,
             revision: bandLiveResult.session.revision || 1,
           });
+          await flushLiveStoreWrites();
           bandLiveResult.session.joinCode = joinCode;
         }
         // Archive live-store meta when session is ended
