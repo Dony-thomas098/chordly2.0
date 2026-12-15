@@ -168,9 +168,33 @@ export function LivePerformanceViewer({
 }: LivePerformanceViewerProps) {
   // ── Live session state ──────────────────────────────────────────────────
   const [session, setSession] = useState<LiveSession | null>(initialSession ?? null);
+  const [followerPreviewCharts, setFollowerPreviewCharts] = useState<Record<number, NonNullable<LiveSession['chart']>>>(() =>
+    initialSession?.chart && initialSession?.index ? { [initialSession.index]: initialSession.chart } : {}
+  );
+  const [hostBackLivePrompt, setHostBackLivePrompt] = useState<{ index: number; title: string; reason: 'resumed' | 'turned' } | null>(null);
+  const prevPausedRef = useRef<boolean>(Boolean(initialSession?.paused));
   const pendingHostCommandsRef = useRef(0);
   const applyRemoteSessionSnapshot = useCallback((incoming: LiveSession) => {
     if (pendingHostCommandsRef.current > 0) return;
+    if (incoming.chart && incoming.index) {
+      setFollowerPreviewCharts((prev) => ({ ...prev, [incoming.index]: incoming.chart! }));
+    }
+    const wasPaused = prevPausedRef.current;
+    const nowPaused = Boolean(incoming.paused);
+    prevPausedRef.current = nowPaused;
+
+    setOfflineSync((prev) => {
+      const next = applyHostUpdate(prev, incoming.index, incoming.chart?.title ?? '');
+      if (!incoming.host && prev.navigatedAway) {
+        if (wasPaused && !nowPaused) {
+          setHostBackLivePrompt({ index: incoming.index, title: incoming.chart?.title ?? '', reason: 'resumed' });
+        } else if (next.pendingHostPrompt) {
+          setHostBackLivePrompt({ index: incoming.index, title: incoming.chart?.title ?? '', reason: 'turned' });
+        }
+      }
+      return next;
+    });
+
     setSession((prev) => {
       if (!prev || prev.id !== incoming.id) return incoming;
       if ((incoming.revision ?? 0) < (prev.revision ?? 0)) return prev;
@@ -445,9 +469,6 @@ export function LivePerformanceViewer({
           if (payload?.session) {
             applyRemoteSessionSnapshot(payload.session);
             setPaused(Boolean(payload.session.paused));
-            setOfflineSync((prev) =>
-              applyHostUpdate(prev, payload.session!.index, payload.session!.chart?.title ?? '')
-            );
           }
         } catch {}
       });
@@ -626,11 +647,13 @@ export function LivePerformanceViewer({
       if (e.key === 'l' || e.key === 'L') { e.preventDefault(); setScreenLocked(true); }
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
-        setOfflineSync((prev) => navigateLocally(prev, 1, session?.count ?? 1));
+        if (session?.host) void goToSong(Math.min(session.count, session.index + 1));
+        else void browseFollowerSong(1);
       }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        setOfflineSync((prev) => navigateLocally(prev, -1, session?.count ?? 1));
+        if (session?.host) void goToSong(Math.max(1, session.index - 1));
+        else void browseFollowerSong(-1);
       }
     };
     window.addEventListener('keydown', handler);
@@ -639,6 +662,10 @@ export function LivePerformanceViewer({
 
   // ── Derived chart data ───────────────────────────────────────────────────
   const chart = useMemo<LiveSession['chart']>(() => {
+    if (!session?.host && offlineSync.navigatedAway) {
+      const previewed = followerPreviewCharts[offlineSync.localIndex];
+      if (previewed) return previewed;
+    }
     const serverChart = session?.chart ?? null;
     const hasServerContent = Boolean(
       serverChart &&
@@ -663,7 +690,7 @@ export function LivePerformanceViewer({
       lyrics: localSong.lyrics,
       content: (localSong.content ?? { sections: [] }) as NonNullable<LiveSession['chart']>['content'],
     };
-  }, [session?.chart, session?.queuedChartIds, session?.index, allSongs]);
+  }, [session?.chart, session?.host, session?.queuedChartIds, session?.index, allSongs, offlineSync.navigatedAway, offlineSync.localIndex, followerPreviewCharts]);
   const rawSections = useMemo(() => chart?.content?.sections ?? [], [chart]);
   const isVisual = useMemo(() => visualSections(rawSections), [rawSections]);
 
@@ -1078,6 +1105,40 @@ export function LivePerformanceViewer({
       });
     }
   }
+
+  const browseFollowerSong = useCallback(async (delta: -1 | 1) => {
+    if (!session || session.host || screenLocked || session.count < 2) return;
+    const currentIdx = offlineSync.navigatedAway ? offlineSync.localIndex : session.index;
+    const targetIdx = Math.max(1, Math.min(session.count, currentIdx + delta));
+    if (targetIdx === currentIdx) return;
+
+    setOfflineSync((prev) => navigateLocally(prev, delta, session.count));
+    if (targetIdx === session.index) {
+      setHostBackLivePrompt(null);
+      return;
+    }
+    if (followerPreviewCharts[targetIdx]) return;
+
+    try {
+      const path = isGuestSession && guestSessionId
+        ? `live/guest/${guestSessionId}?previewIndex=${targetIdx}`
+        : `workspaces/${wsId}/live?previewIndex=${targetIdx}`;
+      const res = await api<{ previewChart?: NonNullable<LiveSession['chart']> | null }>(path);
+      if (res?.previewChart) {
+        setFollowerPreviewCharts((prev) => ({ ...prev, [targetIdx]: res.previewChart! }));
+      }
+    } catch {}
+  }, [session, screenLocked, offlineSync.navigatedAway, offlineSync.localIndex, followerPreviewCharts, isGuestSession, guestSessionId, wsId, api]);
+
+  const handleSwitchBackToHost = useCallback(() => {
+    setLocalBookmarkSectionId(null);
+    setHostBackLivePrompt(null);
+    setOfflineSync((prev) => acceptHostResync(prev));
+    if (session?.sectionId) {
+      const el = document.getElementById(`chart-section-${session.sectionId}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [session?.sectionId]);
 
   // ── Prev / Next song (host only) ─────────────────────────────────────────
   async function goToSong(index: number) {
@@ -1753,53 +1814,71 @@ export function LivePerformanceViewer({
               </span>
             </div>
           )}
-          {offlineSync.pendingHostPrompt && (
-            <div
-              role="status"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                background: 'rgba(251, 191, 36, 0.14)',
-                border: '1px solid rgba(251, 191, 36, 0.4)',
-                borderRadius: '8px',
-                padding: '0.22rem 0.55rem',
-                fontSize: '0.72rem',
-                color: '#fde68a',
-              }}
-            >
-              <span>Host is on Song {offlineSync.pendingHostPrompt.index}</span>
-              <button
-                type="button"
-                onClick={() => setOfflineSync((prev) => acceptHostResync(prev))}
+          {(hostBackLivePrompt || offlineSync.pendingHostPrompt) && (() => {
+            const promptData = hostBackLivePrompt ?? {
+              index: offlineSync.pendingHostPrompt!.index,
+              title: offlineSync.pendingHostPrompt!.title,
+              reason: 'turned' as const,
+            };
+            return (
+              <div
+                role="status"
                 style={{
-                  background: '#fbbf24',
-                  color: '#0e0d15',
-                  border: 'none',
-                  borderRadius: '4px',
-                  padding: '0.12rem 0.4rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  background: 'var(--nb-surface)',
+                  border: '2px solid var(--nb-line)',
+                  boxShadow: '2px 2px 0 var(--nb-line)',
+                  borderRadius: 'var(--nb-control-radius)',
+                  padding: '0.28rem 0.55rem',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  color: 'var(--nb-ink)',
                 }}
               >
-                Sync to Host
-              </button>
-              <button
-                type="button"
-                onClick={() => setOfflineSync((prev) => dismissHostResyncPrompt(prev))}
-                style={{
-                  background: 'transparent',
-                  color: '#fde68a',
-                  border: 'none',
-                  cursor: 'pointer',
-                  padding: '0 0.2rem',
-                }}
-                aria-label="Stay here"
-              >
-                ✕
-              </button>
-            </div>
-          )}
+                <span>
+                  {promptData.reason === 'resumed'
+                    ? `Host is back live · Song ${promptData.index}`
+                    : `Host turned to Song ${promptData.index}`}
+                  {promptData.title ? ` (${promptData.title})` : ''}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSwitchBackToHost}
+                  style={{
+                    background: 'var(--nb-lime)',
+                    color: 'var(--nb-on-accent)',
+                    border: '1.5px solid var(--nb-line)',
+                    borderRadius: '5px',
+                    padding: '0.16rem 0.48rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Switch to Host
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHostBackLivePrompt(null);
+                    setOfflineSync((prev) => dismissHostResyncPrompt(prev));
+                  }}
+                  style={{
+                    background: 'transparent',
+                    color: 'var(--nb-muted)',
+                    border: 'none',
+                    cursor: 'pointer',
+                    padding: '0 0.2rem',
+                    fontWeight: 700,
+                  }}
+                  aria-label="Stay here"
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Centre: Song title + position (hidden on phone) + Chords/Lyrics Toggle */}
@@ -2818,39 +2897,62 @@ export function LivePerformanceViewer({
         )}
       </main>
 
-      {/* ── BOTTOM NAV (host: prev/next song) ───────────────────────────── */}
-      {isHost && (
-        <footer className={styles.presentBottomBar} role="toolbar" aria-label="Song navigation">
-          <div className={styles.presentBottomNavCentered}>
-            <button
-              type="button"
-              className={styles.presentBottomBtn}
-              onClick={() => goToSong(session.index - 1)}
-              disabled={isBusy || screenLocked || session.index <= 1}
-              aria-label="Previous song"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 18l-6-6 6-6" /></svg>
-              <span>Prev</span>
-            </button>
+      {/* ── BOTTOM NAV (host: shared prev/next; followers: manual browse arrows) ─ */}
+      {(isHost || session.count > 1) && (() => {
+        const displayIdx = isHost ? session.index : (offlineSync.navigatedAway ? offlineSync.localIndex : session.index);
+        return (
+          <footer className={styles.presentBottomBar} role="toolbar" aria-label="Song navigation">
+            <div className={styles.presentBottomNavCentered}>
+              <button
+                type="button"
+                className={styles.presentBottomBtn}
+                onClick={() => (isHost ? goToSong(session.index - 1) : void browseFollowerSong(-1))}
+                disabled={isBusy || screenLocked || displayIdx <= 1}
+                aria-label="Previous song"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 18l-6-6 6-6" /></svg>
+                <span>Prev</span>
+              </button>
 
-            <div className={styles.presentBottomPositionPill}>
-              <span>{session.index} / {session.count}</span>
-              {displayedKey && <span className={styles.presentBottomKeyPill}>{displayedKey}</span>}
+              <div className={styles.presentBottomPositionPill}>
+                <span>{displayIdx} / {session.count}</span>
+                {displayedKey && <span className={styles.presentBottomKeyPill}>{displayedKey}</span>}
+              </div>
+
+              <button
+                type="button"
+                className={`${styles.presentBottomBtn} ${styles.presentBottomBtnNext}`}
+                onClick={() => (isHost ? goToSong(session.index + 1) : void browseFollowerSong(1))}
+                disabled={isBusy || screenLocked || displayIdx >= session.count}
+                aria-label="Next song"
+              >
+                <span>Next</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 18l6-6-6-6" /></svg>
+              </button>
+
+              {!isHost && offlineSync.navigatedAway && (
+                <button
+                  type="button"
+                  onClick={handleSwitchBackToHost}
+                  style={{
+                    background: 'var(--nb-lime)',
+                    color: 'var(--nb-on-accent)',
+                    border: '2px solid var(--nb-line)',
+                    borderRadius: 'var(--nb-control-radius)',
+                    padding: '0.36rem 0.65rem',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Switch to Host
+                </button>
+              )}
             </div>
-
-            <button
-              type="button"
-              className={`${styles.presentBottomBtn} ${styles.presentBottomBtnNext}`}
-              onClick={() => goToSong(session.index + 1)}
-              disabled={isBusy || screenLocked || session.index >= session.count}
-              aria-label="Next song"
-            >
-              <span>Next</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M9 18l6-6-6-6" /></svg>
-            </button>
-          </div>
-        </footer>
-      )}
+          </footer>
+        );
+      })()}
 
       {/* ── NOTICE TOAST ────────────────────────────────────────────────── */}
       {notice && (

@@ -768,7 +768,15 @@ function dispatch(request: Request, context: Context) {
       }
       if (id === 'guest' && resource) {
         if (path.length === 3 && method === 'GET') {
-          return reply(await getGuestSessionState(authUser.id, resource));
+          const previewParam = new URL(request.url).searchParams.get('previewIndex');
+          const previewIndex = previewParam ? Number(previewParam) : undefined;
+          return reply(
+            await getGuestSessionState(
+              authUser.id,
+              resource,
+              Number.isInteger(previewIndex) && previewIndex! >= 1 ? previewIndex : undefined
+            )
+          );
         }
         if (path.length === 4 && subject === 'stream' && method === 'GET') {
           const initialState = await getGuestSessionState(authUser.id, resource);
@@ -2648,6 +2656,37 @@ function dispatch(request: Request, context: Context) {
               }
             }
             payload.session.joinCode = joinCode;
+          }
+          const previewParam = new URL(request.url).searchParams.get('previewIndex');
+          const previewIdx = previewParam ? Number(previewParam) : NaN;
+          if (payload?.session?.id && Number.isInteger(previewIdx) && previewIdx >= 1) {
+            const db = adminClient();
+            if (db) {
+              const { data: liveRow } = await db
+                .from('live_sessions')
+                .select('songs')
+                .eq('id', payload.session.id)
+                .maybeSingle();
+              const targetChartId = Array.isArray(liveRow?.songs) ? liveRow.songs[previewIdx - 1] : null;
+              if (targetChartId) {
+                const [{ data: chartRow }, { data: lyricRow }] = await Promise.all([
+                  db.from('charts').select('id,title,revision,musical_key,bpm,content').eq('workspace_id', workspace).eq('id', targetChartId).is('trashed_at', null).maybeSingle(),
+                  db.from('lyric_sheets').select('id,title,lyrics').eq('workspace_id', workspace).eq('chart_id', targetChartId).is('trashed_at', null).limit(1).maybeSingle(),
+                ]);
+                if (chartRow) {
+                  payload.previewChart = {
+                    id: chartRow.id,
+                    title: chartRow.title,
+                    key: chartRow.musical_key || chartRow.content?.key || undefined,
+                    bpm: chartRow.bpm || chartRow.content?.bpm || undefined,
+                    timeSignature: chartRow.content?.timeSignature || undefined,
+                    lyrics: lyricRow?.lyrics || chartRow.content?.text || undefined,
+                    content: chartRow.content || undefined,
+                    revision: chartRow.revision || 1,
+                  };
+                }
+              }
+            }
           }
           return reply(payload);
         }

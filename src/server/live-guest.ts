@@ -134,10 +134,12 @@ async function fetchSessionFromDbByCode(code: string): Promise<LiveSessionMeta |
 }
 
 async function fetchCurrentChartForGuest(
-  meta: LiveSessionMeta
+  meta: LiveSessionMeta,
+  indexOverride?: number
 ): Promise<GuestChartPayload | null> {
   const songs = meta.songs || [];
-  const idx = Math.max(1, Math.min(meta.songIndex || 1, Math.max(1, songs.length)));
+  const targetIndex = indexOverride ?? (meta.songIndex || 1);
+  const idx = Math.max(1, Math.min(targetIndex, Math.max(1, songs.length)));
   const currentChartId = songs[idx - 1];
   if (!currentChartId) return null;
 
@@ -330,8 +332,9 @@ export async function getGuestRejoinSession(
 
 export async function getGuestSessionState(
   userId: string,
-  sessionId: string
-): Promise<{ session: GuestSessionSnapshot | null; ended: boolean }> {
+  sessionId: string,
+  previewIndex?: number
+): Promise<{ session: GuestSessionSnapshot | null; ended: boolean; previewChart?: GuestChartPayload | null }> {
   const db = adminClient();
   let meta = getLiveSession(sessionId);
   if (!meta) {
@@ -384,7 +387,12 @@ export async function getGuestSessionState(
     throw new ApiError(403, 'forbidden');
   }
 
-  return { session: await buildGuestSnapshot(meta, guest), ended: false };
+  const snapshot = await buildGuestSnapshot(meta, guest);
+  if (previewIndex && previewIndex >= 1 && previewIndex <= (meta.songs?.length || 1)) {
+    const previewChart = await fetchCurrentChartForGuest(meta, previewIndex);
+    return { session: snapshot, ended: false, previewChart };
+  }
+  return { session: snapshot, ended: false };
 }
 
 export async function setGuestPreferredView(
