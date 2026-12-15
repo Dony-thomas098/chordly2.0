@@ -421,6 +421,51 @@ export function getLiveSessionForWorkspace(workspaceId: string): LiveSessionMeta
   return null;
 }
 
+export async function hydrateLiveSessionFromDb(workspaceId: string): Promise<LiveSessionMeta | null> {
+  const cached = getLiveSessionForWorkspace(workspaceId);
+  if (cached) return cached;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)) {
+    return null;
+  }
+  const db = adminClient();
+  if (!db) return null;
+  try {
+    const { data, error } = await db
+      .from('live_sessions')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (error || !data || data.deleted_at) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+      return null;
+    }
+    const now = new Date().toISOString();
+    return hydrateLiveSessionCache({
+      sessionId: data.id,
+      workspaceId: data.workspace_id,
+      hostUserId: data.host_id,
+      paused: false,
+      createdAt: data.created_at || now,
+      lastActivityAt: data.updated_at || now,
+      expiresAt: data.expires_at || undefined,
+      joinCode: data.join_code || null,
+      name: data.setlist_name,
+      songs: Array.isArray(data.songs) ? data.songs : [],
+      songIndex: data.song_index || 1,
+      revision: data.revision || 1,
+      backupHostId: data.backup_host_id || null,
+      sectionId: data.section_id || null,
+      sectionLine: data.section_line || null,
+      sectionCueRevision: data.section_cue_revision || null,
+      hostLastSeenAt: data.host_last_seen_at || now,
+    });
+  } catch (err) {
+    console.error('[live-store] Failed to hydrate live session from DB:', err);
+    return null;
+  }
+}
+
 export function pauseLiveSession(sessionId: string): LiveSessionMeta | null {
   const data = load();
   const session = data.sessions[sessionId];

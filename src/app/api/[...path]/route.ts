@@ -55,6 +55,8 @@ import {
   upsertLiveSession,
   getLiveSession,
   getLiveSessionForWorkspace,
+  hydrateLiveSessionFromDb,
+  flushLiveStoreWrites,
   updateLiveSessionState,
   pauseLiveSession,
   resumeLiveSession,
@@ -1453,6 +1455,10 @@ function dispatch(request: Request, context: Context) {
         }
         if (resource === 'live') {
           const ctx = await requireMember(client, authUser, id);
+          await Promise.all([
+            hydrateWorkspaceFromDbIfNeeded(id),
+            hydrateLiveSessionFromDb(id),
+          ]);
           await hydrateWorkspaceFromDbIfNeeded(id);
           const actorId = authUser.id;
           const members = listServerWorkspaceMembers(id);
@@ -1805,6 +1811,7 @@ function dispatch(request: Request, context: Context) {
                 songIndex: meta.songIndex,
                 timestamp: now,
               });
+              await flushLiveStoreWrites();
               return reply({ session: buildDemoSnapshot(meta) });
             }
 
@@ -1832,6 +1839,7 @@ function dispatch(request: Request, context: Context) {
                 revision: (existing.revision || 1) + 1,
                 timestamp: new Date().toISOString(),
               });
+              await flushLiveStoreWrites();
               return reply({ session: null });
             }
 

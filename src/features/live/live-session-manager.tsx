@@ -222,6 +222,13 @@ export function LiveSessionManager({
       try {
         const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
         if (res?.session) {
+          if (res.session.count === 0 && !res.session.chart) {
+            if (res.session.host) {
+              await api(`workspaces/${wsId}/live`, { action: 'end', sessionId: res.session.id }, 'POST').catch(() => {});
+            }
+            setSession(null);
+            return;
+          }
           setSession((prev) => ({
             ...res.session!,
             joinCode: res.session!.joinCode || prev?.joinCode || null,
@@ -349,6 +356,11 @@ export function LiveSessionManager({
       const selected = setlists.find((s) => s.id === selectedSetlistId);
       const isLocalWs = wsId.startsWith('ws-') || wsId.startsWith('demo-') || activeWorkspace.kind === 'personal';
       const resolvedSongs = resolveLiveSongIds(selected?.songs || []);
+      if (resolvedSongs.length === 0) {
+        setError('This setlist has no available charts to start Live Sync.');
+        setBusy(false);
+        return;
+      }
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       const uuidSongs = resolvedSongs.filter((id) => uuidRegex.test(id));
       const hasValidSetlistUuid = uuidRegex.test(selectedSetlistId);
