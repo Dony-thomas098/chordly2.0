@@ -127,6 +127,16 @@ export function LiveSessionManager({
   }, [setlists, setlistFilter]);
 
   useEffect(() => {
+    if (!filteredSetlists.length) {
+      if (selectedSetlistId) setSelectedSetlistId('');
+      return;
+    }
+    if (!filteredSetlists.some((s) => s.id === selectedSetlistId)) {
+      setSelectedSetlistId(filteredSetlists[0].id);
+    }
+  }, [filteredSetlists, selectedSetlistId]);
+
+  useEffect(() => {
     if (modeTab !== 'quick') return;
     let active = true;
     for (const area of quickAreas) {
@@ -339,23 +349,30 @@ export function LiveSessionManager({
       const selected = setlists.find((s) => s.id === selectedSetlistId);
       const isLocalWs = wsId.startsWith('ws-') || wsId.startsWith('demo-') || activeWorkspace.kind === 'personal';
       const resolvedSongs = resolveLiveSongIds(selected?.songs || []);
-      if (resolvedSongs.length) {
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const uuidSongs = resolvedSongs.filter((id) => uuidRegex.test(id));
+      const hasValidSetlistUuid = uuidRegex.test(selectedSetlistId);
+
+      // Skip slow /sync round-trip when all songs already exist as server UUIDs
+      if (resolvedSongs.length && (isLocalWs || uuidSongs.length < resolvedSongs.length)) {
         await ensureSongsSynced(resolvedSongs);
       }
+
       const isLyricsSetlist = selected?.mode === 'lyrics';
-      const uuidSongs = resolvedSongs.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
       const payload = isLocalWs
         ? { action: 'start', setlistId: selectedSetlistId, setlistName: selected?.name || 'Live Setlist', songs: resolvedSongs }
-        : isLyricsSetlist && uuidSongs.length > 0
+        : (isLyricsSetlist || !hasValidSetlistUuid) && uuidSongs.length > 0
           ? { action: 'start', setlistName: selected?.name || 'Live Setlist', songs: uuidSongs }
-          : { action: 'start', setlistId: selectedSetlistId, ...(uuidSongs.length > 0 ? { setlistName: selected?.name || 'Live Setlist', songs: uuidSongs } : {}) };
+          : { action: 'start', ...(hasValidSetlistUuid ? { setlistId: selectedSetlistId } : {}), ...(uuidSongs.length > 0 ? { setlistName: selected?.name || 'Live Setlist', songs: uuidSongs } : {}) };
       const res = await startLiveWithRetry(payload);
       const newSession = res?.session;
       if (!newSession) throw new Error('no_session');
       setSession(newSession);
-      const reg = await api<{ ok?: boolean; joinCode?: string | null }>(`workspaces/${wsId}/live/register`, { sessionId: newSession.id }, 'POST').catch(() => null);
-      if (reg?.joinCode && !newSession.joinCode) {
-        setSession({ ...newSession, joinCode: reg.joinCode });
+      if (!newSession.joinCode) {
+        const reg = await api<{ ok?: boolean; joinCode?: string | null }>(`workspaces/${wsId}/live/register`, { sessionId: newSession.id }, 'POST').catch(() => null);
+        if (reg?.joinCode) {
+          setSession({ ...newSession, joinCode: reg.joinCode });
+        }
       }
     } catch (err: any) {
       if (err?.status === 409) {
@@ -382,13 +399,15 @@ export function LiveSessionManager({
     try {
       const name = customSetName.trim() || `Live Set (${targetSongs.length} Songs)`;
       const isLocalWs = wsId.startsWith('ws-') || wsId.startsWith('demo-') || activeWorkspace.kind === 'personal';
-      await ensureSongsSynced(targetSongs);
+      const validChartIds = targetSongs.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+      if (isLocalWs || validChartIds.length < targetSongs.length) {
+        await ensureSongsSynced(targetSongs);
+      }
 
       let setlistIdToStart: string | undefined = undefined;
       if (isLocalWs) {
         setlistIdToStart = 'ad-hoc-' + Date.now();
       } else {
-        const validChartIds = targetSongs.filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
         if (validChartIds.length > 0) {
           const saved = await api<{ id?: string }>(`workspaces/${wsId}/setlists`, {
             name,
@@ -413,9 +432,11 @@ export function LiveSessionManager({
       const newSession = res?.session;
       if (!newSession) throw new Error('no_session');
       setSession(newSession);
-      const reg = await api<{ ok?: boolean; joinCode?: string | null }>(`workspaces/${wsId}/live/register`, { sessionId: newSession.id }, 'POST').catch(() => null);
-      if (reg?.joinCode && !newSession.joinCode) {
-        setSession({ ...newSession, joinCode: reg.joinCode });
+      if (!newSession.joinCode) {
+        const reg = await api<{ ok?: boolean; joinCode?: string | null }>(`workspaces/${wsId}/live/register`, { sessionId: newSession.id }, 'POST').catch(() => null);
+        if (reg?.joinCode) {
+          setSession({ ...newSession, joinCode: reg.joinCode });
+        }
       }
     } catch (err: any) {
       if (err?.status === 409) {
