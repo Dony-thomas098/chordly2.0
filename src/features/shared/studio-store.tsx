@@ -221,16 +221,16 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       mockAuthEnabled?: boolean;
     };
 
-    const res = await api<MeResponse>('me');
+    const [res, fetchedWorkspaces] = await Promise.all([
+      api<MeResponse>('me'),
+      api<Workspace[]>('workspaces').catch(() => [] as Workspace[]),
+    ]);
     const mockAuthEnabled = Boolean(res?.mockAuthEnabled);
     if (!res || !res.profile || !res.email) {
       clearStaleSessionHints();
       return { account: null, mockAuthEnabled };
     }
-    let workspaces: Workspace[] = [];
-    try {
-      workspaces = await api<Workspace[]>('workspaces');
-    } catch {}
+    const workspaces: Workspace[] = Array.isArray(fetchedWorkspaces) ? fetchedWorkspaces : [];
 
     let dismissed = new Set<string>();
     if (typeof window !== 'undefined') {
@@ -1181,6 +1181,57 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           setRecentlyOpenedChords(loadWorkspaceRecentlyOpened(cached.account, cachedWs, 'chords'));
           setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(cached.account, cachedWs, 'lyrics'));
           setLoading(false);
+
+          // Prefetch server setlists/folders/charts in parallel with loadAccount()
+          syncSetlistsFromServer(cached.account, cachedWs, cachedLanding.area, () => active);
+          if (cachedLanding.area === 'lyrics') {
+            void api<{ folders?: LibraryFolder[]; charts?: LibrarySong[] }>(`workspaces/${cachedWs.id}/lyrics`)
+              .then((res) => {
+                if (!active || !res) return;
+                const serverFolders: LibraryFolder[] = (Array.isArray(res.folders) ? res.folders : []).map((f) => ({ ...f, mode: f.mode || 'lyrics' }));
+                const serverSongs: LibrarySong[] = (Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : [])).map((s: LibrarySong) => ({ ...s, mode: 'lyrics' as const }));
+                const deletedFolderIds = loadDeletedFolderIds(cached.account!, cachedWs.id, 'lyrics');
+                const cleanFolders = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
+                setFolders((prev) => {
+                  const sMap = new Map(cleanFolders.map((f) => [f.id, f]));
+                  const merged = [...cleanFolders, ...prev.filter((p) => !sMap.has(p.id))];
+                  saveWorkspaceFolders(cached.account!, cachedWs.id, merged, 'lyrics');
+                  return merged;
+                });
+                setSongs((prev) => {
+                  const sMap = new Map(serverSongs.map((s) => [s.id, s]));
+                  const merged = [...serverSongs, ...prev.filter((p) => !sMap.has(p.id))];
+                  saveWorkspaceSongs(cached.account!, cachedWs.id, merged, 'lyrics');
+                  return merged;
+                });
+              })
+              .catch(() => {});
+          } else {
+            void api<LibraryFolder[]>(`workspaces/${cachedWs.id}/folders`)
+              .then((serverFolders) => {
+                if (!active || !Array.isArray(serverFolders)) return;
+                const deletedFolderIds = loadDeletedFolderIds(cached.account!, cachedWs.id, 'chords');
+                const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
+                setFolders((prev) => {
+                  const sMap = new Map(clean.map((f) => [f.id, f]));
+                  const merged = [...clean, ...prev.filter((p) => !sMap.has(p.id))];
+                  saveWorkspaceFolders(cached.account!, cachedWs.id, merged, 'chords');
+                  return merged;
+                });
+              })
+              .catch(() => {});
+            void api<LibrarySong[]>(`workspaces/${cachedWs.id}/charts`)
+              .then((serverCharts) => {
+                if (!active || !Array.isArray(serverCharts)) return;
+                setSongs((prev) => {
+                  const sMap = new Map(serverCharts.map((s) => [s.id, s]));
+                  const merged = [...serverCharts, ...prev.filter((p) => !sMap.has(p.id))];
+                  saveWorkspaceSongs(cached.account!, cachedWs.id, merged, 'chords');
+                  return merged;
+                });
+              })
+              .catch(() => {});
+          }
         }
       }
     } catch {}
