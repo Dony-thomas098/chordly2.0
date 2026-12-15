@@ -801,6 +801,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           };
         });
         setSetlists((prev) => {
+          const isUuid = (val: string) =>
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
           const serverById = new Map(normalized.map((s) => [s.id, s]));
           const prevById = new Map(prev.map((p) => [p.id, p]));
           const merged: LibrarySetlist[] = [];
@@ -818,10 +820,28 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
             }
           }
           for (const loc of prev) {
-            if (!serverById.has(loc.id) && (!loc.mode || loc.mode === area)) {
+            if (serverById.has(loc.id)) continue;
+            if (loc.mode && loc.mode !== area) continue;
+            // In band workspaces, server is authoritative for synced UUID setlists (so deletions propagate);
+            // keep only unsynced in-flight temp setlists (`stl-*`) or non-UUID local items.
+            const isInFlightTemp = !isUuid(loc.id);
+            if (ws.kind !== 'band' || isInFlightTemp) {
               merged.push(loc);
             }
           }
+          const isDifferent =
+            merged.length !== prev.length ||
+            merged.some((m, i) => {
+              const p = prev[i];
+              return (
+                !p ||
+                p.id !== m.id ||
+                p.name !== m.name ||
+                (p.revision || 1) !== (m.revision || 1) ||
+                JSON.stringify(p.songs || []) !== JSON.stringify(m.songs || [])
+              );
+            });
+          if (!isDifferent) return prev;
           saveWorkspaceSetlists(acc, ws.id, merged, area);
           return merged;
         });
@@ -836,6 +856,37 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       return next;
     });
   }
+
+  // Keep band setlists synchronized across all devices in the band workspace
+  useEffect(() => {
+    if (!account?.userId || !sessionVerified || !activeWorkspace?.id || activeWorkspace.kind !== 'band') {
+      return;
+    }
+    let active = true;
+    const targetAccount = account;
+    const targetWorkspace = activeWorkspace;
+    const targetMode = libraryMode;
+
+    const triggerSync = () => {
+      if (!active) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      syncSetlistsFromServer(targetAccount, targetWorkspace, targetMode, () => active);
+    };
+
+    const interval = window.setInterval(triggerSync, 6000);
+    window.addEventListener('focus', triggerSync);
+    window.addEventListener('online', triggerSync);
+    document.addEventListener('visibilitychange', triggerSync);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', triggerSync);
+      window.removeEventListener('online', triggerSync);
+      document.removeEventListener('visibilitychange', triggerSync);
+    };
+  }, [account, sessionVerified, activeWorkspace, libraryMode, syncSetlistsFromServer]);
 
   const handleDeleteSong = useCallback((songIdOrTitle: string) => {
     const target = songIdOrTitle.toLowerCase().trim();
