@@ -211,8 +211,14 @@ export function LiveSessionManager({
     const interval = setInterval(async () => {
       try {
         const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
-        if (res?.session) setSession(res.session);
-        else setSession(null);
+        if (res?.session) {
+          setSession((prev) => ({
+            ...res.session!,
+            joinCode: res.session!.joinCode || prev?.joinCode || null,
+          }));
+        } else {
+          setSession(null);
+        }
       } catch {}
     }, 3000);
     return () => clearInterval(interval);
@@ -352,6 +358,14 @@ export function LiveSessionManager({
         setSession({ ...newSession, joinCode: reg.joinCode });
       }
     } catch (err: any) {
+      if (err?.status === 409) {
+        const current = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`).catch(() => null);
+        if (current?.session) {
+          setSession(current.session);
+          setError('');
+          return;
+        }
+      }
       setError(err?.status === 409 ? 'A Live Sync session is already active for this band.' : 'Could not start session. Check that your setlist has available charts.');
     } finally {
       setBusy(false);
@@ -395,11 +409,7 @@ export function LiveSessionManager({
           ? { action: 'start', setlistId: setlistIdToStart }
           : { action: 'start', setlistName: name, songs: targetSongs };
 
-      const res = await api<{ session: LiveSession | null }>(
-        `workspaces/${wsId}/live`,
-        payload,
-        'POST'
-      );
+      const res = await startLiveWithRetry(payload);
       const newSession = res?.session;
       if (!newSession) throw new Error('no_session');
       setSession(newSession);
@@ -408,6 +418,14 @@ export function LiveSessionManager({
         setSession({ ...newSession, joinCode: reg.joinCode });
       }
     } catch (err: any) {
+      if (err?.status === 409) {
+        const current = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`).catch(() => null);
+        if (current?.session) {
+          setSession(current.session);
+          setError('');
+          return;
+        }
+      }
       setError(err?.status === 409 ? 'A Live Sync session is already active for this band.' : 'Could not start session with selected songs.');
     } finally {
       setBusy(false);
