@@ -115,7 +115,7 @@ export interface LivePerformanceViewerProps {
   onHostEndedForGuest?: () => void;
 }
 
-const POLL_INTERVAL_MS = 2000;
+const POLL_INTERVAL_MS = 1000;
 const HEARTBEAT_INTERVAL_MS = 10000;
 const CONNECTION_ID = crypto.randomUUID();
 
@@ -711,6 +711,17 @@ export function LivePerformanceViewer({
 
   // Detect host concert key change on the same song and show key-change cue + capo suggestion
   const concertKey = chart?.key || chart?.content?.key || '';
+  const originalSongKeyRef = useRef<{ songId: string; key: string } | null>(null);
+  if (currentSongId && concertKey && originalSongKeyRef.current?.songId !== currentSongId) {
+    originalSongKeyRef.current = { songId: currentSongId, key: concertKey };
+  }
+  const originalChartKey =
+    (originalSongKeyRef.current?.songId === currentSongId ? originalSongKeyRef.current.key : '') || concertKey;
+  const concertKeyOffset = useMemo(() => {
+    if (!originalChartKey || !concertKey) return 0;
+    const raw = ((getSemitoneDistance(originalChartKey, concertKey) % 12) + 12) % 12;
+    return raw > 6 ? raw - 12 : raw;
+  }, [originalChartKey, concertKey]);
   useEffect(() => {
     if (!currentSongId || !concertKey) return;
     const prev = prevConcertKeyRef.current;
@@ -740,7 +751,38 @@ export function LivePerformanceViewer({
 
   const handleHostConcertKeyChange = useCallback(async (targetKey: string) => {
     if (!isHost || !session?.id || !chart?.id || !targetKey) return;
-    setIsBusy(true);
+    const previousSession = session;
+    const steps = getSemitoneDistance(concertKey || 'C', targetKey);
+    const optimisticRevision = (session.revision || 1) + 1;
+
+    setSession((prev) => {
+      if (!prev) return prev;
+      let nextChart = prev.chart;
+      if (nextChart) {
+        const baseNormalized = normalizeChartData(
+          nextChart.title,
+          nextChart.content,
+          concertKey || nextChart.key || 'C',
+          nextChart.bpm || '120',
+          (nextChart.content as any)?.timeSignature || '4/4'
+        );
+        const transposed = steps ? transposeChart(baseNormalized, steps) : { ...baseNormalized, key: targetKey };
+        nextChart = {
+          ...nextChart,
+          key: targetKey,
+          content: transposed,
+        };
+      }
+      return {
+        ...prev,
+        revision: optimisticRevision,
+        transposeKey: targetKey,
+        chart: nextChart,
+      };
+    });
+    setNotice(`Concert key set to ${targetKey}`);
+    setTimeout(() => setNotice(''), 1800);
+
     try {
       const res = await api<{ session: LiveSession }>(
         `workspaces/${activeWorkspace.id}/live`,
@@ -749,22 +791,19 @@ export function LivePerformanceViewer({
           sessionId: session.id,
           chartId: chart.id,
           key: targetKey,
-          revision: session.revision,
+          revision: previousSession.revision,
         },
         'POST'
       );
       if (res?.session) {
         setSession(res.session);
       }
-      setNotice(`Concert key set to ${targetKey}`);
-      setTimeout(() => setNotice(''), 2000);
     } catch {
+      setSession(previousSession);
       setNotice('Could not update concert key');
       setTimeout(() => setNotice(''), 2000);
-    } finally {
-      setIsBusy(false);
     }
-  }, [isHost, session?.id, session?.revision, chart?.id, activeWorkspace.id, api]);
+  }, [isHost, session, chart?.id, concertKey, activeWorkspace.id, api]);
 
   const chartId = chart?.id;
   const chartTitle = chart?.title.trim().toLowerCase();
@@ -994,7 +1033,55 @@ export function LivePerformanceViewer({
   // ── Prev / Next song (host only) ─────────────────────────────────────────
   async function goToSong(index: number) {
     if (!session?.host || !session) return;
-    await liveCmd({ action: 'move', sessionId: session.id, index, revision: session.revision });
+    const previousSession = session;
+    const targetChartId = session.queuedChartIds?.[index - 1];
+    const matchedSong = targetChartId ? allSongs.find((s) => s.id === targetChartId) : undefined;
+    const matchedLyrics = targetChartId
+      ? workspaceLyrics.find((l) => l.id === targetChartId || l.chart_id === targetChartId)
+      : undefined;
+
+    setSession((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        index,
+        sectionId: null,
+        sectionLine: null,
+        revision: (prev.revision || 1) + 1,
+        chart: matchedSong
+          ? {
+              id: matchedSong.id,
+              title: matchedSong.title,
+              key: matchedSong.key || undefined,
+              bpm: matchedSong.bpm || undefined,
+              timeSignature: matchedSong.timeSignature || matchedSong.content?.timeSignature || undefined,
+              lyrics: matchedLyrics?.lyrics || matchedSong.lyrics || matchedSong.content?.text || undefined,
+              content: {
+                sections: matchedSong.content?.sections ?? [],
+                text: matchedSong.content?.text,
+                key: matchedSong.content?.key ?? undefined,
+                bpm: matchedSong.content?.bpm ?? undefined,
+                timeSignature: matchedSong.content?.timeSignature ?? undefined,
+              },
+              revision: matchedSong.revision || 1,
+            }
+          : prev.chart,
+      };
+    });
+
+    try {
+      const res = await api<{ session: LiveSession | null }>(
+        `workspaces/${wsId}/live`,
+        { action: 'move', sessionId: session.id, index, revision: previousSession.revision },
+        'POST'
+      );
+      if (res?.session) setSession(res.session);
+    } catch (err: any) {
+      setSession(previousSession);
+      setNotice(err?.status === 409 ? 'Out of sync – refreshing…' : 'Command failed');
+      setTimeout(() => setNotice(''), 2500);
+      fetchSession();
+    }
   }
 
   // ── Emergency Song Jump (host only, Spec §7.4) ───────────────────────────
@@ -1927,7 +2014,19 @@ export function LivePerformanceViewer({
                   {/* Shared Concert Key (Host only) */}
                   {isHost && chart?.id && (
                     <div className={styles.presentMenuRow}>
-                      <span className={styles.presentMenuLabel}>Concert Key (Shared)</span>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                        <span className={styles.presentMenuLabel}>Concert Key (Shared)</span>
+                        {concertKeyOffset !== 0 && originalChartKey && (
+                          <button
+                            type="button"
+                            className={styles.presentMenuResetBtn}
+                            disabled={isBusy}
+                            onClick={() => void handleHostConcertKeyChange(originalChartKey)}
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
                       <div className={styles.presentTransposeControls}>
                         <button
                           type="button"
@@ -1943,6 +2042,11 @@ export function LivePerformanceViewer({
                         </button>
                         <div className={styles.presentKeyBadge}>
                           <span>{(concertKey || 'C').replace('b', '♭')}</span>
+                          <span className={styles.presentShiftIndicator}>
+                            {concertKeyOffset === 0
+                              ? '(Original)'
+                              : `(${concertKeyOffset > 0 ? `+${concertKeyOffset}` : concertKeyOffset})`}
+                          </span>
                         </div>
                         <button
                           type="button"
@@ -1973,7 +2077,11 @@ export function LivePerformanceViewer({
                         <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.max(-12, s - 1))}>♭ −1</button>
                         <div className={styles.presentKeyBadge}>
                           <span>{displayedKey || 'Key'}</span>
-                          {transposeSteps !== 0 && <span className={styles.presentShiftIndicator}>({transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps})</span>}
+                          <span className={styles.presentShiftIndicator}>
+                            {transposeSteps === 0
+                              ? '(Original)'
+                              : `(${transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps})`}
+                          </span>
                         </div>
                         <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setTransposeSteps((s) => Math.min(12, s + 1))}>♯ +1</button>
                       </div>
@@ -1996,19 +2104,10 @@ export function LivePerformanceViewer({
                       <span className={styles.presentMenuLabel}>Guitar Capo</span>
                       <select
                         aria-label="Capo fret (menu)"
+                        className={styles.presentCapoSelect}
                         value={capoFret}
                         disabled={screenLocked}
                         onChange={(e) => handleSetCapoFret(Number(e.target.value))}
-                        style={{
-                          background: '#17120e',
-                          color: '#fbbf24',
-                          border: '1px solid rgba(212, 175, 55, 0.35)',
-                          borderRadius: '4px',
-                          padding: '0.15rem 0.35rem',
-                          fontSize: '0.74rem',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
                       >
                         <option value={0}>No capo</option>
                         {Array.from({ length: 11 }, (_, i) => i + 1).map((fret) => (
@@ -2025,7 +2124,7 @@ export function LivePerformanceViewer({
                     <div className={styles.presentMenuRow}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                         <span className={styles.presentMenuLabel}>Join Code</span>
-                        <code style={{ fontSize: '0.82rem', fontWeight: 700, letterSpacing: '0.1em', color: '#fde68a' }}>
+                        <code className={styles.presentJoinCodeBadge}>
                           {session.joinCode}
                         </code>
                       </div>
@@ -2059,7 +2158,7 @@ export function LivePerformanceViewer({
                     </div>
                   )}
 
-                  <div style={{ height: '1px', background: 'rgba(255,255,255,0.12)', margin: '0.2rem 0' }} />
+                  <div className={styles.presentMenuDivider} />
 
                   {/* Personal Bookmark */}
                   {!isGuestSession && studio && chart && (() => {
@@ -2081,8 +2180,8 @@ export function LivePerformanceViewer({
                           width="15"
                           height="15"
                           viewBox="0 0 24 24"
-                          fill={isLiveTargetBookmarked ? '#fbbf24' : 'none'}
-                          stroke={isLiveTargetBookmarked ? '#fbbf24' : 'currentColor'}
+                          fill={isLiveTargetBookmarked ? 'var(--nb-lime)' : 'none'}
+                          stroke={isLiveTargetBookmarked ? 'var(--nb-line)' : 'currentColor'}
                           strokeWidth="2"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -2179,7 +2278,7 @@ export function LivePerformanceViewer({
                   {/* Host-only actions */}
                   {isHost && (
                     <>
-                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.12)', margin: '0.2rem 0' }} />
+                      <div className={styles.presentMenuDivider} />
                       <button
                         type="button"
                         role="menuitem"
@@ -2209,7 +2308,7 @@ export function LivePerformanceViewer({
                   {/* Member: leave session */}
                   {!isHost && (
                     <>
-                      <div style={{ height: '1px', background: 'rgba(255,255,255,0.12)', margin: '0.2rem 0' }} />
+                      <div className={styles.presentMenuDivider} />
                       <button
                         type="button"
                         role="menuitem"
@@ -2530,7 +2629,7 @@ export function LivePerformanceViewer({
               setSongCapo: parentDisplay.setSongCapo,
             }}
           >
-          <div className={styles.presentChordsWrapper}>
+          <div className={`${styles.presentChordsWrapper} ${chordStyles.viewerParchmentWrapper}`}>
             {keyChangeCue && (
               <div
                 role="status"

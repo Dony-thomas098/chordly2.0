@@ -1457,9 +1457,10 @@
 }
 
 .presentToolBtnActive {
-  background: rgba(245, 158, 11, 0.2) !important;
-  border-color: rgba(245, 158, 11, 0.5) !important;
-  color: #fbbf24 !important;
+  background: var(--nb-lime) !important;
+  border: 2px solid var(--nb-line) !important;
+  color: var(--nb-on-accent) !important;
+  box-shadow: 2px 2px 0 var(--nb-line);
 }
 
 .presentMenuContainer {
@@ -1470,16 +1471,17 @@
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: #14121e;
-  border: 1px solid rgba(212, 175, 55, 0.35);
-  border-radius: 12px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.92);
+  background: var(--nb-surface);
+  color: var(--nb-ink);
+  border: var(--nb-border);
+  border-radius: var(--nb-radius);
+  box-shadow: var(--nb-shadow);
   padding: 0.85rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
   z-index: 60;
-  min-width: 240px;
+  min-width: 252px;
 }
 
 .presentActionItem {
@@ -1487,42 +1489,45 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.6rem 0.85rem;
+  padding: 0.55rem 0.75rem;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: #f3f4f6;
-  font-size: 0.88rem;
-  font-weight: 500;
+  border: 1.5px solid transparent;
+  border-radius: var(--nb-control-radius);
+  color: var(--nb-ink);
+  font-size: 0.86rem;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   text-decoration: none;
 }
 
 .presentActionItem:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  background: var(--nb-lime-wash);
+  border-color: var(--nb-rule);
+  color: var(--nb-ink);
 }
 
 .presentActionItemGold {
-  color: #fbbf24;
+  color: var(--nb-accent-text);
+  font-weight: 700;
 }
 
 .presentActionItemGold:hover {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #fde68a;
+  background: var(--nb-lime);
+  border-color: var(--nb-line);
+  color: var(--nb-on-accent);
 }
 
 .presentActionItemDanger {
-  color: #f87171;
+  color: var(--nb-danger-text);
+  font-weight: 700;
 }
 
 .presentActionItemDanger:hover {
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.35);
-  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: var(--nb-danger-text);
+  color: var(--nb-danger-text);
 }
 
 .presentMenuRow {
@@ -1532,9 +1537,9 @@
 }
 
 .presentMenuLabel {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #d1d5db;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--nb-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -1547,23 +1552,29 @@
 }
 
 .presentMenuSmallBtn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #f5f4f8;
-  padding: 0.32rem 0.55rem;
-  border-radius: 6px;
+  background: var(--nb-soft);
+  border: 1.5px solid var(--nb-line);
+  color: var(--nb-ink);
+  padding: 0.34rem 0.58rem;
+  border-radius: var(--nb-control-radius);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 
 .presentMenuSmallBtn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  box-shadow: 2px 2px 0 var(--nb-line);
+}
+
+.presentMenuSmallBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .presentKeyBadge {
@@ -1571,11 +1582,11 @@
   text-align: center;
   font-size: 0.85rem;
   font-weight: 800;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  padding: 0.28rem 0.5rem;
-  border-radius: 6px;
+  color: var(--nb-on-accent);
+  background: var(--nb-lime);
+  border: 1.5px solid var(--nb-line);
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--nb-control-radius);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1584,34 +1595,76 @@
 
 .presentShiftIndicator {
   font-size: 0.72rem;
-  color: #d97706;
+  font-weight: 700;
+  color: #3d5317;
 }
 
 .presentMenuResetBtn {
   background: transparent;
   border: none;
-  color: #8c8695;
-  font-size: 0.7rem;
+  color: var(--nb-accent-text);
+  font-size: 0.72rem;
+  font-weight: 700;
   cursor: pointer;
   text-decoration: underline;
   padding: 0 0.2rem;
 }
 
 .presentMenuResetBtn:hover {
-  color: #ffffff;
+  color: var(--nb-ink);
 }
 
 .presentZoomValueBtn {
   flex: 1;
   text-align: center;
   font-size: 0.82rem;
-  font-weight: 700;
-  color: #e5e2ee;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0.28rem 0.5rem;
-  border-radius: 6px;
+  font-weight: 800;
+  color: var(--nb-ink);
+  background: var(--nb-lime-wash);
+  border: 1.5px solid var(--nb-rule);
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--nb-control-radius);
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.presentZoomValueBtn:hover {
+  background: var(--nb-lime-emphasis);
+  border-color: var(--nb-line);
+}
+
+.presentCapoSelect {
+  background: var(--nb-lime-wash);
+  color: var(--nb-ink);
+  border: 1.5px solid var(--nb-line);
+  border-radius: var(--nb-control-radius);
+  padding: 0.36rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.presentCapoSelect:focus-visible {
+  outline: 2px solid var(--nb-focus);
+  outline-offset: 1px;
+}
+
+.presentJoinCodeBadge {
+  background: var(--nb-lime);
+  color: var(--nb-on-accent);
+  border: 1.5px solid var(--nb-line);
+  border-radius: 5px;
+  padding: 0.12rem 0.48rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.presentMenuDivider {
+  height: 1px;
+  background: var(--nb-rule);
+  opacity: 0.65;
+  margin: 0.15rem 0;
 }
 
 .presentBrightnessHeader {
@@ -1623,7 +1676,7 @@
 .presentBrightnessValue {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #fbbf24;
+  color: var(--nb-accent-text);
 }
 
 .presentExitIconBtn {
@@ -2691,7 +2744,8 @@
 }
 
 @media screen {
-  .presentOptionsMenu, .presentBrightnessMenu { border: 2px solid #969288; }
+  .presentOptionsMenu { border: var(--nb-border); }
+  .presentBrightnessMenu { border: 2px solid #969288; }
   .presentSongStepBtn, .presentToolBtn, .presentToolIconBtn { border: 1px solid #969288; }
 }
 
