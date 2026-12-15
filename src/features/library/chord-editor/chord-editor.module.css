@@ -1270,6 +1270,8 @@
 
 .sectionHighlighted {
   animation: sectionFlashGlow 1.6s ease-out;
+  background: rgba(196, 240, 107, 0.22);
+  box-shadow: 0 0 0 2px rgba(61, 83, 23, 0.35);
   border-radius: 6px;
 }
 

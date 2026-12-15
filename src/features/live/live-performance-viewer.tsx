@@ -608,18 +608,21 @@ export function LivePerformanceViewer({
       return;
     }
 
-    setShowSectionHighlight(true);
-    const timeout = window.setTimeout(() => setShowSectionHighlight(false), SECTION_JUMP_HIGHLIGHT_MS);
-    return () => window.clearTimeout(timeout);
+    setShowSectionHighlight(false);
+    const raf = window.requestAnimationFrame(() => setShowSectionHighlight(true));
+    const timeout = window.setTimeout(() => setShowSectionHighlight(false), 5000);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timeout);
+    };
   }, [cueChartId, cueSectionId, cueSectionLine, cueRevision, localSectionCue]);
 
   // Auto-scroll to active section whenever sectionId/sectionLine/chart changes
   useEffect(() => {
     const sectionId = localSectionCue?.id ?? cueSectionId;
-    const target = sectionTarget.current ?? (sectionId
-      ? document.getElementById('chart-section-' + sectionId)
-      : null);
-    target?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const chartEl = sectionId ? document.getElementById('chart-section-' + sectionId) : null;
+    const target = viewMode === 'chords' ? (chartEl ?? sectionTarget.current) : (sectionTarget.current ?? chartEl);
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [session?.id, cueChartId, cueSectionId, cueSectionLine, cueRevision, localSectionCue, viewMode]);
 
   // Close menus on outside click
@@ -1080,6 +1083,7 @@ export function LivePerformanceViewer({
         chartRevision: chart.revision || 1,
         sectionId: resolvedSectionId,
       });
+      setLocalSectionCue(null);
       return;
     }
 
@@ -1092,6 +1096,7 @@ export function LivePerformanceViewer({
         chartRevision: chart.revision || 1,
         line: lineIdx + 1,
       });
+      setLocalSectionCue(null);
       return;
     }
 

@@ -2958,7 +2958,83 @@ function dispatch(request: Request, context: Context) {
             }
           }
         }
+        // Allow band owners/admins (Chords Admin / Lyrics Admin) to cue sections even if they are not session.host
+        if (
+          (rpcRes.error?.code === 'PT403' || rpcRes.error?.message?.includes('PT403')) &&
+          liveInput.action === 'section'
+        ) {
+          const { data: memberRow } = await client
+            .from('workspace_members')
+            .select('role, chords_admin, lyrics_admin')
+            .eq('workspace_id', workspace)
+            .eq('user_id', user.id)
+            .maybeSingle();
+          const canAdminCue = Boolean(
+            memberRow &&
+              (memberRow.role === 'owner' ||
+                memberRow.role === 'admin' ||
+                memberRow.chords_admin ||
+                memberRow.lyrics_admin)
+          );
+          const dbAdmin = canAdminCue ? adminClient() : null;
+          if (dbAdmin) {
+            const { data: currentLive } = await dbAdmin
+              .from('live_sessions')
+              .select('id, songs, song_index, revision')
+              .eq('workspace_id', workspace)
+              .is('deleted_at', null)
+              .maybeSingle();
+            const activeChartId = Array.isArray(currentLive?.songs)
+              ? currentLive.songs[Math.max(0, (currentLive.song_index || 1) - 1)]
+              : null;
+            if (currentLive?.id && activeChartId) {
+              const { data: chartRow } = await dbAdmin
+                .from('charts')
+                .select('id, revision')
+                .eq('workspace_id', workspace)
+                .eq('id', activeChartId)
+                .maybeSingle();
+              if (chartRow) {
+                const nextRev = (currentLive.revision || 1) + 1;
+                await dbAdmin
+                  .from('live_sessions')
+                  .update({
+                    section_id: (liveInput as any).sectionId ?? null,
+                    section_chart_id: chartRow.id,
+                    section_line: (liveInput as any).line ?? null,
+                    section_chart_revision: chartRow.revision,
+                    section_cue_revision: nextRev,
+                    revision: nextRev,
+                  })
+                  .eq('id', currentLive.id);
+                rpcRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
+              }
+            }
+          }
+        }
         const bandLiveResult = checked(rpcRes) as any;
+        if ((input.action === 'move' || input.action === 'section') && bandLiveResult?.session?.id) {
+          const s = bandLiveResult.session;
+          updateLiveSessionState(s.id, (prev) => ({
+            ...prev,
+            songIndex: s.index ?? prev.songIndex,
+            revision: s.revision ?? prev.revision,
+            sectionId: s.sectionId ?? null,
+            sectionLine: s.sectionLine ?? null,
+            sectionCueRevision: s.sectionCueRevision ?? null,
+            lastActivityAt: new Date().toISOString(),
+          }));
+          publishLiveEvent({
+            type: 'session',
+            workspaceId: workspace,
+            sessionId: s.id,
+            revision: s.revision || 1,
+            songIndex: s.index,
+            sectionId: s.sectionId ?? null,
+            sectionLine: s.sectionLine ?? null,
+            timestamp: new Date().toISOString(),
+          });
+        }
         if (input.action === 'start' && bandLiveResult?.session?.id) {
           let existingJoinCode: string | null = getLiveSession(bandLiveResult.session.id)?.joinCode ?? null;
           if (!existingJoinCode) {
@@ -2993,7 +3069,10 @@ function dispatch(request: Request, context: Context) {
         }
         // Archive live-store meta when session is ended
         if (input.action === 'end') {
-          try { archiveLiveSession(input.sessionId); } catch {}
+          try {
+            archiveLiveSession(input.sessionId);
+            await flushLiveStoreWrites();
+          } catch {}
         }
         return reply(bandLiveResult);
       }
