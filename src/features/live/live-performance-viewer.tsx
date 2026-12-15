@@ -325,7 +325,7 @@ export function LivePerformanceViewer({
       if (isGuestSession && guestSessionId) {
         const res = await api<{ session: LiveSession | null; ended?: boolean }>(`live/guest/${guestSessionId}`);
         missedRef.current = 0;
-        if (connStatus !== 'connected') setConnStatus('connected');
+        setConnStatus((prev) => (prev !== 'connected' ? 'connected' : prev));
 
         if (!res?.session || res?.ended) {
           setSession(null);
@@ -339,7 +339,7 @@ export function LivePerformanceViewer({
 
       const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
       missedRef.current = 0;
-      if (connStatus !== 'connected') setConnStatus('connected');
+      setConnStatus((prev) => (prev !== 'connected' ? 'connected' : prev));
 
       if (!res.session) {
         // Session ended server-side
@@ -449,6 +449,12 @@ export function LivePerformanceViewer({
         setConnStatus('reconnecting');
       };
     } else {
+      pollRef.current = setInterval(fetchSession, POLL_INTERVAL_MS);
+    }
+
+    // Always keep lightweight polling active so cross-instance serverless guests/members
+    // stay synced with the host even when SSE hits a different instance or suspends.
+    if (!pollRef.current) {
       pollRef.current = setInterval(fetchSession, POLL_INTERVAL_MS);
     }
 
@@ -749,6 +755,12 @@ export function LivePerformanceViewer({
     prevConcertKeyRef.current = { songId: currentSongId, key: concertKey };
   }, [currentSongId, concertKey, defaultInstrument, capoFret]);
 
+  useEffect(() => {
+    if (!keyChangeCue) return;
+    const timer = window.setTimeout(() => setKeyChangeCue(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [keyChangeCue]);
+
   const handleHostConcertKeyChange = useCallback(async (targetKey: string) => {
     if (!isHost || !session?.id || !chart?.id || !targetKey) return;
     const previousSession = session;
@@ -929,13 +941,37 @@ export function LivePerformanceViewer({
   }
 
   // ── Commands ─────────────────────────────────────────────────────────────
-  async function liveCmd(input: object) {
+  async function liveCmd(input: Record<string, any>) {
     if (isBusy || !session) return;
     setIsBusy(true);
     try {
       const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, input, 'POST');
       if (res?.session) setSession(res.session);
     } catch (err: any) {
+      if (err?.status === 409 && input.action && input.action !== 'start') {
+        try {
+          const fresh = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
+          if (fresh?.session) {
+            setSession(fresh.session);
+            const retryPayload: Record<string, any> = {
+              ...input,
+              sessionId: fresh.session.id,
+              revision: fresh.session.revision,
+            };
+            if (input.action === 'section') {
+              retryPayload.chartRevision = fresh.session.chart?.revision ?? input.chartRevision;
+            }
+            const retried = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, retryPayload, 'POST');
+            if (retried?.session) {
+              setSession(retried.session);
+              return;
+            }
+          } else {
+            setSession(null);
+            return;
+          }
+        } catch {}
+      }
       setNotice(err?.status === 409 ? 'Out of sync – refreshing…' : 'Command failed');
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
@@ -1077,6 +1113,22 @@ export function LivePerformanceViewer({
       );
       if (res?.session) setSession(res.session);
     } catch (err: any) {
+      if (err?.status === 409) {
+        try {
+          const fresh = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
+          if (fresh?.session) {
+            const retried = await api<{ session: LiveSession | null }>(
+              `workspaces/${wsId}/live`,
+              { action: 'move', sessionId: fresh.session.id, index, revision: fresh.session.revision },
+              'POST'
+            );
+            if (retried?.session) {
+              setSession(retried.session);
+              return;
+            }
+          }
+        } catch {}
+      }
       setSession(previousSession);
       setNotice(err?.status === 409 ? 'Out of sync – refreshing…' : 'Command failed');
       setTimeout(() => setNotice(''), 2500);
@@ -1322,8 +1374,10 @@ export function LivePerformanceViewer({
       setHasUnappliedChanges(false);
       clearLiveRecoveryDraft(currentUserId, session.id, pinnedSongId, 'chords');
       setRecoverableDrafts(findRecoverableLiveDrafts(currentUserId, session.id));
-      setNotice('Chart applied to Live Sync');
-      setTimeout(() => setNotice(''), 2000);
+      setActiveEditor(null);
+      setInitialChartDataForEditor(null);
+      setNotice('✓ Changes applied to Live Sync');
+      setTimeout(() => setNotice(''), 3000);
       return true;
     } catch (err: any) {
       if (err?.status === 409) {
@@ -1366,8 +1420,10 @@ export function LivePerformanceViewer({
       setHasUnappliedChanges(false);
       clearLiveRecoveryDraft(currentUserId, session.id, pinnedSongId, 'lyrics');
       setRecoverableDrafts(findRecoverableLiveDrafts(currentUserId, session.id));
-      setNotice('Lyrics applied to Live Sync');
-      setTimeout(() => setNotice(''), 2000);
+      setActiveEditor(null);
+      setInitialChartDataForEditor(null);
+      setNotice('✓ Lyrics applied to Live Sync');
+      setTimeout(() => setNotice(''), 3000);
       return true;
     } catch (err: any) {
       if (err?.status === 409) {
@@ -2770,7 +2826,15 @@ export function LivePerformanceViewer({
 
       {/* ── NOTICE TOAST ────────────────────────────────────────────────── */}
       {notice && (
-        <div role="status" className={styles.screenLockBanner} style={{ background: '#3b1818' }}>
+        <div
+          role="status"
+          className={styles.screenLockBanner}
+          style={
+            notice.includes('applied') || notice.startsWith('✓')
+              ? { background: '#b7ef16', color: '#171717', border: '2px solid #171717', fontWeight: 700, zIndex: 10050 }
+              : { background: '#3b1818', zIndex: 10050 }
+          }
+        >
           <span>{notice}</span>
         </div>
       )}
