@@ -91,6 +91,7 @@ async function fetchSessionFromDbById(sessionId: string): Promise<LiveSessionMet
     sectionLine: data.section_line || null,
     sectionCueRevision: data.section_cue_revision || null,
     hostLastSeenAt: data.host_last_seen_at || now,
+    overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : undefined,
   });
 }
 
@@ -128,6 +129,7 @@ async function fetchSessionFromDbByCode(code: string): Promise<LiveSessionMeta |
     sectionLine: data.section_line || null,
     sectionCueRevision: data.section_cue_revision || null,
     hostLastSeenAt: data.host_last_seen_at || now,
+    overrides: data.overrides && typeof data.overrides === 'object' ? data.overrides : undefined,
   });
 }
 

@@ -159,6 +159,7 @@ function persistSessionToDb(session: LiveSessionMeta): void {
         setlist_name: session.name || 'Live Session',
         revision: session.revision || 1,
         expires_at: session.expiresAt,
+        overrides: session.overrides ?? {},
       };
       if (session.joinCode) {
         updatePayload.join_code = session.joinCode;
@@ -169,7 +170,7 @@ function persistSessionToDb(session: LiveSessionMeta): void {
       }
 
       // Never resurrect an already-deleted/archived session: update only if deleted_at is null
-      const { data: updated, error: updateErr } = await db
+      let { data: updated, error: updateErr } = await db
         .from('live_sessions')
         .update(updatePayload)
         .eq('id', session.sessionId)
@@ -177,6 +178,19 @@ function persistSessionToDb(session: LiveSessionMeta): void {
         .is('deleted_at', null)
         .select('id')
         .maybeSingle();
+
+      if (updateErr && updateErr.message?.includes('overrides')) {
+        const fallbackPayload = { ...updatePayload };
+        delete fallbackPayload.overrides;
+        ({ data: updated, error: updateErr } = await db
+          .from('live_sessions')
+          .update(fallbackPayload)
+          .eq('id', session.sessionId)
+          .eq('workspace_id', session.workspaceId)
+          .is('deleted_at', null)
+          .select('id')
+          .maybeSingle());
+      }
 
       if (updateErr) {
         console.error('[live-store] Failed to update in Postgres:', updateErr.message);
@@ -428,12 +442,11 @@ export function getLiveSessionForWorkspace(workspaceId: string): LiveSessionMeta
 
 export async function hydrateLiveSessionFromDb(workspaceId: string): Promise<LiveSessionMeta | null> {
   const cached = getLiveSessionForWorkspace(workspaceId);
-  if (cached) return cached;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)) {
-    return null;
+    return cached;
   }
   const db = adminClient();
-  if (!db) return null;
+  if (!db) return cached;
   try {
     const { data, error } = await db
       .from('live_sessions')
@@ -441,20 +454,23 @@ export async function hydrateLiveSessionFromDb(workspaceId: string): Promise<Liv
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null)
       .maybeSingle();
-    if (error || !data || data.deleted_at) return null;
+    if (error || !data || data.deleted_at) return cached;
     if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
       return null;
+    }
+    if (cached && cached.sessionId === data.id && (cached.revision || 1) >= (data.revision || 1)) {
+      return cached;
     }
     const now = new Date().toISOString();
     return hydrateLiveSessionCache({
       sessionId: data.id,
       workspaceId: data.workspace_id,
       hostUserId: data.host_id,
-      paused: false,
+      paused: cached?.paused ?? false,
       createdAt: data.created_at || now,
       lastActivityAt: data.updated_at || now,
       expiresAt: data.expires_at || undefined,
-      joinCode: data.join_code || null,
+      joinCode: data.join_code || cached?.joinCode || null,
       name: data.setlist_name,
       songs: Array.isArray(data.songs) ? data.songs : [],
       songIndex: data.song_index || 1,
@@ -464,10 +480,14 @@ export async function hydrateLiveSessionFromDb(workspaceId: string): Promise<Liv
       sectionLine: data.section_line || null,
       sectionCueRevision: data.section_cue_revision || null,
       hostLastSeenAt: data.host_last_seen_at || now,
+      overrides:
+        data.overrides && typeof data.overrides === 'object'
+          ? (data.overrides as Record<string, LiveOverride>)
+          : cached?.overrides,
     });
   } catch (err) {
     console.error('[live-store] Failed to hydrate live session from DB:', err);
-    return null;
+    return cached;
   }
 }
 

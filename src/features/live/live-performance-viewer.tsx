@@ -2111,9 +2111,12 @@ export function LivePerformanceViewer({
                           className={styles.presentMenuSmallBtn}
                           disabled={isBusy}
                           onClick={() => {
+                            const raw = (concertKey || 'C').trim();
+                            const isMinor = /m$/i.test(raw) && !/maj$/i.test(raw);
                             const keys = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-                            const idx = getSemitoneDistance('C', concertKey || 'C');
-                            void handleHostConcertKeyChange(keys[(idx + 11) % 12]);
+                            const idx = getSemitoneDistance('C', raw || 'C');
+                            const nextRoot = keys[(idx + 11) % 12];
+                            void handleHostConcertKeyChange(isMinor ? `${nextRoot}m` : nextRoot);
                           }}
                         >
                           ♭ −1
@@ -2131,9 +2134,12 @@ export function LivePerformanceViewer({
                           className={styles.presentMenuSmallBtn}
                           disabled={isBusy}
                           onClick={() => {
+                            const raw = (concertKey || 'C').trim();
+                            const isMinor = /m$/i.test(raw) && !/maj$/i.test(raw);
                             const keys = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-                            const idx = getSemitoneDistance('C', concertKey || 'C');
-                            void handleHostConcertKeyChange(keys[(idx + 1) % 12]);
+                            const idx = getSemitoneDistance('C', raw || 'C');
+                            const nextRoot = keys[(idx + 1) % 12];
+                            void handleHostConcertKeyChange(isMinor ? `${nextRoot}m` : nextRoot);
                           }}
                         >
                           ♯ +1
@@ -3019,7 +3025,7 @@ export function LivePerformanceViewer({
             hostPlayingSongTitle={session?.chart?.title}
             hasUnappliedLiveChanges={hasUnappliedChanges}
             onApplyToLiveSync={(chartToApply) => {
-              if (hasUnappliedChanges) {
+              if (hasUnappliedChanges && pinnedSongId && session?.chart?.id && pinnedSongId !== session.chart.id) {
                 setPendingApplyTarget({ type: 'chart', chart: chartToApply });
                 return false;
               }

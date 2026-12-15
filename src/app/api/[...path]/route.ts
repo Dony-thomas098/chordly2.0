@@ -2065,6 +2065,7 @@ function dispatch(request: Request, context: Context) {
                   timestamp: new Date().toISOString(),
                 });
               }
+              await flushLiveStoreWrites();
               return reply({ session: buildDemoSnapshot(updated), override: newOverride });
             }
 
@@ -2132,6 +2133,7 @@ function dispatch(request: Request, context: Context) {
                   timestamp: new Date().toISOString(),
                 });
               }
+              await flushLiveStoreWrites();
               return reply({ session: buildDemoSnapshot(updated), override: newOverride });
             }
 
