@@ -2887,20 +2887,27 @@ function dispatch(request: Request, context: Context) {
         }
         let reusedExistingOnStart = false;
         let rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: liveInput });
-        if (rpcRes.error?.code === 'PT409') {
+        if (rpcRes.error?.code === 'PT409' || rpcRes.error?.message?.includes('PT409')) {
           if (liveInput.action === 'start') {
             const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
             const freshSession = (readRes.data as any)?.session;
-            if (freshSession?.id && freshSession.host && (!liveInput.setlistId || freshSession.setlistId === liveInput.setlistId)) {
-              reusedExistingOnStart = true;
-              rpcRes = { data: readRes.data, error: null } as any;
+            if (freshSession?.id && freshSession.host) {
+              if (!liveInput.setlistId || freshSession.setlistId === liveInput.setlistId) {
+                reusedExistingOnStart = true;
+                rpcRes = { data: readRes.data, error: null } as any;
+              } else {
+                // Host explicitly started a new setlist while an older session was still open
+                await client.rpc('band_live', { workspace, action: 'end', input: { action: 'end', sessionId: freshSession.id } });
+                rpcRes = await client.rpc('band_live', { workspace, action: 'start', input: liveInput });
+              }
             }
           } else if (liveInput.action === 'move' || liveInput.action === 'section') {
             const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
             const freshSession = (readRes.data as any)?.session;
-            if (freshSession?.id && freshSession.id === (liveInput as any).sessionId) {
+            if (freshSession?.id && (freshSession.id === (liveInput as any).sessionId || freshSession.host)) {
               const retriedInput: Record<string, unknown> = {
                 ...liveInput,
+                sessionId: freshSession.id,
                 revision: freshSession.revision,
               };
               if (liveInput.action === 'section' && freshSession.chart?.revision) {
