@@ -492,27 +492,87 @@ export function ParchmentSheet({
         {(() => {
           let chartRepeatIdx = -1;
           return chart.sections.map((section, sIdx) => {
-          // Track repeat status and distinct repeat block index across lines in this section:
+          // Track repeat status and distinct repeat block index across lines and bars in this section:
           let inSectionRepeat = false;
-          const repeatLineMap = new Map<string, { isStart: boolean; isEnd: boolean; isRepeat: boolean; repeatIdx: number }>();
+          type BarRepeatMeta = {
+            barTheme: (typeof REPEAT_HIGHLIGHT_PALETTE)[number] | null;
+            sepTheme: (typeof REPEAT_HIGHLIGHT_PALETTE)[number] | null;
+            isBlockStartSep: boolean;
+            isBlockEndSep: boolean;
+            isFirstBarInLineRepeat: boolean;
+            isLastBarInLineRepeat: boolean;
+          };
+          const repeatLineMap = new Map<
+            string,
+            {
+              isStart: boolean;
+              isEnd: boolean;
+              startTheme: (typeof REPEAT_HIGHLIGHT_PALETTE)[number] | null;
+              bars: BarRepeatMeta[];
+            }
+          >();
           section.lines.forEach((l) => {
             const isStart = l.startSeparator === '||:' || l.startSeparator === '|:';
             if (isStart) {
               inSectionRepeat = true;
               chartRepeatIdx += 1;
             }
-            const isEnd = l.bars.some((b) => b.separator === ':||' || b.separator === ':||:');
-            const isRepeat = inSectionRepeat || isStart || isEnd;
-            if (isRepeat && chartRepeatIdx < 0) {
-              chartRepeatIdx = 0;
-            }
+            const getTheme = (idx: number) =>
+              highlightRepeats && !isCleanPrint && idx >= 0
+                ? REPEAT_HIGHLIGHT_PALETTE[idx % REPEAT_HIGHLIGHT_PALETTE.length]
+                : null;
+            const startTheme = inSectionRepeat ? getTheme(chartRepeatIdx < 0 ? 0 : chartRepeatIdx) : null;
+            let hasAnyEnd = false;
+            const barMetas: BarRepeatMeta[] = l.bars.map((b, bIdx) => {
+              const isLastBarInLine = bIdx === l.bars.length - 1;
+              const isMiddleSeparator = (bIdx + 1) % 4 === 0;
+              let sep = b.separator;
+              if (isLastBarInLine) {
+                if (!sep || sep === '|') sep = '||';
+              } else if (isMiddleSeparator) {
+                if (!sep || sep === '|') sep = '||';
+              } else if (!sep) {
+                sep = '|';
+              }
+
+              const barInRepeat = inSectionRepeat;
+              const barTheme = barInRepeat ? getTheme(chartRepeatIdx < 0 ? 0 : chartRepeatIdx) : null;
+              const closesRepeat = sep === ':||' || sep === ':||:';
+              const opensRepeat = sep === '||:' || sep === '|:' || sep === ':||:';
+              if (closesRepeat) {
+                hasAnyEnd = true;
+              }
+              const sepInRepeat = barInRepeat || opensRepeat;
+              const isFirstBarInLineRepeat = barInRepeat && bIdx === 0 && !isStart;
+              if (closesRepeat) {
+                inSectionRepeat = false;
+              }
+              if (opensRepeat) {
+                inSectionRepeat = true;
+                chartRepeatIdx += 1;
+              }
+              const sepTheme = sepInRepeat
+                ? getTheme(
+                    opensRepeat && !barInRepeat
+                      ? chartRepeatIdx
+                      : (chartRepeatIdx < 0 ? 0 : chartRepeatIdx)
+                  )
+                : null;
+              return {
+                barTheme,
+                sepTheme,
+                isBlockStartSep: opensRepeat,
+                isBlockEndSep: closesRepeat,
+                isFirstBarInLineRepeat,
+                isLastBarInLineRepeat: isLastBarInLine && barInRepeat && !closesRepeat,
+              };
+            });
             repeatLineMap.set(l.id, {
               isStart,
-              isEnd,
-              isRepeat,
-              repeatIdx: isRepeat ? chartRepeatIdx : -1,
+              isEnd: hasAnyEnd,
+              startTheme,
+              bars: barMetas,
             });
-            if (isEnd) inSectionRepeat = false;
           });
 
           const isActiveSec = Boolean(activeSectionId && activeSectionId === section.id);
@@ -525,13 +585,10 @@ export function ParchmentSheet({
             >
               {section.lines.map((line, lIdx) => {
                 const isFirstLine = lIdx === 0;
-                const rInfo = repeatLineMap.get(line.id) || { isStart: false, isEnd: false, isRepeat: false, repeatIdx: -1 };
+                const rInfo = repeatLineMap.get(line.id) || { isStart: false, isEnd: false, startTheme: null, bars: [] };
                 const isRepeatStart = rInfo.isStart;
                 const isRepeatEnd = rInfo.isEnd;
-                const isRepeatLine = rInfo.isRepeat;
-                const repeatTheme = highlightRepeats && isRepeatLine && !isCleanPrint && rInfo.repeatIdx >= 0
-                  ? REPEAT_HIGHLIGHT_PALETTE[rInfo.repeatIdx % REPEAT_HIGHLIGHT_PALETTE.length]
-                  : null;
+                const repeatTheme = rInfo.startTheme;
                 const repeatTopRadius = isRepeatStart ? '8px' : '0px';
                 const repeatBottomRadius = isRepeatEnd ? '8px' : '0px';
 
@@ -824,14 +881,6 @@ export function ParchmentSheet({
                               maxWidth: `${Math.min(100, (line.bars.length / maxBarsAcrossChart) * 100)}%`,
                               minWidth: 0,
                               boxSizing: 'border-box',
-                              ...(repeatTheme ? {
-                                background: repeatTheme.bg,
-                                paddingTop: '2px',
-                                paddingBottom: '2px',
-                                paddingRight: '6px',
-                                borderTopRightRadius: repeatTopRadius,
-                                borderBottomRightRadius: repeatBottomRadius,
-                              } : {}),
                             }}
                           >
                             {line.bars.map((bar, bIdx) => {
@@ -872,6 +921,10 @@ export function ParchmentSheet({
                                 ? 1.4
                                 : 1;
 
+                              const barMeta = rInfo.bars[bIdx];
+                              const barBg = barMeta?.barTheme?.bg;
+                              const sepBg = barMeta?.sepTheme?.bg;
+
                               return (
                                 <React.Fragment key={bar.id}>
                                   <div
@@ -890,6 +943,13 @@ export function ParchmentSheet({
                                       width: '100%',
                                       minWidth: 0,
                                       boxSizing: 'border-box',
+                                      ...(barBg ? {
+                                        background: barBg,
+                                        paddingTop: '2px',
+                                        paddingBottom: '2px',
+                                        borderTopLeftRadius: barMeta.isFirstBarInLineRepeat ? '8px' : undefined,
+                                        borderBottomLeftRadius: barMeta.isFirstBarInLineRepeat ? '8px' : undefined,
+                                      } : {}),
                                     }}
                                     onClick={() => {
                                       if (isEditing && onSelectBar) {
@@ -948,6 +1008,17 @@ export function ParchmentSheet({
                                     className={`${styles.barSeparatorSymbol} ${
                                       sep === ':||' || sep === '||:' || sep === ':||:' || sep === '|:' ? styles.repeatBarSeparator : ''
                                     } ${isEditing ? styles.clickableSeparator : ''}`}
+                                    style={sepBg ? {
+                                      background: sepBg,
+                                      paddingTop: '2px',
+                                      paddingBottom: '2px',
+                                      borderTopLeftRadius: barMeta?.isBlockStartSep ? '8px' : undefined,
+                                      borderBottomLeftRadius: barMeta?.isBlockStartSep ? '8px' : undefined,
+                                      borderTopRightRadius: barMeta?.isBlockEndSep ? '8px' : undefined,
+                                      borderBottomRightRadius: barMeta?.isBlockEndSep ? '8px' : undefined,
+                                      paddingRight: barMeta?.isBlockEndSep ? '6px' : undefined,
+                                      paddingLeft: barMeta?.isBlockStartSep ? '6px' : undefined,
+                                    } : undefined}
                                     onClick={() => {
                                       if (isEditing && onCycleBarSeparator) {
                                         onCycleBarSeparator(section.id, line.id, bar.id);

@@ -285,8 +285,24 @@ export function ManageBandModal({
     setMemberActionError('');
     const previousMember = targetMember;
     const isViewer = newRole === 'viewer';
-    const updatedChordsAdmin = isViewer ? false : Boolean(targetMember.chords_admin);
-    const updatedLyricsAdmin = isViewer ? false : Boolean(targetMember.lyrics_admin);
+    const isPromotingAdmin = newRole === 'admin';
+    const isSinger = targetMember.musical_role === 'singer';
+    const updatedChordsAccess = isPromotingAdmin && !isSinger
+      ? true
+      : Boolean(targetMember.chords_access);
+    const updatedLyricsAccess = isPromotingAdmin && isSinger
+      ? true
+      : Boolean(targetMember.lyrics_access);
+    const updatedChordsAdmin = isViewer
+      ? false
+      : isPromotingAdmin && !isSinger
+      ? true
+      : Boolean(targetMember.chords_admin);
+    const updatedLyricsAdmin = isViewer
+      ? false
+      : isPromotingAdmin && isSinger
+      ? true
+      : Boolean(targetMember.lyrics_admin);
 
     setMembers((prev) =>
       prev.map((m) =>
@@ -294,6 +310,8 @@ export function ManageBandModal({
           ? {
               ...m,
               role: newRole,
+              chords_access: updatedChordsAccess,
+              lyrics_access: updatedLyricsAccess,
               chords_admin: updatedChordsAdmin,
               lyrics_admin: updatedLyricsAdmin,
             }
@@ -304,6 +322,8 @@ export function ManageBandModal({
       onWorkspaceUpdated({
         ...workspace,
         member_role: newRole,
+        chords_access: updatedChordsAccess,
+        lyrics_access: updatedLyricsAccess,
         chords_admin: updatedChordsAdmin,
         lyrics_admin: updatedLyricsAdmin,
       });
@@ -317,6 +337,8 @@ export function ManageBandModal({
         role: newRole,
         musicalRole: targetMember.musical_role,
         instrument: targetMember.musical_role === 'singer' ? null : cleanInstrument,
+        chords_access: updatedChordsAccess,
+        lyrics_access: updatedLyricsAccess,
         chords_admin: updatedChordsAdmin,
         lyrics_admin: updatedLyricsAdmin,
       }, 'PATCH');
@@ -328,6 +350,8 @@ export function ManageBandModal({
         onWorkspaceUpdated({
           ...workspace,
           member_role: previousMember.role,
+          chords_access: previousMember.chords_access,
+          lyrics_access: previousMember.lyrics_access,
           chords_admin: previousMember.chords_admin,
           lyrics_admin: previousMember.lyrics_admin,
         });
@@ -1041,8 +1065,59 @@ export function ManageBandModal({
                             flexWrap: 'wrap',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.75rem', color: 'var(--nb-ink)', fontWeight: 600 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', fontSize: '0.75rem', color: 'var(--nb-ink)', fontWeight: 600, flexWrap: 'wrap' }}>
                             <span>Area Grants:</span>
+                            {memberIsOwner && (
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '999px',
+                                  background: 'rgba(183, 239, 22, 0.22)',
+                                  color: 'var(--nb-accent-text)',
+                                  border: '1px solid rgba(183, 239, 22, 0.45)',
+                                }}
+                              >
+                                👑 Super Admin (Chords & Lyrics)
+                              </span>
+                            )}
+                            {!memberIsOwner && member.role === 'admin' && isOwner && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleToggleAreaPermission(
+                                    member,
+                                    member.musical_role === 'singer' ? 'chords_admin' : 'lyrics_admin',
+                                    member.musical_role === 'singer' ? !member.chords_admin : !member.lyrics_admin
+                                  )
+                                }
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 700,
+                                  padding: '2px 8px',
+                                  borderRadius: '6px',
+                                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                                  background:
+                                    (member.musical_role === 'singer' ? member.chords_admin : member.lyrics_admin)
+                                      ? 'var(--nb-lime)'
+                                      : 'rgba(245, 158, 11, 0.12)',
+                                  color:
+                                    (member.musical_role === 'singer' ? member.chords_admin : member.lyrics_admin)
+                                      ? 'var(--nb-on-accent)'
+                                      : 'var(--nb-accent-text)',
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {member.musical_role === 'singer'
+                                  ? member.chords_admin
+                                    ? '✓ Chords Section Enabled'
+                                    : '+ Add Chords Section'
+                                  : member.lyrics_admin
+                                  ? '✓ Lyrics Section Enabled'
+                                  : '+ Add Lyrics Section'}
+                              </button>
+                            )}
                           </div>
 
                           <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
