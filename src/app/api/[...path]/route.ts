@@ -2883,7 +2883,25 @@ function dispatch(request: Request, context: Context) {
           if (!startSetlistId) throw new ApiError(400, 'setlist_required');
           liveInput = { action: 'start', setlistId: startSetlistId } as any;
         }
-        const bandLiveResult = checked(await client.rpc('band_live', { workspace, action: liveInput.action, input: liveInput })) as any;
+        let rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: liveInput });
+        if (
+          rpcRes.error?.code === 'PT409' &&
+          (liveInput.action === 'move' || liveInput.action === 'section')
+        ) {
+          const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
+          const freshSession = (readRes.data as any)?.session;
+          if (freshSession?.id && freshSession.id === (liveInput as any).sessionId) {
+            const retriedInput: Record<string, unknown> = {
+              ...liveInput,
+              revision: freshSession.revision,
+            };
+            if (liveInput.action === 'section' && freshSession.chart?.revision) {
+              retriedInput.chartRevision = freshSession.chart.revision;
+            }
+            rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: retriedInput });
+          }
+        }
+        const bandLiveResult = checked(rpcRes) as any;
         if (input.action === 'start' && bandLiveResult?.session?.id) {
           const joinCode = generateUniqueJoinCode();
           const now = new Date().toISOString();

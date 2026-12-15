@@ -1068,7 +1068,8 @@ export function LivePerformanceViewer({
 
   // ── Prev / Next song (host only) ─────────────────────────────────────────
   async function goToSong(index: number) {
-    if (!session?.host || !session) return;
+    if (!session?.host || !session || isBusy) return;
+    setIsBusy(true);
     const previousSession = session;
     const targetChartId = session.queuedChartIds?.[index - 1];
     const matchedSong = targetChartId ? allSongs.find((s) => s.id === targetChartId) : undefined;
@@ -1105,6 +1106,7 @@ export function LivePerformanceViewer({
       };
     });
 
+    let latestFresh: LiveSession | null = null;
     try {
       const res = await api<{ session: LiveSession | null }>(
         `workspaces/${wsId}/live`,
@@ -1117,6 +1119,7 @@ export function LivePerformanceViewer({
         try {
           const fresh = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
           if (fresh?.session) {
+            latestFresh = fresh.session;
             const retried = await api<{ session: LiveSession | null }>(
               `workspaces/${wsId}/live`,
               { action: 'move', sessionId: fresh.session.id, index, revision: fresh.session.revision },
@@ -1129,10 +1132,12 @@ export function LivePerformanceViewer({
           }
         } catch {}
       }
-      setSession(previousSession);
+      setSession(latestFresh ?? previousSession);
       setNotice(err?.status === 409 ? 'Out of sync – refreshing…' : 'Command failed');
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
+    } finally {
+      setIsBusy(false);
     }
   }
 
