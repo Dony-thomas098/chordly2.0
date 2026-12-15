@@ -1459,7 +1459,13 @@ function dispatch(request: Request, context: Context) {
           const memberRecord = members.find((m) => m.userId === actorId || (authUser.email && m.email === authUser.email));
           const canManageChords = canManageAreaRule(ctx.membership, 'chords');
           const canManageLyrics = canManageAreaRule(ctx.membership, 'lyrics');
-          const canLeadLive = ctx.membership.role === 'owner' || canManageChords || canManageLyrics;
+          const canLeadLive =
+            ctx.membership.role === 'owner' ||
+            ctx.membership.role === 'admin' ||
+            isChordsAdminRule(ctx.membership) ||
+            isLyricsAdminRule(ctx.membership) ||
+            canManageChords ||
+            canManageLyrics;
 
           const buildDemoSnapshot = (
             meta: ReturnType<typeof getLiveSessionForWorkspace>,
@@ -2231,6 +2237,9 @@ function dispatch(request: Request, context: Context) {
       }
     }
     if (workspace && resource === 'lyric-setlists' && (path.length === 3 || path.length === 4)) {
+      if (mockUser && !subject && method === 'GET') {
+        return reply([]);
+      }
       const memberRes = await client.from('workspace_members').select('role,musical_role,lyrics_access,lyrics_admin')
         .eq('workspace_id', workspace).eq('user_id', user.id).maybeSingle();
       const member = memberRes.data;
@@ -2530,7 +2539,22 @@ function dispatch(request: Request, context: Context) {
       if (!session || session.id !== input.sessionId || !session.host) throw new ApiError(403, 'forbidden');
       let existing = getLiveSession(input.sessionId);
       if (!existing) {
-        const joinCode = generateUniqueJoinCode();
+        let existingJoinCode: string | null = null;
+        let existingSongs: string[] = Array.isArray(session.queuedChartIds) ? session.queuedChartIds : [];
+        const dbAdmin = adminClient();
+        if (dbAdmin) {
+          const { data: dbRow } = await dbAdmin
+            .from('live_sessions')
+            .select('join_code, songs')
+            .eq('id', input.sessionId)
+            .is('deleted_at', null)
+            .maybeSingle();
+          if (dbRow?.join_code) existingJoinCode = dbRow.join_code;
+          if (existingSongs.length === 0 && Array.isArray(dbRow?.songs)) {
+            existingSongs = dbRow.songs;
+          }
+        }
+        const joinCode = existingJoinCode || generateUniqueJoinCode();
         existing = upsertLiveSession({
           sessionId: input.sessionId,
           workspaceId: workspace,
@@ -2540,7 +2564,7 @@ function dispatch(request: Request, context: Context) {
           lastActivityAt: new Date().toISOString(),
           joinCode,
           name: session.name,
-          songs: Array.isArray(session.queuedChartIds) ? session.queuedChartIds : [],
+          songs: existingSongs,
           songIndex: session.index || 1,
           revision: session.revision || 1,
         });
@@ -2905,6 +2929,9 @@ function dispatch(request: Request, context: Context) {
         .eq('workspace_id', workspace).in('chart_id', chartIds)) : []);
     }
     if (workspace && resource === 'setlists' && (path.length === 3 || path.length === 4)) {
+      if (mockUser && !subject && method === 'GET') {
+        return reply([]);
+      }
       const memberRes = await client.from('workspace_members').select('role,musical_role,chords_access,chords_admin')
         .eq('workspace_id', workspace).eq('user_id', user.id).maybeSingle();
       const member = memberRes.data;
@@ -2913,7 +2940,11 @@ function dispatch(request: Request, context: Context) {
 
       const target = subject ? uuid.parse(subject) : null;
       if (!target && method === 'GET') {
-        checked(await client.from('workspaces').select('id').eq('id', workspace).maybeSingle());
+        const wsCheck = await client.from('workspaces').select('id').eq('id', workspace).maybeSingle();
+        if (!wsCheck.data) {
+          if (getServerWorkspace(workspace)) return reply([]);
+          checked(wsCheck);
+        }
         const rows = checked(await client.from('setlists')
           .select('id,name,revision,setlist_items(chart_id,position)').eq('workspace_id', workspace).order('name'));
         return reply(rows.map(({ setlist_items, ...row }) => ({

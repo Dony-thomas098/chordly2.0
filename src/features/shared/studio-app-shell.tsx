@@ -37,9 +37,7 @@ function StudioViewComposer() {
         mockAuthEnabled={s.mockAuthEnabled}
         onSuccess={async () => {
           const { account: loadedAcc, mockAuthEnabled: allowMock } = await loadAccount();
-          s.setMockAuthEnabled(allowMock);
-          s.setSessionVerified(Boolean(loadedAcc));
-          s.setAccount(loadedAcc);
+          s.completeSignIn(loadedAcc, allowMock);
         }}
         initialFailure={s.failure}
         initialNotice={s.pendingLiveCode ? 'Sign in to join Live Sync.' : s.notice}
@@ -277,6 +275,7 @@ function StudioViewComposer() {
           onSaveSetlist={s.handleSaveQuickSetAsSetlist}
           onEnterPerformance={(session) => {
             s.setLiveViewerSession(session);
+            if ((session as any)?.isGuest) s.setRejoinGuestSession(session);
             s.setLiveViewerOpen(true);
             s.setShowLiveManager(false);
           }}

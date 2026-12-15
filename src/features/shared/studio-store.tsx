@@ -2591,13 +2591,197 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
+  const hydrateAccountSession = useCallback((
+    rawAcc: Account | null,
+    allowMock: boolean,
+    isActive: () => boolean = () => true,
+    preferredMode?: 'chords' | 'lyrics'
+  ) => {
+    setMockAuthEnabled(allowMock);
+    if (!rawAcc) {
+      try {
+        localStorage.removeItem('chordly_cached_session');
+        localStorage.removeItem('chordly_returning_user');
+      } catch {}
+      setSessionVerified(false);
+      setAccount(null);
+      return;
+    }
+
+    const filteredWorkspaces = (rawAcc.workspaces || []).filter((w) => !isTestWorkspace(w.name, w.id));
+    const currentAcc: Account = {
+      ...rawAcc,
+      workspaces: filteredWorkspaces.length ? filteredWorkspaces : DEMO_ACCOUNT.workspaces,
+    };
+    setSessionVerified(true);
+    setAccount(currentAcc);
+    if (currentAcc.userId) {
+      try {
+        localStorage.setItem('chordly_returning_user', '1');
+      } catch {}
+      void hydrateAndMigrateUserCache(currentAcc.userId);
+    }
+
+    const personalWs = currentAcc.workspaces.find((w) => w.kind === 'personal') || currentAcc.workspaces[0];
+    const migrationRes = migrateLegacyStorageIfNeeded(currentAcc, personalWs.id);
+    if (migrationRes.skippedAmbiguousCount > 0) {
+      const summary = inspectLegacyOwnerlessData();
+      if (summary.hasAmbiguousData) {
+        setPendingLegacyImport({
+          songsCount: summary.songsCount,
+          foldersCount: summary.foldersCount,
+          setlistsCount: summary.setlistsCount,
+        });
+      }
+    }
+
+    const savedWsId = getLastWorkspaceId(currentAcc);
+    const resolvedWs = (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) || personalWs;
+    const modeToUse = preferredMode ?? libraryMode;
+
+    setActiveWorkspace(resolvedWs);
+    const landing = resolveLandingArea(resolvedWs, modeToUse);
+    setLibraryMode(landing.area);
+    try {
+      localStorage.setItem(
+        'chordly_cached_session',
+        JSON.stringify({ account: currentAcc, workspaceId: resolvedWs.id })
+      );
+    } catch {}
+
+    setSongs(loadWorkspaceSongs(currentAcc, resolvedWs, landing.area));
+    setFolders(loadWorkspaceFolders(currentAcc, resolvedWs, landing.area));
+    setSetlists(loadWorkspaceSetlists(currentAcc, resolvedWs, landing.area));
+    setRecentlyOpenedChords(loadWorkspaceRecentlyOpened(currentAcc, resolvedWs, 'chords'));
+    setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(currentAcc, resolvedWs, 'lyrics'));
+    syncSetlistsFromServer(currentAcc, resolvedWs, landing.area, isActive);
+
+    if (landing.area === 'lyrics') {
+      api<{ folders?: LibraryFolder[]; charts?: LibrarySong[] }>(`workspaces/${resolvedWs.id}/lyrics`)
+        .then((res) => {
+          if (isActive() && res) {
+            const serverFolders: LibraryFolder[] = (Array.isArray(res.folders) ? res.folders : []).map((f) => ({ ...f, mode: f.mode || 'lyrics' }));
+            const serverSongs: LibrarySong[] = (Array.isArray(res.charts) ? res.charts : (Array.isArray((res as any).sheets) ? (res as any).sheets : [])).map((s: LibrarySong) => ({ ...s, mode: 'lyrics' as const }));
+            const deletedFolderIds = loadDeletedFolderIds(currentAcc, resolvedWs.id, 'lyrics');
+            const cleanFolders = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
+
+            setFolders((prev) => {
+              const sMap = new Map(cleanFolders.map((f) => [f.id, f]));
+              const merged = [...cleanFolders];
+              for (const p of prev) {
+                if (!sMap.has(p.id)) merged.push(p);
+              }
+              saveWorkspaceFolders(currentAcc, resolvedWs.id, merged, 'lyrics');
+              return merged;
+            });
+
+            setSongs((prev) => {
+              const sMap = new Map(serverSongs.map((s) => [s.id, s]));
+              const prevMap = new Map(prev.map((p) => [p.id, p]));
+              const merged: LibrarySong[] = [];
+              for (const serverSong of serverSongs) {
+                const localSong = prevMap.get(serverSong.id);
+                if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
+                  merged.push(localSong);
+                } else {
+                  merged.push({
+                    ...serverSong,
+                    key: serverSong.key || (serverSong as any).musical_key || serverSong.content?.key || localSong?.key,
+                    bpm: serverSong.bpm || serverSong.content?.bpm || localSong?.bpm,
+                    content: serverSong.content || localSong?.content,
+                  });
+                }
+              }
+              for (const p of prev) {
+                if (!sMap.has(p.id)) merged.push(p);
+              }
+              saveWorkspaceSongs(currentAcc, resolvedWs.id, merged, 'lyrics');
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+    } else {
+      api<LibraryFolder[]>(`workspaces/${resolvedWs.id}/folders`)
+        .then((serverFolders) => {
+          if (isActive() && Array.isArray(serverFolders)) {
+            const deletedFolderIds = loadDeletedFolderIds(currentAcc, resolvedWs.id, 'chords');
+            const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
+            setFolders((prev) => {
+              const prevMap = new Map(prev.map((p) => [p.id, p]));
+              const sMap = new Map(clean.map((f) => [f.id, f]));
+              const merged = clean.map((f) => {
+                const local = prevMap.get(f.id);
+                if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
+                  return { ...f, themeId: local.themeId };
+                }
+                return f;
+              });
+              for (const p of prev) {
+                if (!sMap.has(p.id)) merged.push(p);
+              }
+              saveWorkspaceFolders(currentAcc, resolvedWs.id, merged, 'chords');
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+
+      api<LibrarySong[]>(`workspaces/${resolvedWs.id}/charts`)
+        .then((serverCharts) => {
+          if (isActive() && Array.isArray(serverCharts)) {
+            setSongs((prev) => {
+              const sMap = new Map(serverCharts.map((s) => [s.id, s]));
+              const prevMap = new Map(prev.map((p) => [p.id, p]));
+              const merged: LibrarySong[] = [];
+              for (const serverSong of serverCharts) {
+                const localSong = prevMap.get(serverSong.id);
+                if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
+                  merged.push(localSong);
+                } else {
+                  merged.push({
+                    ...serverSong,
+                    key: serverSong.key || (serverSong as any).musical_key || serverSong.content?.key || localSong?.key,
+                    bpm: serverSong.bpm || serverSong.content?.bpm || localSong?.bpm,
+                    content: serverSong.content || localSong?.content,
+                  });
+                }
+              }
+              for (const p of prev) {
+                if (!sMap.has(p.id)) merged.push(p);
+              }
+              saveWorkspaceSongs(currentAcc, resolvedWs.id, merged, 'chords');
+              return merged;
+            });
+          }
+        })
+        .catch(() => {});
+    }
+  }, [libraryMode, syncSetlistsFromServer]);
+
+  const resetSignedOutState = useCallback(() => {
+    setSessionVerified(false);
+    setAccount(null);
+    setActiveWorkspace(DEMO_ACCOUNT.workspaces[0]);
+    setSongs([]);
+    setFolders([]);
+    setSetlists([]);
+    setRecentlyOpenedChords([]);
+    setRecentlyOpenedLyrics([]);
+    setLiveViewerOpen(false);
+    setLiveViewerSession(null);
+    setRejoinGuestSession(null);
+    setShowLiveManager(false);
+    setShowJoinLiveModal(false);
+    setCurrentScreen('home');
+  }, []);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleRemoteSignOut = (targetUserId?: string | null) => {
       if (targetUserId && account?.userId && targetUserId !== account.userId) return;
       void clearUserCaches(account?.userId).finally(() => {
-        setSessionVerified(false);
-        setAccount(null);
+        resetSignedOutState();
       });
     };
 
@@ -2639,8 +2823,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const result = await performConfirmedSignOut({
       userId: account?.userId,
       onConfirmed: () => {
-        setSessionVerified(false);
-        setAccount(null);
+        resetSignedOutState();
       },
     });
     setIsSigningOut(false);
@@ -2726,9 +2909,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         void loadAccount().then(({ account: loadedAcc, mockAuthEnabled: allowMock }) => {
-          setMockAuthEnabled(allowMock);
-          setSessionVerified(Boolean(loadedAcc));
-          setAccount(loadedAcc);
+          hydrateAccountSession(loadedAcc, allowMock);
         });
       }
     };
@@ -2890,6 +3071,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     settingsCategory,
     setSettingsCategory,
     handleSignOut,
+    completeSignIn: hydrateAccountSession,
     isSigningOut,
     signOutError,
     clearSignOutError: () => setSignOutError(null),

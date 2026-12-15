@@ -84,11 +84,12 @@ export function LiveSessionManager({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Mode Selection: 'setlist' (from saved setlist) vs 'quick' (outside setlist / pick songs)
-  const [modeTab, setModeTab] = useState<'setlist' | 'quick'>(() => {
+  // Mode Selection: 'setlist' (from saved setlist) vs 'quick' (outside setlist / pick songs) vs 'join' (join with code)
+  const [modeTab, setModeTab] = useState<'setlist' | 'quick' | 'join'>(() => {
     if (initialQueuedSongIds && initialQueuedSongIds.length > 0) return 'quick';
     return 'setlist';
   });
+  const [joinCodeInput, setJoinCodeInput] = useState('');
 
   // Setlist mode filters
   const [setlistFilter, setSetlistFilter] = useState<'all' | 'chords' | 'lyrics'>('all');
@@ -545,6 +546,35 @@ export function LiveSessionManager({
     }
   }
 
+  async function joinWithCode(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    const trimmed = joinCodeInput.trim();
+    if (!trimmed) {
+      setError('Enter a Live Sync session code.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api<{ session: LiveSession }>('live/join', { code: trimmed }, 'POST');
+      if (res?.session) {
+        onEnterPerformance(res.session);
+      } else {
+        setError('This Live Sync has ended. Ask the host for a new code.');
+      }
+    } catch (err: any) {
+      if (err?.status === 410 || err?.status === 404 || err?.code === 'live_session_ended') {
+        setError('This Live Sync has ended. Ask the host for a new code.');
+      } else if (err?.status === 400) {
+        setError('Enter a valid Live Sync session code.');
+      } else {
+        setError('Could not join Live Sync. Please try again.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function takeOver() {
     if (!session) return;
     setBusy(true);
@@ -627,7 +657,29 @@ export function LiveSessionManager({
                   transition: 'all 0.15s ease',
                 }}
               >
-                <span>⚡</span> Quick Set (Outside Setlist)
+                <span>⚡</span> Quick Set
+              </button>
+              <button
+                type="button"
+                onClick={() => { setError(''); setModeTab('join'); }}
+                style={{
+                  flex: 1,
+                  padding: '0.5rem 0.6rem',
+                  fontSize: '0.84rem',
+                  fontWeight: 600,
+                  borderRadius: '0.45rem',
+                  border: 'var(--nb-control-border)',
+                  background: modeTab === 'join' ? 'var(--nb-lime)' : 'var(--nb-surface)',
+                  color: modeTab === 'join' ? 'var(--nb-on-accent)' : 'var(--nb-ink)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.35rem',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                <span>🔗</span> Join with Code
               </button>
             </div>
 
@@ -1073,13 +1125,107 @@ export function LiveSessionManager({
                 )}
               </div>
             )}
+
+            {/* TAB 3: JOIN WITH CODE */}
+            {modeTab === 'join' && (
+              <form onSubmit={joinWithCode}>
+                <p style={{ margin: '0 0 0.85rem', color: 'var(--nb-muted)', fontSize: '0.82rem', lineHeight: 1.45 }}>
+                  Enter the Live Sync code shared by the host to follow along on your device.
+                </p>
+                <label style={{ display: 'block', marginBottom: '0.75rem' }}>
+                  <span style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: 'var(--nb-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: '0.35rem' }}>
+                    Session Code
+                  </span>
+                  <input
+                    type="text"
+                    value={joinCodeInput}
+                    onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                    placeholder="e.g. D9CL3DP7"
+                    maxLength={16}
+                    style={{
+                      width: '100%',
+                      padding: '0.65rem 0.75rem',
+                      background: 'var(--nb-surface)',
+                      border: 'var(--nb-border)',
+                      borderRadius: 'var(--nb-control-radius)',
+                      color: 'var(--nb-ink)',
+                      fontSize: '1.05rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.12em',
+                      textAlign: 'center',
+                      textTransform: 'uppercase',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                </label>
+                {error && <p style={{ margin: '0 0 0.75rem', color: 'var(--nb-danger-text)', fontSize: '0.82rem' }}>{error}</p>}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  style={{
+                    width: '100%',
+                    padding: '0.7rem',
+                    background: 'var(--nb-lime)',
+                    color: 'var(--nb-on-accent)',
+                    border: '2px solid var(--nb-line)',
+                    borderRadius: 'var(--nb-control-radius)',
+                    fontSize: '0.92rem',
+                    fontWeight: 700,
+                    cursor: busy ? 'wait' : 'pointer',
+                  }}
+                >
+                  {busy ? 'Joining…' : 'Join Live Sync'}
+                </button>
+              </form>
+            )}
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '1rem 0', color: 'var(--nb-muted)' }}>
-            <p style={{ fontSize: '0.9rem' }}>No active Live Sync session for this band.</p>
-            <p style={{ fontSize: '0.82rem', marginTop: '0.5rem' }}>
-              Ask an owner, admin, or musician to start a session.
+          <div style={{ padding: '0.5rem 0', color: 'var(--nb-muted)' }}>
+            <p style={{ fontSize: '0.9rem', textAlign: 'center', margin: '0 0 0.75rem' }}>
+              No active Live Sync session for this band. Join with a code below:
             </p>
+            <form onSubmit={joinWithCode}>
+              <input
+                type="text"
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                placeholder="Enter session code (e.g. D9CL3DP7)"
+                maxLength={16}
+                style={{
+                  width: '100%',
+                  padding: '0.6rem 0.75rem',
+                  background: 'var(--nb-surface)',
+                  border: 'var(--nb-border)',
+                  borderRadius: 'var(--nb-control-radius)',
+                  color: 'var(--nb-ink)',
+                  fontSize: '0.95rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                  boxSizing: 'border-box',
+                  marginBottom: '0.65rem',
+                }}
+              />
+              {error && <p style={{ margin: '0 0 0.65rem', color: 'var(--nb-danger-text)', fontSize: '0.82rem' }}>{error}</p>}
+              <button
+                type="submit"
+                disabled={busy}
+                style={{
+                  width: '100%',
+                  padding: '0.65rem',
+                  background: 'var(--nb-lime)',
+                  color: 'var(--nb-on-accent)',
+                  border: '2px solid var(--nb-line)',
+                  borderRadius: 'var(--nb-control-radius)',
+                  fontSize: '0.9rem',
+                  fontWeight: 700,
+                  cursor: busy ? 'wait' : 'pointer',
+                }}
+              >
+                {busy ? 'Joining…' : 'Join Live Sync'}
+              </button>
+            </form>
           </div>
         )}
       </ManagerShell>

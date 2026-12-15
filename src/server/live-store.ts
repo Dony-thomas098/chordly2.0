@@ -150,22 +150,26 @@ function persistSessionToDb(session: LiveSessionMeta): void {
   }
 
   const songs = (session.songs || []).filter((id) => UUID_REGEX.test(id));
-  if (songs.length === 0 || !UUID_REGEX.test(session.hostUserId)) return;
+  if (!UUID_REGEX.test(session.hostUserId)) return;
 
   trackWrite(
     (async () => {
+      const updatePayload: Record<string, unknown> = {
+        host_id: session.hostUserId,
+        setlist_name: session.name || 'Live Session',
+        revision: session.revision || 1,
+        join_code: session.joinCode ?? null,
+        expires_at: session.expiresAt,
+      };
+      if (songs.length > 0) {
+        updatePayload.songs = songs;
+        updatePayload.song_index = Math.max(1, Math.min(session.songIndex || 1, songs.length));
+      }
+
       // Never resurrect an already-deleted/archived session: update only if deleted_at is null
       const { data: updated, error: updateErr } = await db
         .from('live_sessions')
-        .update({
-          host_id: session.hostUserId,
-          setlist_name: session.name || 'Live Session',
-          songs,
-          song_index: Math.max(1, Math.min(session.songIndex || 1, songs.length)),
-          revision: session.revision || 1,
-          join_code: session.joinCode ?? null,
-          expires_at: session.expiresAt,
-        })
+        .update(updatePayload)
         .eq('id', session.sessionId)
         .eq('workspace_id', session.workspaceId)
         .is('deleted_at', null)
@@ -177,6 +181,7 @@ function persistSessionToDb(session: LiveSessionMeta): void {
         return;
       }
       if (!updated) {
+        if (songs.length === 0) return;
         // Only insert if no deleted row with this id exists
         const { data: existingRow } = await db
           .from('live_sessions')

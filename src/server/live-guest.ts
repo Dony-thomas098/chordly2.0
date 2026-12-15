@@ -337,10 +337,21 @@ export async function getGuestSessionState(
   } else if (db && UUID_REGEX.test(sessionId)) {
     // Refresh latest song/section state from Postgres if configured
     const fresh = await fetchSessionFromDbById(sessionId);
-    if (!fresh) {
-      return { session: null, ended: true };
+    if (fresh) {
+      meta = { ...fresh, paused: meta.paused, joinCode: meta.joinCode ?? fresh.joinCode };
+    } else {
+      const { data: rowCheck } = await db
+        .from('live_sessions')
+        .select('deleted_at, expires_at')
+        .eq('id', sessionId)
+        .maybeSingle();
+      if (rowCheck?.deleted_at || (rowCheck?.expires_at && new Date(rowCheck.expires_at).getTime() <= Date.now())) {
+        return { session: null, ended: true };
+      }
+      if (!rowCheck && UUID_REGEX.test(meta.workspaceId)) {
+        return { session: null, ended: true };
+      }
     }
-    meta = { ...fresh, paused: meta.paused, joinCode: meta.joinCode ?? fresh.joinCode };
   }
 
   if (!meta || meta.archived) {
