@@ -168,6 +168,15 @@ export function LivePerformanceViewer({
 }: LivePerformanceViewerProps) {
   // ── Live session state ──────────────────────────────────────────────────
   const [session, setSession] = useState<LiveSession | null>(initialSession ?? null);
+  const pendingHostCommandsRef = useRef(0);
+  const applyRemoteSessionSnapshot = useCallback((incoming: LiveSession) => {
+    if (pendingHostCommandsRef.current > 0) return;
+    setSession((prev) => {
+      if (!prev || prev.id !== incoming.id) return incoming;
+      if ((incoming.revision ?? 0) < (prev.revision ?? 0)) return prev;
+      return incoming;
+    });
+  }, []);
   const [connStatus, setConnStatus] = useState<ConnectionStatus>('connected');
   const [paused, setPaused] = useState(Boolean(initialSession?.paused));
   const [offlineSync, setOfflineSync] = useState(() =>
@@ -332,7 +341,7 @@ export function LivePerformanceViewer({
           onHostEndedForGuest?.();
           return;
         }
-        setSession(res.session);
+        applyRemoteSessionSnapshot(res.session);
         setPaused(Boolean(res.session.paused));
         return;
       }
@@ -342,11 +351,12 @@ export function LivePerformanceViewer({
       setConnStatus((prev) => (prev !== 'connected' ? 'connected' : prev));
 
       if (!res.session) {
+        if (pendingHostCommandsRef.current > 0) return;
         // Session ended server-side
         setSession(null);
         return;
       }
-      setSession(res.session);
+      applyRemoteSessionSnapshot(res.session);
 
       // Track pause state from live-store via recovery endpoint
       try {
@@ -433,7 +443,7 @@ export function LivePerformanceViewer({
           missedRef.current = 0;
           setConnStatus('connected');
           if (payload?.session) {
-            setSession(payload.session);
+            applyRemoteSessionSnapshot(payload.session);
             setPaused(Boolean(payload.session.paused));
             setOfflineSync((prev) =>
               applyHostUpdate(prev, payload.session!.index, payload.session!.chart?.title ?? '')
@@ -944,6 +954,7 @@ export function LivePerformanceViewer({
   async function liveCmd(input: Record<string, any>) {
     if (isBusy || !session) return;
     setIsBusy(true);
+    pendingHostCommandsRef.current += 1;
     try {
       const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, input, 'POST');
       if (res?.session) setSession(res.session);
@@ -976,6 +987,7 @@ export function LivePerformanceViewer({
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
     } finally {
+      pendingHostCommandsRef.current = Math.max(0, pendingHostCommandsRef.current - 1);
       setIsBusy(false);
     }
   }
@@ -994,6 +1006,7 @@ export function LivePerformanceViewer({
       setNotice('Could not update pause state');
       setTimeout(() => setNotice(''), 2000);
     } finally {
+      pendingHostCommandsRef.current = Math.max(0, pendingHostCommandsRef.current - 1);
       setIsBusy(false);
     }
   }
@@ -1070,6 +1083,7 @@ export function LivePerformanceViewer({
   async function goToSong(index: number) {
     if (!session?.host || !session || isBusy) return;
     setIsBusy(true);
+    pendingHostCommandsRef.current += 1;
     const previousSession = session;
     const targetChartId = session.queuedChartIds?.[index - 1];
     const matchedSong = targetChartId ? allSongs.find((s) => s.id === targetChartId) : undefined;
@@ -1137,6 +1151,7 @@ export function LivePerformanceViewer({
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
     } finally {
+      pendingHostCommandsRef.current = Math.max(0, pendingHostCommandsRef.current - 1);
       setIsBusy(false);
     }
   }
@@ -1145,6 +1160,7 @@ export function LivePerformanceViewer({
   async function handleEmergencyJump(chartId: string) {
     if (!session?.host || !session || isBusy) return;
     setIsBusy(true);
+    pendingHostCommandsRef.current += 1;
     try {
       const queuedIdx = session.queuedChartIds?.indexOf(chartId) ?? -1;
       if (queuedIdx >= 0) {
@@ -1181,6 +1197,7 @@ export function LivePerformanceViewer({
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
     } finally {
+      pendingHostCommandsRef.current = Math.max(0, pendingHostCommandsRef.current - 1);
       setIsBusy(false);
     }
   }
