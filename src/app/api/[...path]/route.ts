@@ -2883,27 +2883,46 @@ function dispatch(request: Request, context: Context) {
           if (!startSetlistId) throw new ApiError(400, 'setlist_required');
           liveInput = { action: 'start', setlistId: startSetlistId } as any;
         }
+        let reusedExistingOnStart = false;
         let rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: liveInput });
-        if (
-          rpcRes.error?.code === 'PT409' &&
-          (liveInput.action === 'move' || liveInput.action === 'section')
-        ) {
-          const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
-          const freshSession = (readRes.data as any)?.session;
-          if (freshSession?.id && freshSession.id === (liveInput as any).sessionId) {
-            const retriedInput: Record<string, unknown> = {
-              ...liveInput,
-              revision: freshSession.revision,
-            };
-            if (liveInput.action === 'section' && freshSession.chart?.revision) {
-              retriedInput.chartRevision = freshSession.chart.revision;
+        if (rpcRes.error?.code === 'PT409') {
+          if (liveInput.action === 'start') {
+            const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
+            const freshSession = (readRes.data as any)?.session;
+            if (freshSession?.id && freshSession.host && (!liveInput.setlistId || freshSession.setlistId === liveInput.setlistId)) {
+              reusedExistingOnStart = true;
+              rpcRes = { data: readRes.data, error: null } as any;
             }
-            rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: retriedInput });
+          } else if (liveInput.action === 'move' || liveInput.action === 'section') {
+            const readRes = await client.rpc('band_live', { workspace, action: 'read', input: {} });
+            const freshSession = (readRes.data as any)?.session;
+            if (freshSession?.id && freshSession.id === (liveInput as any).sessionId) {
+              const retriedInput: Record<string, unknown> = {
+                ...liveInput,
+                revision: freshSession.revision,
+              };
+              if (liveInput.action === 'section' && freshSession.chart?.revision) {
+                retriedInput.chartRevision = freshSession.chart.revision;
+              }
+              rpcRes = await client.rpc('band_live', { workspace, action: liveInput.action, input: retriedInput });
+            }
           }
         }
         const bandLiveResult = checked(rpcRes) as any;
         if (input.action === 'start' && bandLiveResult?.session?.id) {
-          const joinCode = generateUniqueJoinCode();
+          let existingJoinCode: string | null = getLiveSession(bandLiveResult.session.id)?.joinCode ?? null;
+          if (!existingJoinCode && reusedExistingOnStart) {
+            const dbAdmin = adminClient();
+            if (dbAdmin) {
+              const { data: row } = await dbAdmin
+                .from('live_sessions')
+                .select('join_code')
+                .eq('id', bandLiveResult.session.id)
+                .maybeSingle();
+              existingJoinCode = row?.join_code ?? null;
+            }
+          }
+          const joinCode = existingJoinCode || generateUniqueJoinCode();
           const now = new Date().toISOString();
           upsertLiveSession({
             sessionId: bandLiveResult.session.id,
