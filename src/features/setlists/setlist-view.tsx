@@ -203,6 +203,14 @@ export function SetlistView({
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
+      if (activeModal !== null) {
+        setActiveModal(null);
+        return true;
+      }
+      if (activeMenuSetlistId !== null) {
+        setActiveMenuSetlistId(null);
+        return true;
+      }
       const action = resolveHierarchicalBack({
         screen: 'setlists',
         setlistLevel: presentationSetlist ? 'present' : mobileScreen,
@@ -219,7 +227,7 @@ export function SetlistView({
       return false;
     });
     return () => onRegisterBackHandler(null);
-  }, [onRegisterBackHandler, presentationSetlist, mobileScreen, selectedSetlistId, handleBackToDeck]);
+  }, [onRegisterBackHandler, activeModal, activeMenuSetlistId, presentationSetlist, mobileScreen, selectedSetlistId, handleBackToDeck]);
 
   // Add Songs Picker Modal State
   const [pickerSearch, setPickerSearch] = useState('');

@@ -3167,16 +3167,18 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       if (window.history.state?.chordlyEditorGuard || window.history.state?.chordlyFullscreen) return;
       if (isAtHomeRootRef.current) return;
       hierarchicalBackRef.current();
-      window.setTimeout(() => {
-        if (!isAtHomeRootRef.current && !window.history.state?.chordlyNavGuard) {
-          const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
-          window.history.pushState(
-            { ...(window.history.state || {}), chordlyNavGuard: true },
-            '',
-            restoredUrl || '/?view=home'
-          );
-        }
-      }, 0);
+      const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
+      // Re-arm guard synchronously if we are still in a sub-screen (not returning to Home root)
+      if (
+        !window.history.state?.chordlyNavGuard &&
+        !(restoredUrl === '/' || restoredUrl.startsWith('/?view=home'))
+      ) {
+        window.history.pushState(
+          { ...(window.history.state || {}), chordlyNavGuard: true },
+          '',
+          restoredUrl || '/?view=home'
+        );
+      }
     };
 
     const onPageShow = (event: PageTransitionEvent) => {

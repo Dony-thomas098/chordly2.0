@@ -2099,6 +2099,14 @@ export function LibraryView({
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
+      if (modalType !== null) {
+        setModalType(null);
+        return true;
+      }
+      if (showTrash) {
+        setShowTrash(false);
+        return true;
+      }
       const currentFolder = folders.find((f) => f.id === selectedFolderId);
       const libraryLevel = editingSong
         ? 'editor'
@@ -2157,6 +2165,8 @@ export function LibraryView({
     return () => onRegisterBackHandler(null);
   }, [
     onRegisterBackHandler,
+    modalType,
+    showTrash,
     folders,
     editingSong,
     viewingSong,
