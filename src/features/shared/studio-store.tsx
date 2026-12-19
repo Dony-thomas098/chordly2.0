@@ -195,13 +195,8 @@ export const DEMO_ACCOUNT: Account = {
 
 export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean; networkError?: boolean }> {
   purgeUnscopedLegacyDrafts();
-  const clearStaleSessionHints = () => {
-    if (typeof window === 'undefined') return;
-    try {
-      localStorage.removeItem('chordly_cached_session');
-      localStorage.removeItem('chordly_returning_user');
-    } catch {}
-  };
+  // Never auto-clear cached session hints — only explicit user sign-out should log the user out.
+  const clearStaleSessionHints = () => {};
   try {
     type MeResponse = {
       email: string | null;
@@ -1293,21 +1288,14 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           }
         }
         if (!currentAcc) {
-          const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
-          if (networkError || isOfflineNow) {
-            try {
-              const cachedRaw = localStorage.getItem('chordly_cached_session');
-              const cached = cachedRaw ? (JSON.parse(cachedRaw) as { account?: Account }) : null;
-              if (cached?.account?.userId) {
-                // Stay in offline cached mode instead of wiping the session and forcing login
-                setSessionVerified(false);
-                return;
-              }
-            } catch {}
-          }
+          // Never auto-logout a user with a cached session — only explicit Sign Out clears it.
           try {
-            localStorage.removeItem('chordly_cached_session');
-            localStorage.removeItem('chordly_returning_user');
+            const cachedRaw = localStorage.getItem('chordly_cached_session');
+            const cached = cachedRaw ? (JSON.parse(cachedRaw) as { account?: Account }) : null;
+            if (cached?.account?.userId) {
+              setSessionVerified(false);
+              return;
+            }
           } catch {}
           setSessionVerified(false);
           setAccount(null);
