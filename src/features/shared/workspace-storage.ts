@@ -115,15 +115,19 @@ function writeScopedLargePayload(key: string, data: unknown): void {
   setMirrorItem(key, data);
   if (hasIndexedDb()) {
     void idbSet(key, data);
-    try {
-      localStorage.removeItem(key);
-    } catch {}
-    return;
   }
   try {
-    localStorage.setItem(key, JSON.stringify(data));
+    const serialized = JSON.stringify(data);
+    if (serialized.length < 1_000_000) {
+      localStorage.setItem(key, serialized);
+    } else if (hasIndexedDb()) {
+      localStorage.removeItem(key);
+    }
   } catch {
-    // Gracefully ignore QuotaExceededError; memory mirror retains data for active session
+    // Gracefully ignore QuotaExceededError; IndexedDB + memory mirror retain data
+    if (hasIndexedDb()) {
+      try { localStorage.removeItem(key); } catch {}
+    }
   }
 }
 

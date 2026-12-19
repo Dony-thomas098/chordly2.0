@@ -1198,6 +1198,28 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           setRecentlyOpenedLyrics(loadWorkspaceRecentlyOpened(cached.account, cachedWs, 'lyrics'));
           setLoading(false);
 
+          // Hydrate IndexedDB cache immediately so offline refreshes load all cached charts & setlists
+          if (cached.account.userId) {
+            const cachedAcc = cached.account;
+            void hydrateAndMigrateUserCache(cachedAcc.userId).then(() => {
+              if (!active) return;
+              const hydratedSongs = loadWorkspaceSongs(cachedAcc, cachedWs, cachedLanding.area);
+              const hydratedSetlists = loadWorkspaceSetlists(cachedAcc, cachedWs, cachedLanding.area);
+              if (hydratedSongs.length > 0) {
+                setSongs((prev) => (prev.length >= hydratedSongs.length ? prev : hydratedSongs));
+              }
+              if (hydratedSetlists.length > 0) {
+                setSetlists((prev) => (prev.length >= hydratedSetlists.length ? prev : hydratedSetlists));
+              }
+              setRecentlyOpenedChords((prev) =>
+                prev.length > 0 ? prev : loadWorkspaceRecentlyOpened(cachedAcc, cachedWs, 'chords')
+              );
+              setRecentlyOpenedLyrics((prev) =>
+                prev.length > 0 ? prev : loadWorkspaceRecentlyOpened(cachedAcc, cachedWs, 'lyrics')
+              );
+            });
+          }
+
           // Prefetch server setlists/folders/charts in parallel with loadAccount()
           syncSetlistsFromServer(cached.account, cachedWs, cachedLanding.area, () => active);
           if (cachedLanding.area === 'lyrics') {
