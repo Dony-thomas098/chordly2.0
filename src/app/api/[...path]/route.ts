@@ -2333,10 +2333,30 @@ function dispatch(request: Request, context: Context) {
         const memberRows = checked(membersRes);
         const ownerId = wsRes.data?.owner_id;
         const userIds = memberRows.map((m) => m.user_id);
-        const profilesRes = userIds.length
-          ? await admin.from('profiles').select('id,display_name').in('id', userIds)
-          : { data: [] };
-        const nameById = new Map((profilesRes.data ?? []).map((p: any) => [p.id, p.display_name]));
+        const nameById = new Map<string, string>();
+        await Promise.all(
+          userIds.map(async (uid) => {
+            try {
+              const { data } = await admin.auth.admin.getUserById(uid);
+              const u = data?.user;
+              const metaName =
+                typeof u?.user_metadata?.full_name === 'string'
+                  ? u.user_metadata.full_name.trim().slice(0, 80)
+                  : typeof u?.user_metadata?.name === 'string'
+                    ? u.user_metadata.name.trim().slice(0, 80)
+                    : '';
+              const emailPrefix =
+                typeof u?.email === 'string'
+                  ? (u.email.split('@')[0] || '').trim().slice(0, 80)
+                  : '';
+              if (metaName || emailPrefix) {
+                nameById.set(uid, metaName || emailPrefix);
+              }
+            } catch {
+              // Ignore individual auth lookup errors and fall back below
+            }
+          })
+        );
         return reply(
           memberRows.map((m) => ({
             user_id: m.user_id,
