@@ -20,6 +20,15 @@ export interface NavigationState {
 }
 
 const NAV_STORAGE_KEY = 'chordly_nav_state';
+let popStateNavigating = false;
+
+export function setPopStateNavigating(active: boolean): void {
+  popStateNavigating = active;
+}
+
+export function isPopStateNavigating(): boolean {
+  return popStateNavigating;
+}
 
 export function getSavedNavState(): NavigationState | null {
   if (typeof window === 'undefined') return null;
@@ -114,10 +123,16 @@ export function saveNavState(patch: Partial<NavigationState>, options?: { push?:
         try {
           const currentState =
             window.history.state && typeof window.history.state === 'object' ? window.history.state : {};
+          const hasUserActivation =
+            typeof navigator !== 'undefined' && Boolean((navigator as { userActivation?: { isActive?: boolean } }).userActivation?.isActive);
+          const shouldPush =
+            !popStateNavigating &&
+            (options?.push || (hasUserActivation && merged.screen !== 'home'));
           const preservedState = {
             ...currentState,
+            ...(shouldPush ? { chordlyNavGuard: true } : {}),
           };
-          if (options?.push && typeof window.history.pushState === 'function') {
+          if (shouldPush && typeof window.history.pushState === 'function') {
             window.history.pushState(preservedState, '', newUrl);
           } else {
             window.history.replaceState(preservedState, '', newUrl);

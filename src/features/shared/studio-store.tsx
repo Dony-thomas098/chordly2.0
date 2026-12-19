@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useRef, useState, useCallb
 import type { LibraryFolder, LibrarySong, LibrarySetlist, RecentlyOpenedRecord } from '../library/library-view';
 import type { Workspace, Account, SongBookmark, SongFavorite } from './types';
 import { isTestWorkspace } from './types';
-import { getSavedNavState, saveNavState } from './nav-state';
+import { getSavedNavState, isPopStateNavigating, saveNavState, setPopStateNavigating } from './nav-state';
 import { buildHierarchicalUrl, resolveHierarchicalBack } from './hierarchical-nav';
 import { parseStudioRoute, type StudioRouteState } from './studio-routes';
 import {
@@ -2290,7 +2290,15 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
 
   function syncHistoryUrl(url: string) {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
-    window.history.replaceState({ chordlyNavGuard: true }, '', url);
+    const currentUrl = (window.location.pathname || '') + (window.location.search || '');
+    const hasUserActivation =
+      typeof navigator !== 'undefined' && Boolean((navigator as { userActivation?: { isActive?: boolean } }).userActivation?.isActive);
+    const isHomeUrl = url === '/' || url.startsWith('/?view=home');
+    if (!isPopStateNavigating() && hasUserActivation && !isHomeUrl && currentUrl !== url && typeof window.history.pushState === 'function') {
+      window.history.pushState({ chordlyNavGuard: true }, '', url);
+    } else {
+      window.history.replaceState({ chordlyNavGuard: !isHomeUrl }, '', url);
+    }
   }
 
   function handleOpenPrintStudio(opts?: {
@@ -3149,14 +3157,16 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
 
   // Parent-based hierarchical Back handler: keep a guard entry whenever the user is
   // inside any sub-screen/folder/viewer/modal, and allow Back to exit naturally only on Home.
+  // Push a trusted (user-activated) history entry when opening overlays/sub-screens
   useEffect(() => {
     if (typeof window === 'undefined' || !account) return;
-    if (!isAtHomeRoot && !window.history.state?.chordlyNavGuard) {
+    const hasUserActivation =
+      typeof navigator !== 'undefined' && Boolean((navigator as { userActivation?: { isActive?: boolean } }).userActivation?.isActive);
+    if (!isAtHomeRoot && hasUserActivation && (liveViewerOpen || showLiveManager || showJoinLiveModal)) {
       const targetUrl = window.location.pathname + window.location.search + window.location.hash;
-      window.history.replaceState({ chordlyNavBase: true }, '', '/?view=home');
-      window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
+      window.history.pushState({ ...(window.history.state || {}), chordlyNavGuard: true }, '', targetUrl || '/?view=home');
     }
-  }, [account, isAtHomeRoot, currentScreen, liveViewerOpen, showLiveManager, showJoinLiveModal]);
+  }, [account, isAtHomeRoot, liveViewerOpen, showLiveManager, showJoinLiveModal]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -3164,11 +3174,11 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const onPopState = () => {
       if (window.history.state?.chordlyEditorGuard || window.history.state?.chordlyFullscreen) return;
       if (isAtHomeRootRef.current) return;
-      const wentHome = hierarchicalBackRef.current();
-      if (!wentHome) {
-        const targetUrl = window.location.pathname + window.location.search + window.location.hash;
-        window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
-      }
+      setPopStateNavigating(true);
+      hierarchicalBackRef.current();
+      window.setTimeout(() => {
+        setPopStateNavigating(false);
+      }, 50);
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
