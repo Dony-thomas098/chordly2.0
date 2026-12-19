@@ -3511,11 +3511,19 @@ export function LibraryView({
         try {
           for (const song of songs) {
             if (song.folder_id && descendantIds.has(song.folder_id) && !song.trashed_at) {
-              await api(`workspaces/${activeWorkspace.id}/charts/${song.id}`, { title: song.title, mode, trashed_at: trashedAt }, 'PATCH');
+              try {
+                await api(`workspaces/${activeWorkspace.id}/charts/${song.id}`, { title: song.title, mode, trashed_at: trashedAt }, 'PATCH');
+              } catch (err: any) {
+                if (err?.status !== 404) throw err;
+              }
             }
           }
           for (const folderId of [...descendantIds].reverse()) {
-            await api(`workspaces/${activeWorkspace.id}/folders/${folderId}`, undefined, 'DELETE');
+            try {
+              await api(`workspaces/${activeWorkspace.id}/folders/${folderId}`, undefined, 'DELETE');
+            } catch (err: any) {
+              if (err?.status !== 404) throw err;
+            }
           }
         } catch {
           showToast('Could not move the entire folder to Trash. Try again.');
