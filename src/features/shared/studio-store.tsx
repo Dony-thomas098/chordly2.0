@@ -3085,24 +3085,25 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setlistBackHandlerRef.current = fn;
   }, []);
 
-  const handleHierarchicalBack = useCallback(() => {
+  // Returns true if this back action landed on the Home root, false if still inside a module/subpage/modal
+  const handleHierarchicalBack = useCallback((): boolean => {
     if (liveViewerOpen) {
       setLiveViewerOpen(false);
-      return;
+      return currentScreen === 'home' && !showJoinLiveModal && !showLiveManager;
     }
     if (showJoinLiveModal) {
       setShowJoinLiveModal(false);
-      return;
+      return currentScreen === 'home' && !showLiveManager;
     }
     if (showLiveManager) {
       setShowLiveManager(false);
-      return;
+      return currentScreen === 'home';
     }
     if (currentScreen === 'library' && libraryBackHandlerRef.current?.()) {
-      return;
+      return false;
     }
     if (currentScreen === 'setlists' && setlistBackHandlerRef.current?.()) {
-      return;
+      return false;
     }
     const action = resolveHierarchicalBack({
       screen: currentScreen,
@@ -3113,19 +3114,19 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     switch (action.type) {
       case 'close_tool_op':
         handleOpenTools(currentToolId, null);
-        break;
+        return false;
       case 'go_tools_main':
         handleOpenTools(null, null);
-        break;
+        return false;
       case 'go_settings_main':
         handleOpenSettings(null);
-        break;
+        return false;
       case 'go_home':
         handleBackHome();
-        break;
+        return true;
       case 'stay_home':
       default:
-        break;
+        return true;
     }
   }, [liveViewerOpen, showJoinLiveModal, showLiveManager, currentScreen, settingsCategory, currentToolId, currentToolOpId]);
 
@@ -3152,11 +3153,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     if (typeof window === 'undefined' || !account) return;
     if (!isAtHomeRoot && !window.history.state?.chordlyNavGuard) {
       const targetUrl = window.location.pathname + window.location.search + window.location.hash;
-      window.history.pushState(
-        { ...(window.history.state || {}), chordlyNavGuard: true },
-        '',
-        targetUrl || '/?view=home'
-      );
+      window.history.replaceState({ chordlyNavBase: true }, '', '/?view=home');
+      window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
     }
   }, [account, isAtHomeRoot, currentScreen, liveViewerOpen, showLiveManager, showJoinLiveModal]);
 
@@ -3166,18 +3164,10 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const onPopState = () => {
       if (window.history.state?.chordlyEditorGuard || window.history.state?.chordlyFullscreen) return;
       if (isAtHomeRootRef.current) return;
-      hierarchicalBackRef.current();
-      const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
-      // Re-arm guard synchronously if we are still in a sub-screen (not returning to Home root)
-      if (
-        !window.history.state?.chordlyNavGuard &&
-        !(restoredUrl === '/' || restoredUrl.startsWith('/?view=home'))
-      ) {
-        window.history.pushState(
-          { ...(window.history.state || {}), chordlyNavGuard: true },
-          '',
-          restoredUrl || '/?view=home'
-        );
+      const wentHome = hierarchicalBackRef.current();
+      if (!wentHome) {
+        const targetUrl = window.location.pathname + window.location.search + window.location.hash;
+        window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
       }
     };
 
