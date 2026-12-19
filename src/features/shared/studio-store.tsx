@@ -3090,6 +3090,14 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       setLiveViewerOpen(false);
       return;
     }
+    if (showJoinLiveModal) {
+      setShowJoinLiveModal(false);
+      return;
+    }
+    if (showLiveManager) {
+      setShowLiveManager(false);
+      return;
+    }
     if (currentScreen === 'library' && libraryBackHandlerRef.current?.()) {
       return;
     }
@@ -3119,7 +3127,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       default:
         break;
     }
-  }, [liveViewerOpen, currentScreen, settingsCategory, currentToolId, currentToolOpId]);
+  }, [liveViewerOpen, showJoinLiveModal, showLiveManager, currentScreen, settingsCategory, currentToolId, currentToolOpId]);
 
   const hierarchicalBackRef = useRef(handleHierarchicalBack);
   useEffect(() => {

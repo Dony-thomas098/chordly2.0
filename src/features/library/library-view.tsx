@@ -2099,11 +2099,12 @@ export function LibraryView({
   useEffect(() => {
     if (!onRegisterBackHandler) return;
     onRegisterBackHandler(() => {
+      const currentFolder = folders.find((f) => f.id === selectedFolderId);
       const libraryLevel = editingSong
         ? 'editor'
         : viewingSong
         ? 'viewer'
-        : mobileScreen === 'contents'
+        : mobileScreen === 'contents' || Boolean(currentFolder?.parent_id)
         ? 'contents'
         : 'gallery';
       const action = resolveHierarchicalBack({
@@ -2142,7 +2143,12 @@ export function LibraryView({
           handleCloseViewer();
           return true;
         case 'go_library_main':
-          setMobileScreen('gallery');
+          if (currentFolder?.parent_id) {
+            setSelectedFolderId(currentFolder.parent_id);
+            setMobileScreen('contents');
+          } else {
+            setMobileScreen('gallery');
+          }
           return true;
         default:
           return false;
@@ -2151,6 +2157,7 @@ export function LibraryView({
     return () => onRegisterBackHandler(null);
   }, [
     onRegisterBackHandler,
+    folders,
     editingSong,
     viewingSong,
     mobileScreen,
