@@ -1351,7 +1351,24 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
         }
 
         const savedWsId = getLastWorkspaceId(result);
-        const resolvedWs = (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) || personalWs;
+        let pendingApprovedWs: Workspace | undefined;
+        try {
+          const pendingRaw = localStorage.getItem('chordly_pending_join_request');
+          if (pendingRaw) {
+            const parsed = JSON.parse(pendingRaw) as { workspaceId?: string };
+            if (parsed?.workspaceId) {
+              pendingApprovedWs = currentAcc.workspaces.find((w) => w.id === parsed.workspaceId);
+              if (pendingApprovedWs) {
+                localStorage.removeItem('chordly_pending_join_request');
+                setLastWorkspaceId(currentAcc, pendingApprovedWs.id);
+              }
+            }
+          }
+        } catch {}
+        const resolvedWs =
+          pendingApprovedWs ||
+          (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) ||
+          personalWs;
 
         setActiveWorkspace(resolvedWs);
         const landing = resolveLandingArea(resolvedWs, effectiveMode);
@@ -1815,10 +1832,12 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       try {
         const pendingRaw = typeof window !== 'undefined' ? localStorage.getItem('chordly_pending_join_request') : null;
         let pendingReqId: string | null = null;
+        let pendingWsId: string | null = null;
         if (pendingRaw) {
           try {
             const parsed = JSON.parse(pendingRaw);
             pendingReqId = parsed?.requestId || null;
+            pendingWsId = parsed?.workspaceId || null;
           } catch {}
         }
 
@@ -1886,10 +1905,20 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
             }
 
             if (newlyApproved.length > 0) {
-              const targetBand = newlyApproved[0];
+              const targetBand = (pendingWsId && newlyApproved.find((w) => w.id === pendingWsId)) || newlyApproved[0];
               handleSelectWorkspace(targetBand);
               if (typeof window !== 'undefined') {
                 localStorage.removeItem('chordly_pending_join_request');
+              }
+            } else if (pendingWsId) {
+              const approvedInList = updatedWorkspaces.find((w) => w.id === pendingWsId);
+              if (approvedInList) {
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('chordly_pending_join_request');
+                }
+                if (activeWorkspace.id !== approvedInList.id) {
+                  handleSelectWorkspace(approvedInList);
+                }
               }
             }
           }
@@ -1897,6 +1926,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       } catch {}
     }
 
+    void checkForApprovedBands();
     const interval = setInterval(checkForApprovedBands, 2500);
     checkForApprovedBands();
     return () => {
@@ -2818,7 +2848,24 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     }
 
     const savedWsId = getLastWorkspaceId(currentAcc);
-    const resolvedWs = (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) || personalWs;
+    let pendingApprovedWs: Workspace | undefined;
+    try {
+      const pendingRaw = localStorage.getItem('chordly_pending_join_request');
+      if (pendingRaw) {
+        const parsed = JSON.parse(pendingRaw) as { workspaceId?: string };
+        if (parsed?.workspaceId) {
+          pendingApprovedWs = currentAcc.workspaces.find((w) => w.id === parsed.workspaceId);
+          if (pendingApprovedWs) {
+            localStorage.removeItem('chordly_pending_join_request');
+            setLastWorkspaceId(currentAcc, pendingApprovedWs.id);
+          }
+        }
+      }
+    } catch {}
+    const resolvedWs =
+      pendingApprovedWs ||
+      (savedWsId && !isTestWorkspace('', savedWsId) && currentAcc.workspaces.find((w) => w.id === savedWsId)) ||
+      personalWs;
     const modeToUse = preferredMode ?? libraryMode;
 
     setActiveWorkspace(resolvedWs);

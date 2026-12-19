@@ -517,6 +517,45 @@ function dispatch(request: Request, context: Context) {
       const allReqs = loadRequestsFile();
       const match = allReqs.find((r) => r.id === reqId);
       if (!match) {
+        const db = adminClient();
+        if (db && uuid.safeParse(reqId).success) {
+          const { data: dbReq } = await db
+            .from('membership_requests')
+            .select('id, workspace_id, user_id, requested_musical_role, state')
+            .eq('id', reqId)
+            .maybeSingle();
+          if (dbReq) {
+            if (dbReq.user_id !== authUser.id) {
+              throw new ApiError(403, 'forbidden');
+            }
+            if (dbReq.state === 'approved') {
+              const [{ data: wsRow }, { data: memberRow }] = await Promise.all([
+                db.from('workspaces').select('id, name, kind, owner_id, organization, description').eq('id', dbReq.workspace_id).maybeSingle(),
+                db.from('workspace_members').select('role, musical_role, chords_access, lyrics_access, chords_admin, lyrics_admin').eq('workspace_id', dbReq.workspace_id).eq('user_id', authUser.id).maybeSingle(),
+              ]);
+              const isSinger = (memberRow?.musical_role ?? dbReq.requested_musical_role) === 'singer';
+              return reply({
+                state: 'approved',
+                requestId: dbReq.id,
+                workspace: {
+                  id: dbReq.workspace_id,
+                  name: wsRow?.name || 'Band Workspace',
+                  kind: wsRow?.kind || 'band',
+                  owner_id: wsRow?.owner_id,
+                  member_role: memberRow?.role || 'viewer',
+                  musical_role: memberRow?.musical_role || (isSinger ? 'singer' : 'instrument'),
+                  organization: wsRow?.organization,
+                  description: wsRow?.description,
+                  chords_access: memberRow?.chords_access ?? !isSinger,
+                  lyrics_access: memberRow?.lyrics_access ?? isSinger,
+                  chords_admin: Boolean(memberRow?.chords_admin),
+                  lyrics_admin: Boolean(memberRow?.lyrics_admin),
+                },
+              });
+            }
+            return reply({ state: dbReq.state, requestId: dbReq.id });
+          }
+        }
         return reply({ state: 'pending' });
       }
       if (
@@ -3433,7 +3472,7 @@ function dispatch(request: Request, context: Context) {
       switch (resource) {
         case 'members': return reply(checked(await client.from('workspace_members').select().eq('workspace_id', workspace)));
         case 'folders': return reply(checked(await client.from('folders').select().eq('workspace_id', workspace)));
-        case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision,content,key:content->>key,bpm:content->>bpm').eq('workspace_id', workspace)));
+        case 'charts': return reply(checked(await client.from('charts').select('id,folder_id,title,revision,content,key:content->>key,bpm:content->>bpm').eq('workspace_id', workspace).is('trashed_at', null)));
         case 'requests': {
           const reqRows = checked(
             await client.from('membership_requests').select().eq('workspace_id', workspace).eq('state', 'pending')
