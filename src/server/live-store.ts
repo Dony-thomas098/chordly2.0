@@ -454,8 +454,17 @@ export async function hydrateLiveSessionFromDb(workspaceId: string): Promise<Liv
       .eq('workspace_id', workspaceId)
       .is('deleted_at', null)
       .maybeSingle();
-    if (error || !data || data.deleted_at) return cached;
+    if (error) return cached;
+    if (!data || data.deleted_at) {
+      if (cached) {
+        archiveLiveSession(cached.sessionId);
+      }
+      return null;
+    }
     if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+      if (cached) {
+        archiveLiveSession(cached.sessionId);
+      }
       return null;
     }
     if (cached && cached.sessionId === data.id && (cached.revision || 1) >= (data.revision || 1)) {

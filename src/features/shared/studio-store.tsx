@@ -221,12 +221,20 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       mockAuthEnabled?: boolean;
     };
 
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (isOffline) {
+      return { account: null, mockAuthEnabled: false, networkError: true };
+    }
+
     const [res, fetchedWorkspaces] = await Promise.all([
       api<MeResponse>('me'),
       api<Workspace[]>('workspaces').catch(() => [] as Workspace[]),
     ]);
     const mockAuthEnabled = Boolean(res?.mockAuthEnabled);
     if (!res || !res.profile || !res.email) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return { account: null, mockAuthEnabled, networkError: true };
+      }
       clearStaleSessionHints();
       return { account: null, mockAuthEnabled };
     }
@@ -343,7 +351,8 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       mockAuthEnabled,
     };
   } catch (error) {
-    if (error instanceof RequestError && (error.status === 401 || error.status === 403 || error.status === 404)) {
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!isOffline && error instanceof RequestError && (error.status === 401 || error.status === 403 || error.status === 404)) {
       clearStaleSessionHints();
       return { account: null, mockAuthEnabled: false, networkError: false };
     }
@@ -1284,7 +1293,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           }
         }
         if (!currentAcc) {
-          if (networkError) {
+          const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (networkError || isOfflineNow) {
             try {
               const cachedRaw = localStorage.getItem('chordly_cached_session');
               const cached = cachedRaw ? (JSON.parse(cachedRaw) as { account?: Account }) : null;

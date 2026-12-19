@@ -2224,7 +2224,7 @@ export function LivePerformanceViewer({
                     <div className={styles.presentZoomControls}>
                       <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setZoomLevel((z) => Math.max(70, z - 10))} disabled={zoomLevel <= 70}>−</button>
                       <button type="button" className={styles.presentZoomValueBtn} onClick={() => setZoomLevel(100)}>{zoomLevel}%</button>
-                      <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setZoomLevel((z) => Math.min(160, z + 10))} disabled={zoomLevel >= 160}>+</button>
+                      <button type="button" className={styles.presentMenuSmallBtn} onClick={() => setZoomLevel((z) => Math.min(250, z + 10))} disabled={zoomLevel >= 250}>+</button>
                     </div>
                   </div>
 

@@ -112,10 +112,11 @@ export function saveNavState(patch: Partial<NavigationState>, options?: { push?:
       
       const performNavigation = () => {
         try {
+          const preservedState = window.history.state ?? { chordlyNavGuard: true };
           if (options?.push && typeof window.history.pushState === 'function') {
-            window.history.pushState(null, '', newUrl);
+            window.history.pushState(preservedState, '', newUrl);
           } else {
-            window.history.replaceState(null, '', newUrl);
+            window.history.replaceState(preservedState, '', newUrl);
           }
         } catch {}
       };

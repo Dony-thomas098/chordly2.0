@@ -1061,7 +1061,13 @@ export function HomePage({
                       {mode === 'chords' ? (
                         <>
                           {item.key && <span className={styles.keyBadge}>{item.key}</span>}
-                          {item.bpm && <span className={styles.bpmText}>{item.bpm}</span>}
+                          {item.bpm && (
+                            <span className={styles.bpmText}>
+                              {String(item.bpm).toLowerCase().includes('bpm')
+                                ? item.bpm
+                                : `${String(item.bpm).trim()} BPM`}
+                            </span>
+                          )}
                         </>
                       ) : (
                         <>

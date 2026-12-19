@@ -11,6 +11,7 @@
 import { adminClient } from '../lib/supabase/admin';
 import { ApiError } from './http';
 import {
+  archiveLiveSession,
   getActiveGuestSessionForUser,
   getGuestAccess,
   getLiveSession,
@@ -269,7 +270,15 @@ export async function joinLiveSessionByCode(
   }
 
   let meta = getLiveSessionByJoinCode(normalized);
-  if (!meta) {
+  if (adminClient()) {
+    const fresh = await fetchSessionFromDbByCode(normalized);
+    if (fresh) {
+      meta = fresh;
+    } else if (meta && UUID_REGEX.test(meta.workspaceId)) {
+      archiveLiveSession(meta.sessionId);
+      meta = null;
+    }
+  } else if (!meta) {
     meta = await fetchSessionFromDbByCode(normalized);
   }
   if (!meta || meta.archived) {
@@ -351,9 +360,11 @@ export async function getGuestSessionState(
         .eq('id', sessionId)
         .maybeSingle();
       if (rowCheck?.deleted_at || (rowCheck?.expires_at && new Date(rowCheck.expires_at).getTime() <= Date.now())) {
+        archiveLiveSession(sessionId);
         return { session: null, ended: true };
       }
       if (!rowCheck && UUID_REGEX.test(meta.workspaceId)) {
+        archiveLiveSession(sessionId);
         return { session: null, ended: true };
       }
     }

@@ -495,7 +495,7 @@ export function SetlistPresent({
   // Zoom handlers
   const handleZoomIn = () => {
     if (screenLocked) return;
-    setZoomLevel((z) => Math.min(160, z + 10));
+    setZoomLevel((z) => Math.min(250, z + 10));
   };
 
   const handleZoomOut = () => {
@@ -664,7 +664,7 @@ export function SetlistPresent({
                       type="button"
                       className={styles.presentMenuSmallBtn}
                       onClick={handleZoomIn}
-                      disabled={zoomLevel >= 160}
+                      disabled={zoomLevel >= 250}
                       title="Zoom In"
                     >
                       +
