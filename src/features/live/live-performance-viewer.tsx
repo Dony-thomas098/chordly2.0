@@ -271,6 +271,7 @@ export function LivePerformanceViewer({
   // ── UI state ────────────────────────────────────────────────────────────
   const [showMenu, setShowMenu] = useState(false);
   const [showSections, setShowSections] = useState(false);
+  const [showSongList, setShowSongList] = useState(false);
   const [screenLocked, setScreenLocked] = useState(false);
   const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showEmergencyJump, setShowEmergencyJump] = useState(false);
@@ -1111,29 +1112,43 @@ export function LivePerformanceViewer({
     }
   }
 
+  const browseFollowerToIndex = useCallback(async (targetIdx: number) => {
+    if (!session || session.host || screenLocked) return;
+    const clampedIdx = Math.max(1, Math.min(session.count, targetIdx));
+    const currentIdx = offlineSync.navigatedAway ? offlineSync.localIndex : session.index;
+    const delta = clampedIdx - currentIdx;
+    if (delta === 0) return;
+
+    setOfflineSync((prev) => ({
+      ...prev,
+      localIndex: clampedIdx,
+      navigatedAway: clampedIdx !== session.index,
+      pendingHostPrompt: clampedIdx === session.index ? null : prev.pendingHostPrompt,
+    }));
+    if (clampedIdx === session.index) {
+      setHostBackLivePrompt(null);
+      return;
+    }
+    if (followerPreviewCharts[clampedIdx]) return;
+
+    try {
+      const path = isGuestSession && guestSessionId
+        ? `live/guest/${guestSessionId}?previewIndex=${clampedIdx}`
+        : `workspaces/${wsId}/live?previewIndex=${clampedIdx}`;
+      const res = await api<{ previewChart?: NonNullable<LiveSession['chart']> | null }>(path);
+      if (res?.previewChart) {
+        setFollowerPreviewCharts((prev) => ({ ...prev, [clampedIdx]: res.previewChart! }));
+      }
+    } catch {}
+  }, [session, screenLocked, offlineSync.navigatedAway, offlineSync.localIndex, followerPreviewCharts, isGuestSession, guestSessionId, wsId, api]);
+
   const browseFollowerSong = useCallback(async (delta: -1 | 1) => {
     if (!session || session.host || screenLocked || session.count < 2) return;
     const currentIdx = offlineSync.navigatedAway ? offlineSync.localIndex : session.index;
     const targetIdx = Math.max(1, Math.min(session.count, currentIdx + delta));
     if (targetIdx === currentIdx) return;
-
-    setOfflineSync((prev) => navigateLocally(prev, delta, session.count));
-    if (targetIdx === session.index) {
-      setHostBackLivePrompt(null);
-      return;
-    }
-    if (followerPreviewCharts[targetIdx]) return;
-
-    try {
-      const path = isGuestSession && guestSessionId
-        ? `live/guest/${guestSessionId}?previewIndex=${targetIdx}`
-        : `workspaces/${wsId}/live?previewIndex=${targetIdx}`;
-      const res = await api<{ previewChart?: NonNullable<LiveSession['chart']> | null }>(path);
-      if (res?.previewChart) {
-        setFollowerPreviewCharts((prev) => ({ ...prev, [targetIdx]: res.previewChart! }));
-      }
-    } catch {}
-  }, [session, screenLocked, offlineSync.navigatedAway, offlineSync.localIndex, followerPreviewCharts, isGuestSession, guestSessionId, wsId, api]);
+    await browseFollowerToIndex(targetIdx);
+  }, [session, screenLocked, offlineSync.navigatedAway, offlineSync.localIndex, browseFollowerToIndex]);
 
   const handleSwitchBackToHost = useCallback(() => {
     setLocalBookmarkSectionId(null);
@@ -1722,7 +1737,7 @@ export function LivePerformanceViewer({
               <button
                 type="button"
                 className={`${styles.presentToolBtn} ${showSections ? styles.presentToolBtnActive : ''}`}
-                onClick={() => { if (!screenLocked) setShowSections((v) => !v); }}
+                onClick={() => { if (!screenLocked) { setShowSongList(false); setShowSections((v) => !v); } }}
                 disabled={screenLocked}
                 aria-label="Sections"
                 aria-expanded={showSections}
@@ -1804,6 +1819,24 @@ export function LivePerformanceViewer({
                 </div>
               )}
             </div>
+          )}
+
+          {/* Live Songs List button */}
+          {session.count > 0 && (
+            <button
+              type="button"
+              className={`${styles.presentToolBtn} ${showSongList ? styles.presentToolBtnActive : ''}`}
+              onClick={() => { if (!screenLocked) { setShowSections(false); setShowSongList((v) => !v); } }}
+              disabled={screenLocked}
+              aria-label="Songs list"
+              aria-expanded={showSongList}
+              title="See all songs in live queue & jump immediately"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" />
+              </svg>
+              <span>Songs</span>
+            </button>
           )}
 
           {/* Connection indicator (only shown when reconnecting or offline) */}
@@ -1943,7 +1976,7 @@ export function LivePerformanceViewer({
           </p>
         </div>
 
-        {/* Right: Capo, Host Key, Pause (host), 3-dot menu */}
+        {/* Right: Host Key, Pause (host), 3-dot menu */}
         <div className={styles.presentNavRight} style={{ gap: '0.4rem', alignItems: 'center' }}>
           {/* Host Shared Concert Key Selector */}
           {isHost && viewMode === 'chords' && chart?.id && (
@@ -2051,37 +2084,6 @@ export function LivePerformanceViewer({
             </button>
           )}
 
-          {/* Quick Edit buttons */}
-          {!isGuestSession && studio && chart && (() => {
-            const currentLiveTargetSec = localBookmarkSectionId ?? session?.sectionId ?? null;
-            const isLiveTargetBookmarked = studio.bookmarks.some(
-              (b) => b.chartId === chart.id && (b.sectionId ?? null) === currentLiveTargetSec
-            );
-            return (
-              <button
-                type="button"
-                className={`${styles.presentModeBtn} ${styles.desktopOnlyNavAction}`}
-                onClick={() => setShowLiveBookmarkModal(true)}
-                title={isLiveTargetBookmarked ? 'Bookmark saved (personal)' : 'Bookmark this song or section (personal)'}
-                aria-label={isLiveTargetBookmarked ? 'Bookmark saved' : 'Add Bookmark'}
-                style={{ padding: '0.22rem 0.55rem', fontSize: '0.78rem', alignItems: 'center' }}
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill={isLiveTargetBookmarked ? '#fbbf24' : 'none'}
-                  stroke={isLiveTargetBookmarked ? '#fbbf24' : 'currentColor'}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                </svg>
-              </button>
-            );
-          })()}
           {!isHost && (localBookmarkSectionId !== null || offlineSync.navigatedAway) && (
             <button
               type="button"
@@ -2103,28 +2105,6 @@ export function LivePerformanceViewer({
               }}
             >
               Follow Host
-            </button>
-          )}
-          {canEditCharts && !activeEditor && (
-            <button
-              type="button"
-              className={`${styles.presentModeBtn} ${styles.desktopOnlyNavAction}`}
-              onClick={handleOpenChartEditor}
-              title="Edit chord chart in live session"
-              style={{ padding: '0.22rem 0.55rem', fontSize: '0.78rem' }}
-            >
-              ✏️ Edit chart
-            </button>
-          )}
-          {canEditLyrics && !activeEditor && (
-            <button
-              type="button"
-              className={`${styles.presentModeBtn} ${styles.desktopOnlyNavAction}`}
-              onClick={handleOpenLyricsEditor}
-              title="Edit linked lyrics in live session"
-              style={{ padding: '0.22rem 0.55rem', fontSize: '0.78rem' }}
-            >
-              📝 Edit lyrics
             </button>
           )}
           {/* Host Pause/Resume */}
@@ -2919,10 +2899,18 @@ export function LivePerformanceViewer({
                 <span>Prev</span>
               </button>
 
-              <div className={styles.presentBottomPositionPill}>
+              <button
+                type="button"
+                className={styles.presentBottomPositionPill}
+                onClick={() => { if (!screenLocked) { setShowSections(false); setShowSongList((v) => !v); } }}
+                disabled={screenLocked}
+                title="Open songs list to jump immediately"
+                aria-label={`Song ${displayIdx} of ${session.count} — open songs list`}
+                style={{ cursor: 'pointer', border: 'none' }}
+              >
                 <span>{displayIdx} / {session.count}</span>
                 {displayedKey && <span className={styles.presentBottomKeyPill}>{displayedKey}</span>}
-              </div>
+              </button>
 
               <button
                 type="button"
@@ -2956,6 +2944,299 @@ export function LivePerformanceViewer({
               )}
             </div>
           </footer>
+        );
+      })()}
+
+      {/* ── BACK TO LIVE POPUP (followers browsing another song) ─────────── */}
+      {!isHost && offlineSync.navigatedAway && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            bottom: '4.5rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 180,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.65rem',
+            background: '#1a1727',
+            border: '1.5px solid #d4af37',
+            borderRadius: '999px',
+            padding: '0.45rem 0.6rem 0.45rem 0.9rem',
+            boxShadow: '0 8px 28px rgba(0,0,0,0.65)',
+            color: '#f5f3ff',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            maxWidth: 'calc(100vw - 1.5rem)',
+          }}
+        >
+          <span
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: '#ef4444',
+              flexShrink: 0,
+            }}
+            aria-hidden="true"
+          />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Live is on <strong>#{session.index}</strong>
+            {session.chart?.title ? ` · ${session.chart.title}` : ''}
+          </span>
+          <button
+            type="button"
+            onClick={handleSwitchBackToHost}
+            style={{
+              background: 'var(--nb-lime, #b7ef16)',
+              color: '#171717',
+              border: 'none',
+              borderRadius: '999px',
+              padding: '0.28rem 0.7rem',
+              fontSize: '0.78rem',
+              fontWeight: 800,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            Back to Live
+          </button>
+        </div>
+      )}
+
+      {/* ── LIVE SONGS LIST MODAL (quick jump + see live position) ───────── */}
+      {showSongList && (() => {
+        const displayIdx = isHost ? session.index : (offlineSync.navigatedAway ? offlineSync.localIndex : session.index);
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Live songs list"
+            onClick={() => setShowSongList(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.65)',
+              backdropFilter: 'blur(3px)',
+              zIndex: 260,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '28rem',
+                maxHeight: '78vh',
+                display: 'flex',
+                flexDirection: 'column',
+                background: '#171423',
+                border: '1.5px solid rgba(212,175,55,0.45)',
+                borderRadius: '0.85rem',
+                boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '0.8rem 1rem',
+                  borderBottom: '1px solid rgba(255,255,255,0.1)',
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '0.98rem', color: '#f5f3ff', fontWeight: 700 }}>
+                    {session.name || 'Live Setlist'}
+                  </h3>
+                  <p style={{ margin: '0.12rem 0 0', fontSize: '0.74rem', color: '#9ca3af' }}>
+                    {session.count} song{session.count === 1 ? '' : 's'} ·{' '}
+                    {isHost ? 'Tap any song to jump everyone live' : 'Tap any song to preview'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowSongList(false)}
+                  aria-label="Close songs list"
+                  style={{
+                    background: 'rgba(255,255,255,0.08)',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    color: '#e5e7eb',
+                    borderRadius: '0.45rem',
+                    width: '30px',
+                    height: '30px',
+                    cursor: 'pointer',
+                    fontSize: '0.95rem',
+                    fontWeight: 700,
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div style={{ overflowY: 'auto', padding: '0.45rem' }}>
+                {Array.from({ length: session.count }, (_, idx) => {
+                  const songNumber = idx + 1;
+                  const qId = session.queuedChartIds?.[idx];
+                  const matched = qId ? allSongs.find((s) => s.id === qId) : undefined;
+                  const preview = followerPreviewCharts[songNumber];
+                  const isLiveNow = songNumber === session.index;
+                  const isViewingNow = songNumber === displayIdx;
+                  const songTitle =
+                    (isLiveNow ? session.chart?.title : undefined) ||
+                    preview?.title ||
+                    matched?.title ||
+                    `Song ${songNumber}`;
+                  const songKey =
+                    (isLiveNow ? session.chart?.key : undefined) ||
+                    preview?.key ||
+                    matched?.key ||
+                    '';
+
+                  return (
+                    <button
+                      key={`${qId ?? 'idx'}-${songNumber}`}
+                      type="button"
+                      onClick={() => {
+                        setShowSongList(false);
+                        if (isHost) {
+                          void goToSong(songNumber);
+                        } else if (songNumber === session.index) {
+                          handleSwitchBackToHost();
+                        } else {
+                          void browseFollowerToIndex(songNumber);
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        padding: '0.6rem 0.7rem',
+                        marginBottom: '0.2rem',
+                        borderRadius: '0.55rem',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        background: isViewingNow
+                          ? 'rgba(212,175,55,0.2)'
+                          : isLiveNow
+                            ? 'rgba(183,239,22,0.1)'
+                            : 'transparent',
+                        border: isViewingNow
+                          ? '1px solid rgba(212,175,55,0.65)'
+                          : isLiveNow
+                            ? '1px solid rgba(183,239,22,0.35)'
+                            : '1px solid transparent',
+                        color: '#f5f3ff',
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: '1.5rem',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          color: isLiveNow ? '#b7ef16' : '#9ca3af',
+                        }}
+                      >
+                        {songNumber}
+                      </span>
+                      <span
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          fontSize: '0.88rem',
+                          fontWeight: isViewingNow || isLiveNow ? 700 : 500,
+                        }}
+                      >
+                        {songTitle}
+                      </span>
+                      {songKey && (
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            color: '#fde68a',
+                            background: 'rgba(212,175,55,0.16)',
+                            border: '1px solid rgba(212,175,55,0.35)',
+                            borderRadius: '0.35rem',
+                            padding: '0.1rem 0.35rem',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {songKey.replace('b', '♭')}
+                        </span>
+                      )}
+                      {isLiveNow && (
+                        <span
+                          style={{
+                            fontSize: '0.66rem',
+                            fontWeight: 800,
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em',
+                            color: '#171717',
+                            background: '#b7ef16',
+                            borderRadius: '999px',
+                            padding: '0.12rem 0.42rem',
+                            flexShrink: 0,
+                          }}
+                        >
+                          Live
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!isHost && offlineSync.navigatedAway && (
+                <div
+                  style={{
+                    padding: '0.65rem 0.85rem',
+                    borderTop: '1px solid rgba(255,255,255,0.1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    background: 'rgba(183,239,22,0.08)',
+                  }}
+                >
+                  <span style={{ fontSize: '0.76rem', color: '#d9f99d' }}>
+                    Live is on <strong>#{session.index}</strong>
+                    {session.chart?.title ? ` · ${session.chart.title}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowSongList(false);
+                      handleSwitchBackToHost();
+                    }}
+                    style={{
+                      background: '#b7ef16',
+                      color: '#171717',
+                      border: 'none',
+                      borderRadius: '0.45rem',
+                      padding: '0.3rem 0.65rem',
+                      fontSize: '0.76rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Back to Live
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         );
       })()}
 
