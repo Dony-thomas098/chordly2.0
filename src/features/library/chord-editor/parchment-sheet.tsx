@@ -484,6 +484,7 @@ export function ParchmentSheet({
       <div
         className={styles.chartBody}
         data-has-badges={hasBadges}
+        data-zoomed={zoom !== 100 ? 'true' : undefined}
         style={{
           '--badge-col-width': `${effectiveBadgeWidth}px`,
           '--chord-zoom': `${zoom / 100}`,

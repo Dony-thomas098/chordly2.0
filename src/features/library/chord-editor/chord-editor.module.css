@@ -6076,35 +6076,43 @@
 @media screen {
   .desktopTopBar { background: var(--nb-lime-wash); }
 
-  /* Viewer & Full-screen zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
+  /* Viewer, Full-screen & Setlist Present zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
   .fullScreenWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
   .viewerParchmentWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
+  .readingSheet .chartBody[data-zoomed='true'] .lineBarsTrack .barCell .chordSymbolRoot,
   .fullScreenWrapper .readingSheet .lineTextContent,
   .viewerParchmentWrapper .readingSheet .lineTextContent,
+  .readingSheet .chartBody[data-zoomed='true'] .lineTextContent,
   .fullScreenWrapper .readingSheet .lineStartSeparator,
   .viewerParchmentWrapper .readingSheet .lineStartSeparator,
+  .readingSheet .chartBody[data-zoomed='true'] .lineStartSeparator,
   .fullScreenWrapper .readingSheet .barSeparatorSymbol,
-  .viewerParchmentWrapper .readingSheet .barSeparatorSymbol {
+  .viewerParchmentWrapper .readingSheet .barSeparatorSymbol,
+  .readingSheet .chartBody[data-zoomed='true'] .barSeparatorSymbol {
     font-size: calc(clamp(0.75rem, 2.1vw, 1.55rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .lineCueAnnotation,
-  .viewerParchmentWrapper .readingSheet .lineCueAnnotation {
+  .viewerParchmentWrapper .readingSheet .lineCueAnnotation,
+  .readingSheet .chartBody[data-zoomed='true'] .lineCueAnnotation {
     font-size: calc(clamp(0.68rem, 1.65vw, 0.9rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot,
-  .viewerParchmentWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot {
+  .viewerParchmentWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot,
+  .readingSheet .chartBody[data-zoomed='true'] .denseSixBarTrack .barCell .chordSymbolRoot {
     font-size: calc(clamp(0.68rem, 1.9vw, 1.35rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot,
-  .viewerParchmentWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot {
+  .viewerParchmentWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot,
+  .readingSheet .chartBody[data-zoomed='true'] .denseEightBarTrack .barCell .chordSymbolRoot {
     font-size: calc(clamp(0.62rem, 1.7vw, 1.2rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .barCell,
-  .viewerParchmentWrapper .readingSheet .barCell {
+  .viewerParchmentWrapper .readingSheet .barCell,
+  .readingSheet .chartBody[data-zoomed='true'] .barCell {
     height: calc(clamp(28px, 3.4vw, 44px) * var(--chord-zoom, 1)) !important;
   }
 }
