@@ -879,8 +879,8 @@ export function ParchmentSheet({
                               alignItems: 'center',
                               flex: '0 0 auto',
                               width: `${Math.min(100, (line.bars.length / maxBarsAcrossChart) * 100)}%`,
-                              maxWidth: `${Math.min(100, (line.bars.length / maxBarsAcrossChart) * 100)}%`,
-                              minWidth: 0,
+                              minWidth: 'fit-content',
+                              maxWidth: '100%',
                               boxSizing: 'border-box',
                             }}
                           >
@@ -941,8 +941,8 @@ export function ParchmentSheet({
                                     }`}
                                     style={{
                                       flex: `${barFlexGrow} 1 0px`,
-                                      width: '100%',
-                                      minWidth: 0,
+                                      width: 'auto',
+                                      minWidth: 'max-content',
                                       boxSizing: 'border-box',
                                       ...(barBg ? {
                                         background: barBg,

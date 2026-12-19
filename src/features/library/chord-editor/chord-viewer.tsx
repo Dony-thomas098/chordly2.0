@@ -244,17 +244,33 @@ export function ChordViewer({
     return (
       <ChartDisplayProvider value={displayContextValue}>
       <div className={styles.fullScreenWrapper}>
-        {topTabBar}
-        {/* Minimalist Floating '✕' Close Button: floats top-right so chart uses 100% of top space */}
-        <button
-          type="button"
-          className={styles.fullScreenCloseIconBtn}
-          onClick={handleExitFullScreen}
-          aria-label="Close full screen"
-          title="Close (Esc)"
-        >
-          ✕
-        </button>
+        {topTabBar ? (
+          <div className={styles.fullScreenTabHeader}>
+            <div className={styles.fullScreenTabHeaderBar}>
+              {topTabBar}
+            </div>
+            <button
+              type="button"
+              className={`${styles.fullScreenCloseIconBtn} ${styles.fullScreenCloseIconBtnInline}`}
+              onClick={handleExitFullScreen}
+              aria-label="Close full screen"
+              title="Close (Esc)"
+            >
+              ✕
+            </button>
+          </div>
+        ) : (
+          /* Minimalist Floating '✕' Close Button: floats top-right so chart uses 100% of top space */
+          <button
+            type="button"
+            className={styles.fullScreenCloseIconBtn}
+            onClick={handleExitFullScreen}
+            aria-label="Close full screen"
+            title="Close (Esc)"
+          >
+            ✕
+          </button>
+        )}
 
         {fullScreenToast && (
           <div className={styles.fullScreenNoticeToast} role="status">
