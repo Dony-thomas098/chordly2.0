@@ -126,6 +126,23 @@ export interface LibraryViewProps {
 
 const DEFAULT_THEME_ID = 'worship';
 
+function pickRandomFolderThemeId(existingFolders: LibraryFolder[], mode?: string): string {
+  const themeIds = Object.keys(FOLDER_THEMES);
+  if (themeIds.length === 0) return DEFAULT_THEME_ID;
+  const scoped = existingFolders.filter(
+    (f) => f.id !== '__unfiled__' && (!mode || !f.mode || f.mode === mode)
+  );
+  const counts = new Map<string, number>();
+  for (const id of themeIds) counts.set(id, 0);
+  for (const f of scoped) {
+    const t = f.themeId && counts.has(f.themeId) ? f.themeId : DEFAULT_THEME_ID;
+    counts.set(t, (counts.get(t) ?? 0) + 1);
+  }
+  const minCount = Math.min(...counts.values());
+  const candidates = themeIds.filter((id) => (counts.get(id) ?? 0) === minCount);
+  return candidates[Math.floor(Math.random() * candidates.length)] || DEFAULT_THEME_ID;
+}
+
 // Procedural vector background artwork for folder cards & hero banners
 function ProceduralArtworkSvg({ type, className }: { type: FolderTheme['iconType']; className?: string }) {
   if (type === 'worship') {
@@ -1980,7 +1997,7 @@ export function LibraryView({
     if (initialAction === 'newFolder') {
       clearOpenedFromSetlist();
       setNewFolderNameInput('');
-      setSelectedThemeInput(DEFAULT_THEME_ID);
+      setSelectedThemeInput(pickRandomFolderThemeId(folders, mode));
       setModalType('newFolder');
       setViewingSong(null);
       setEditingSong(null);
@@ -4726,7 +4743,7 @@ export function LibraryView({
                       className={styles.paneActionBtn}
                       onClick={() => {
                         setNewFolderNameInput('');
-                        setSelectedThemeInput(DEFAULT_THEME_ID);
+                        setSelectedThemeInput(pickRandomFolderThemeId(folders, mode));
                         setModalType('newFolder');
                       }}
                     >
