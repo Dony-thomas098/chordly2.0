@@ -3134,22 +3134,49 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     hierarchicalBackRef.current = handleHierarchicalBack;
   }, [handleHierarchicalBack]);
 
-  // Parent-based hierarchical Back handler: keep one sentinel guard entry so browser/Android Back
-  // always traverses up the parent hierarchy instead of replaying unrelated module history or exiting.
+  const isAtHomeRoot = Boolean(
+    account &&
+      currentScreen === 'home' &&
+      !liveViewerOpen &&
+      !showLiveManager &&
+      !showJoinLiveModal
+  );
+  const isAtHomeRootRef = useRef(isAtHomeRoot);
+  useEffect(() => {
+    isAtHomeRootRef.current = isAtHomeRoot;
+  }, [isAtHomeRoot]);
+
+  // Parent-based hierarchical Back handler: keep a guard entry whenever the user is
+  // inside any sub-screen/folder/viewer/modal, and allow Back to exit naturally only on Home.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !account) return;
+    if (!isAtHomeRoot && !window.history.state?.chordlyNavGuard) {
+      const targetUrl = window.location.pathname + window.location.search + window.location.hash;
+      window.history.pushState(
+        { ...(window.history.state || {}), chordlyNavGuard: true },
+        '',
+        targetUrl || '/?view=home'
+      );
+    }
+  }, [account, isAtHomeRoot, currentScreen, liveViewerOpen, showLiveManager, showJoinLiveModal]);
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    if (account && !window.history.state?.chordlyNavGuard) {
-      const targetUrl = window.location.pathname + window.location.search + window.location.hash;
-      window.history.replaceState({ chordlyNavBase: true }, '', '/?view=home');
-      window.history.pushState({ chordlyNavGuard: true }, '', targetUrl || '/?view=home');
-    }
-
     const onPopState = () => {
       if (window.history.state?.chordlyEditorGuard || window.history.state?.chordlyFullscreen) return;
+      if (isAtHomeRootRef.current) return;
       hierarchicalBackRef.current();
-      const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
-      window.history.pushState({ chordlyNavGuard: true }, '', restoredUrl || '/?view=home');
+      window.setTimeout(() => {
+        if (!isAtHomeRootRef.current && !window.history.state?.chordlyNavGuard) {
+          const restoredUrl = window.location.pathname + window.location.search + window.location.hash;
+          window.history.pushState(
+            { ...(window.history.state || {}), chordlyNavGuard: true },
+            '',
+            restoredUrl || '/?view=home'
+          );
+        }
+      }, 0);
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
