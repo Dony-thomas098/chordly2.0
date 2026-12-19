@@ -1225,8 +1225,27 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                 const deletedFolderIds = loadDeletedFolderIds(cached.account!, cachedWs.id, 'chords');
                 const clean = serverFolders.filter((f) => !deletedFolderIds.has(f.id));
                 setFolders((prev) => {
+                  const prevMap = new Map(prev.map((p) => [p.id, p]));
                   const sMap = new Map(clean.map((f) => [f.id, f]));
-                  const merged = [...clean, ...prev.filter((p) => !sMap.has(p.id))];
+                  const merged = clean.map((f) => {
+                    const local = prevMap.get(f.id);
+                    const themeId = local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')
+                      ? local.themeId
+                      : f.themeId;
+                    const manualOrder = typeof f.manualOrder === 'number' && f.manualOrder > 0
+                      ? f.manualOrder
+                      : typeof local?.manualOrder === 'number' && local.manualOrder > 0
+                        ? local.manualOrder
+                        : undefined;
+                    return {
+                      ...f,
+                      ...(themeId ? { themeId } : {}),
+                      ...(manualOrder !== undefined ? { manualOrder } : {}),
+                    };
+                  });
+                  for (const p of prev) {
+                    if (!sMap.has(p.id)) merged.push(p);
+                  }
                   saveWorkspaceFolders(cached.account!, cachedWs.id, merged, 'chords');
                   return merged;
                 });
@@ -1433,10 +1452,19 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                   const sMap = new Map(clean.map((f) => [f.id, f]));
                   const merged = clean.map((f) => {
                     const local = prevMap.get(f.id);
-                    if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
-                      return { ...f, themeId: local.themeId };
-                    }
-                    return f;
+                    const themeId = local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')
+                      ? local.themeId
+                      : f.themeId;
+                    const manualOrder = typeof f.manualOrder === 'number' && f.manualOrder > 0
+                      ? f.manualOrder
+                      : typeof local?.manualOrder === 'number' && local.manualOrder > 0
+                        ? local.manualOrder
+                        : undefined;
+                    return {
+                      ...f,
+                      ...(themeId ? { themeId } : {}),
+                      ...(manualOrder !== undefined ? { manualOrder } : {}),
+                    };
                   });
                   for (const p of prev) {
                     if (!sMap.has(p.id)) {
@@ -1612,10 +1640,19 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
               const sMap = new Map(clean.map((f) => [f.id, f]));
               const merged = clean.map((f) => {
                 const local = prevMap.get(f.id);
-                if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
-                  return { ...f, themeId: local.themeId };
-                }
-                return f;
+                const themeId = local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')
+                  ? local.themeId
+                  : f.themeId;
+                const manualOrder = typeof f.manualOrder === 'number' && f.manualOrder > 0
+                  ? f.manualOrder
+                  : typeof local?.manualOrder === 'number' && local.manualOrder > 0
+                    ? local.manualOrder
+                    : undefined;
+                return {
+                  ...f,
+                  ...(themeId ? { themeId } : {}),
+                  ...(manualOrder !== undefined ? { manualOrder } : {}),
+                };
               });
               for (const p of prev) {
                 if (!sMap.has(p.id)) {
@@ -2837,10 +2874,19 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
               const sMap = new Map(clean.map((f) => [f.id, f]));
               const merged = clean.map((f) => {
                 const local = prevMap.get(f.id);
-                if (local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')) {
-                  return { ...f, themeId: local.themeId };
-                }
-                return f;
+                const themeId = local?.themeId && local.themeId !== 'worship' && (!f.themeId || f.themeId === 'worship')
+                  ? local.themeId
+                  : f.themeId;
+                const manualOrder = typeof f.manualOrder === 'number' && f.manualOrder > 0
+                  ? f.manualOrder
+                  : typeof local?.manualOrder === 'number' && local.manualOrder > 0
+                    ? local.manualOrder
+                    : undefined;
+                return {
+                  ...f,
+                  ...(themeId ? { themeId } : {}),
+                  ...(manualOrder !== undefined ? { manualOrder } : {}),
+                };
               });
               for (const p of prev) {
                 if (!sMap.has(p.id)) merged.push(p);

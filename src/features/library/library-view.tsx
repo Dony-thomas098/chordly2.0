@@ -2872,10 +2872,15 @@ export function LibraryView({
               if (existing && (existing.revision || 1) > (f.revision || 1)) {
                 return existing;
               }
-              if (existing?.themeId && existing.themeId !== DEFAULT_THEME_ID && f.themeId === DEFAULT_THEME_ID) {
-                return { ...f, themeId: existing.themeId };
-              }
-              return f;
+              const preservedTheme =
+                existing?.themeId && existing.themeId !== DEFAULT_THEME_ID && f.themeId === DEFAULT_THEME_ID
+                  ? existing.themeId
+                  : f.themeId;
+              const preservedOrder =
+                typeof existing?.manualOrder === 'number' && existing.manualOrder > 0
+                  ? existing.manualOrder
+                  : f.manualOrder;
+              return { ...f, themeId: preservedTheme, manualOrder: preservedOrder };
             });
             const localOnly = prev.filter((f) => !serverMap.has(f.id));
             const combined = [...merged, ...localOnly];
@@ -3543,7 +3548,7 @@ export function LibraryView({
       return f;
     });
     setFolders(reordered);
-    if (activeWorkspace?.id && changedFolders.length > 0) {
+    if (activeWorkspace?.id && changedFolders.length > 0 && (activeWorkspace.id.startsWith('ws-') || activeWorkspace.id.startsWith('demo-'))) {
       for (const changed of changedFolders) {
         void api(
           `workspaces/${activeWorkspace.id}/folders/${changed.id}`,
