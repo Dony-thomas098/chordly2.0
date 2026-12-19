@@ -1468,6 +1468,29 @@
     border-color: #a9600c;
   }
 
+  .readingSheet {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .readingSheet .lineBarsRow {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .readingSheet .lineBarsRow .lineBarsTrackWrapper {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .readingSheet .lineBarsRow .lineBarsTrackWrapper::-webkit-scrollbar {
+    display: none;
+  }
+
   .readingSheet .lineBarsRow .lineBarsTrack {
     min-width: min-content !important;
     max-width: none !important;
@@ -6132,13 +6155,13 @@
   .fullScreenWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot,
   .viewerParchmentWrapper .readingSheet .denseSixBarTrack .barCell .chordSymbolRoot,
   .readingSheet .chartBody[data-zoomed='true'] .denseSixBarTrack .barCell .chordSymbolRoot {
-    font-size: calc(clamp(0.68rem, 1.9vw, 1.35rem) * var(--chord-zoom, 1)) !important;
+    font-size: calc(clamp(0.75rem, 2.1vw, 1.55rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot,
   .viewerParchmentWrapper .readingSheet .denseEightBarTrack .barCell .chordSymbolRoot,
   .readingSheet .chartBody[data-zoomed='true'] .denseEightBarTrack .barCell .chordSymbolRoot {
-    font-size: calc(clamp(0.62rem, 1.7vw, 1.2rem) * var(--chord-zoom, 1)) !important;
+    font-size: calc(clamp(0.75rem, 2.1vw, 1.55rem) * var(--chord-zoom, 1)) !important;
   }
 
   .fullScreenWrapper .readingSheet .barCell,

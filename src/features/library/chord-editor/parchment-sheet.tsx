@@ -737,6 +737,29 @@ export function ParchmentSheet({
                             {capitalizeName(line.subsectionCue)} :
                           </span>
                         )
+                      ) : isEditing && !isFirstLine && !line.isTextLine && onUpdateSubsectionCue ? (
+                        <button
+                          type="button"
+                          className={`${styles.convertLineBtn} ${styles.screenOnlyInputGroup}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const cue = window.prompt('Enter subsection name (e.g., Verse, Chorus, 1 Time):');
+                            if (cue && cue.trim()) {
+                              onUpdateSubsectionCue(section.id, line.id, cue.trim());
+                            }
+                          }}
+                          title="Add a subsection label to this existing line"
+                          aria-label="Add subsection name to this line"
+                          style={{
+                            fontSize: '0.68rem',
+                            padding: '2px 7px',
+                            borderStyle: 'dashed',
+                            opacity: 0.72,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          + Sub
+                        </button>
                       ) : null}
                     </div>
 
