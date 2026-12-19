@@ -2107,24 +2107,6 @@ export function LivePerformanceViewer({
               Follow Host
             </button>
           )}
-          {/* Host Pause/Resume */}
-          {isHost && (
-            <button
-              type="button"
-              className={`${styles.presentToolBtn} ${paused ? styles.presentToolBtnActive : ''}`}
-              onClick={handlePauseResume}
-              disabled={isBusy || screenLocked}
-              title={paused ? 'Resume performance' : 'Pause performance'}
-              aria-label={paused ? 'Resume performance' : 'Pause performance'}
-            >
-              {paused ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>
-              )}
-            </button>
-          )}
-
           {/* 3-dot options menu */}
           <div ref={menuRef} style={{ position: 'relative' }}>
             <button
@@ -2527,31 +2509,6 @@ export function LivePerformanceViewer({
           >
             Dismiss
           </button>
-        </div>
-      )}
-
-      {/* ── PAUSED BANNER ───────────────────────────────────────────────── */}
-      {paused && (
-        <div role="status" style={{
-          background: '#451a03',
-          borderBottom: '1px solid #92400e',
-          padding: '0.4rem 1rem',
-          textAlign: 'center',
-          fontSize: '0.8rem',
-          color: '#fbbf24',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '0.5rem',
-        }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" /></svg>
-          Performance paused
-          {isHost && (
-            <button type="button" onClick={handlePauseResume} disabled={isBusy}
-              style={{ marginLeft: '0.75rem', background: '#d4af37', color: '#1a1200', border: 'none', borderRadius: '0.3rem', padding: '0.25rem 0.65rem', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>
-              Resume
-            </button>
-          )}
         </div>
       )}
 
