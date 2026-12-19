@@ -204,6 +204,10 @@ export function AuthScreen({
   }
 
   function handleGoogleSignIn() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setFailure('You are offline. Connect to the internet to sign in with Google.');
+      return;
+    }
     void perform(async () => {
       const { url } = await api<{ url: string }>('auth/google', {});
       window.location.replace(url);

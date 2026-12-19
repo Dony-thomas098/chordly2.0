@@ -193,7 +193,7 @@ export const DEMO_ACCOUNT: Account = {
   ],
 };
 
-export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean }> {
+export async function loadAccount(): Promise<{ account: Account | null; mockAuthEnabled: boolean; networkError?: boolean }> {
   purgeUnscopedLegacyDrafts();
   const clearStaleSessionHints = () => {
     if (typeof window === 'undefined') return;
@@ -343,11 +343,11 @@ export async function loadAccount(): Promise<{ account: Account | null; mockAuth
       mockAuthEnabled,
     };
   } catch (error) {
-    if (error instanceof RequestError && (error.status === 401 || error.status === 404)) {
+    if (error instanceof RequestError && (error.status === 401 || error.status === 403 || error.status === 404)) {
       clearStaleSessionHints();
-      return { account: null, mockAuthEnabled: false };
+      return { account: null, mockAuthEnabled: false, networkError: false };
     }
-    return { account: null, mockAuthEnabled: false };
+    return { account: null, mockAuthEnabled: false, networkError: true };
   }
 }
 
@@ -1249,7 +1249,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     } catch {}
 
     loadAccount()
-      .then(({ account: result, mockAuthEnabled: allowMock }) => {
+      .then(({ account: result, mockAuthEnabled: allowMock, networkError }) => {
         if (!active) return;
         setMockAuthEnabled(allowMock);
         let currentAcc = result;
@@ -1265,6 +1265,17 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           }
         }
         if (!currentAcc) {
+          if (networkError) {
+            try {
+              const cachedRaw = localStorage.getItem('chordly_cached_session');
+              const cached = cachedRaw ? (JSON.parse(cachedRaw) as { account?: Account }) : null;
+              if (cached?.account?.userId) {
+                // Stay in offline cached mode instead of wiping the session and forcing login
+                setSessionVerified(false);
+                return;
+              }
+            } catch {}
+          }
           try {
             localStorage.removeItem('chordly_cached_session');
             localStorage.removeItem('chordly_returning_user');
