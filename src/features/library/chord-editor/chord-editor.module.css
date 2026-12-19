@@ -559,6 +559,23 @@
   background: #f7eedc;
 }
 
+.keypadBtnBackspace {
+  background: #fef2f2;
+  border-color: #f87171;
+  color: #991b1b;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.keypadBtnBackspace:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+
+.keypadBtnBackspace:active {
+  background: #fecaca;
+}
+
 .paletteBottomActions {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -446,10 +446,8 @@ export function SetlistView({
     e.preventDefault();
     if (!modalTitle.trim()) return;
 
-    const tempId =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : 'stl-' + Date.now();
+    const tempId = 'stl-' + Date.now();
+    const isBand = activeWorkspace.kind === 'band';
     const newSetlist: LibrarySetlist = {
       id: tempId,
       name: modalTitle.trim(),
@@ -470,7 +468,6 @@ export function SetlistView({
     setActiveModal(null);
     setModalTitle('');
     setModalDescription('');
-    showToast(`Created setlist "${newSetlist.name}"`);
 
     // Sync with backend API and adopt the server UUID
     const endpoint =
@@ -483,7 +480,9 @@ export function SetlistView({
       'POST'
     )
       .then((created) => {
-        if (!created?.id) return null;
+        if (!created?.id) {
+          throw new Error('Missing server setlist ID');
+        }
         const resolved = { id: created.id, revision: created.revision ?? 1 };
         onUpdateSetlists((prev) =>
           prev.map((stl) =>
@@ -493,9 +492,21 @@ export function SetlistView({
           )
         );
         setSelectedSetlistId((cur) => (cur === tempId ? resolved.id : cur));
+        showToast(`Created setlist "${newSetlist.name}"`);
         return resolved;
       })
-      .catch(() => null)
+      .catch((err) => {
+        if (isBand) {
+          onUpdateSetlists((prev) => prev.filter((stl) => stl.id !== tempId));
+          setSelectedSetlistId((cur) => (cur === tempId ? null : cur));
+          setMobileScreen('deck');
+          const msg = err instanceof Error && err.message ? err.message : 'check permissions or connection';
+          showToast(`Failed to create band setlist (${msg})`);
+        } else {
+          showToast(`Created setlist "${newSetlist.name}" (saved locally)`);
+        }
+        return null;
+      })
       .finally(() => {
         pendingCreatesRef.current.delete(tempId);
       });
@@ -533,13 +544,17 @@ export function SetlistView({
 
   // Duplicate Setlist
   const handleDuplicateSetlist = (stl: LibrarySetlist) => {
+    const tempId = 'stl-' + Date.now();
+    const isBand = activeWorkspace.kind === 'band';
+    const copySongs = [...(stl.songs || [])];
     const copy: LibrarySetlist = {
       ...stl,
-      id:
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : 'stl-' + Date.now(),
+      id: tempId,
       name: `${stl.name} (Copy)`,
+      songs: copySongs,
+      songsCount: copySongs.length,
+      revision: 1,
+      workspaceId: activeWorkspace.id,
       updatedAt: 'Just now',
       updatedTimestamp: Date.now(),
     };
@@ -547,7 +562,49 @@ export function SetlistView({
     onUpdateSetlists((prev) => [copy, ...prev]);
     setSelectedSetlistId(copy.id);
     setMobileScreen('detail');
-    showToast(`Duplicated "${stl.name}"`);
+
+    const endpoint =
+      mode === 'lyrics'
+        ? `workspaces/${activeWorkspace.id}/lyric-setlists`
+        : `workspaces/${activeWorkspace.id}/setlists`;
+    const isUuid = (val: string) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+    const createPromise = api<{ id?: string; revision?: number }>(
+      endpoint,
+      { name: copy.name, songs: copySongs.filter(isUuid) },
+      'POST'
+    )
+      .then((created) => {
+        if (!created?.id) {
+          throw new Error('Missing server setlist ID');
+        }
+        const resolved = { id: created.id, revision: created.revision ?? 1 };
+        onUpdateSetlists((prev) =>
+          prev.map((item) =>
+            item.id === tempId
+              ? { ...item, id: resolved.id, revision: resolved.revision }
+              : item
+          )
+        );
+        setSelectedSetlistId((cur) => (cur === tempId ? resolved.id : cur));
+        showToast(`Duplicated "${stl.name}"`);
+        return resolved;
+      })
+      .catch((err) => {
+        if (isBand) {
+          onUpdateSetlists((prev) => prev.filter((item) => item.id !== tempId));
+          setSelectedSetlistId((cur) => (cur === tempId ? stl.id : cur));
+          const msg = err instanceof Error && err.message ? err.message : 'check permissions or connection';
+          showToast(`Failed to duplicate band setlist (${msg})`);
+        } else {
+          showToast(`Duplicated "${stl.name}" (saved locally)`);
+        }
+        return null;
+      })
+      .finally(() => {
+        pendingCreatesRef.current.delete(tempId);
+      });
+    pendingCreatesRef.current.set(tempId, createPromise);
   };
 
   // Toggle Favorite

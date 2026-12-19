@@ -956,9 +956,12 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const endpoint = area === 'lyrics'
       ? `workspaces/${activeWorkspace.id}/lyric-setlists`
       : `workspaces/${activeWorkspace.id}/setlists`;
+    const isBand = activeWorkspace.kind === 'band';
     api<{ id?: string; revision?: number }>(endpoint, { name, songs: [] }, 'POST')
       .then((created) => {
-        if (!created?.id) return;
+        if (!created?.id) {
+          throw new Error('Missing server setlist ID');
+        }
         setSetlists((prev) => {
           const next = prev.map((stl) =>
             stl.id === tempId
@@ -969,7 +972,16 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
           return next;
         });
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('Failed to create setlist on backend:', err);
+        if (isBand) {
+          setSetlists((prev) => {
+            const next = prev.filter((stl) => stl.id !== tempId);
+            saveWorkspaceSetlists(account, activeWorkspace.id, next, area);
+            return next;
+          });
+        }
+      });
   }
 
   const handleSaveQuickSetAsSetlist = useCallback((name: string, songIds: string[], serverId?: string) => {
@@ -3022,7 +3034,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('pageshow', onPageShow);
     };
-  }, [account]);
+  }, [account, currentScreen]);
 
   // Auto-open live session when navigating directly to `/live/[sessionId]`
   useEffect(() => {

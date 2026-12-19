@@ -969,7 +969,9 @@ export function ChordEditor({
 
   const handleBackspace = useCallback(() => {
     if (!selectedBar || readOnly) return;
-    const curChord = activeBar?.chord || '';
+    const isTwoEvent = Boolean(activeBar?.events && activeBar.events.length >= 2);
+    const evIdx = isTwoEvent ? Math.min(activeEventIndex, activeBar!.events!.length - 1) : 0;
+    const curChord = isTwoEvent ? (activeBar!.events![evIdx]?.chord || '') : (activeBar?.chord || '');
     if (!curChord || curChord === '–' || curChord === '-') {
       goToPrevBar();
       return;
@@ -985,14 +987,25 @@ export function ChordEditor({
             ...line,
             bars: line.bars.map((bar) => {
               if (bar.id !== selectedBar.barId) return bar;
-              return { ...bar, chord: nextChord };
+              if (!isTwoEvent) {
+                return { ...bar, chord: nextChord };
+              }
+              const nextEvents = bar.events!.map((ev, idx) =>
+                idx === evIdx ? { ...ev, chord: nextChord } : ev
+              );
+              const sorted = [...nextEvents].sort((a, b) => a.beat - b.beat);
+              return {
+                ...bar,
+                events: nextEvents,
+                chord: sorted.map((e) => e.chord).filter(Boolean).join('  '),
+              };
             }),
           };
         }),
       };
     });
     updateChart({ ...chart, sections: nextSections });
-  }, [activeBar?.chord, chart, goToPrevBar, readOnly, selectedBar, updateChart]);
+  }, [activeBar?.chord, activeBar?.events, activeEventIndex, chart, goToPrevBar, readOnly, selectedBar, updateChart]);
 
   const handlePhysicalKeyInput = useCallback((key: string, isShift: boolean) => {
     if (!selectedBar || readOnly) return;
@@ -2529,6 +2542,15 @@ export function ChordEditor({
                   {mod === 'maj7' ? 'Δ' : mod === 'dim' ? 'dim °' : mod === 'aug' ? 'aug +' : mod}
                 </button>
               ))}
+              <button
+                type="button"
+                className={`${styles.keypadBtn} ${styles.keypadBtnBackspace}`}
+                onClick={handleBackspace}
+                aria-label="Backspace"
+                title="Backspace (delete last character, or previous bar when empty)"
+              >
+                ⌫
+              </button>
             </>
           ) : (
             <>
@@ -2550,6 +2572,15 @@ export function ChordEditor({
                 onClick={handleOpenTextModal}
               >
                 Text
+              </button>
+              <button
+                type="button"
+                className={`${styles.keypadBtn} ${styles.keypadBtnBackspace}`}
+                onClick={handleBackspace}
+                aria-label="Backspace"
+                title="Backspace (delete last character, or previous bar when empty)"
+              >
+                ⌫
               </button>
             </>
           )}
@@ -3974,6 +4005,16 @@ export function ChordEditor({
                     {m}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className={`${styles.keypadBtn} ${styles.keypadBtnBackspace}`}
+                  onClick={handleBackspace}
+                  disabled={readOnly}
+                  aria-label="Backspace"
+                  title="Backspace (delete last character, or previous bar when empty)"
+                >
+                  ⌫
+                </button>
               </>
             ) : (
               <>
