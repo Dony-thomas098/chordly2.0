@@ -5393,45 +5393,56 @@
 
 
 
-/* Save Destination Modal */
+/* Save Destination Modal (Homepage Cream & Lime Theme) */
 .destOptionCard {
-  background: #191410;
-  border: 1px solid rgba(212, 175, 55, 0.25);
+  background: var(--nb-surface, #fffef6);
+  border: 2px solid var(--nb-line, #171717);
   border-radius: 8px;
   padding: 0.85rem;
   margin-bottom: 0.65rem;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
 }
 
 .destOptionCard:hover {
-  border-color: rgba(212, 175, 55, 0.5);
-  background: rgba(212, 175, 55, 0.06);
+  background: var(--nb-lime-wash, #f1f8cf);
+  box-shadow: 2px 2px 0 var(--nb-line, #171717);
 }
 
 .destOptionCardSelected {
-  border-color: #d4af37 !important;
-  background: rgba(212, 175, 55, 0.12) !important;
-  box-shadow: 0 0 12px rgba(212, 175, 55, 0.15);
+  border-color: var(--nb-line, #171717) !important;
+  background: var(--nb-lime, #d7ed79) !important;
+  box-shadow: 3px 3px 0 var(--nb-line, #171717);
 }
 
 .destOptionHeader {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-weight: 700;
+  font-weight: 800;
   font-size: 0.95rem;
-  color: #fef3c7;
+  color: var(--nb-ink, #171717);
+}
+
+.destOptionHeader input[type="radio"] {
+  accent-color: #171717;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
 }
 
 .destOptionDesc {
   font-size: 0.8rem;
-  color: #a89e90;
+  color: #3f3f46;
   padding-left: 1.6rem;
   line-height: 1.35;
+}
+
+.destOptionCardSelected .destOptionDesc {
+  color: #171717;
 }
 
 .destOptionInputRow {
@@ -5444,12 +5455,13 @@
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  background: #14100c;
-  color: #fef3c7;
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: #ffffff;
+  color: #171717;
+  border: 2px solid var(--nb-line, #171717);
   padding: 0.45rem 0.65rem;
   border-radius: 6px;
   font-size: 0.88rem;
+  font-weight: 600;
   outline: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5457,7 +5469,7 @@
 }
 
 .destSelect:focus {
-  border-color: #f59e0b;
+  box-shadow: 2px 2px 0 var(--nb-line, #171717);
 }
 
 .destInput {
@@ -5465,17 +5477,18 @@
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  background: #14100c;
-  color: #fef3c7;
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  background: #ffffff;
+  color: #171717;
+  border: 2px solid var(--nb-line, #171717);
   padding: 0.45rem 0.65rem;
   border-radius: 6px;
   font-size: 0.88rem;
+  font-weight: 600;
   outline: none;
 }
 
 .destInput:focus {
-  border-color: #f59e0b;
+  box-shadow: 2px 2px 0 var(--nb-line, #171717);
 }
 
 /* --------------------------------------------------------------------------

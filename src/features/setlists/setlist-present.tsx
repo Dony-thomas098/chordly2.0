@@ -1217,6 +1217,7 @@ export function SetlistPresent({
           <ChordEditor
             initialChart={chordChart}
             workspaceId={activeWorkspace?.id ?? null}
+            folderId={activeSong.folder_id ?? null}
             folders={folders}
             libraryMode="chords"
             onSave={handleSaveEditedChart}

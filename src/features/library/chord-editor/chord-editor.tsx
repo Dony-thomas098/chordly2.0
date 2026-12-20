@@ -2132,7 +2132,15 @@ export function ChordEditor({
             </h3>
             <p className={styles.pasteModalDesc}>
               Choose where to save &ldquo;{chart.title || 'Untitled Song'}&rdquo; in your{' '}
-              <strong style={{ color: '#f59e0b' }}>
+              <strong
+                style={{
+                  background: 'var(--nb-lime, #d7ed79)',
+                  color: '#171717',
+                  border: '1.5px solid #171717',
+                  borderRadius: '4px',
+                  padding: '0 0.35rem',
+                }}
+              >
                 {libraryMode === 'lyrics' ? 'Lyrics' : 'Chords'}
               </strong>{' '}
               library:
