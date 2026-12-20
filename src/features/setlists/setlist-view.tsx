@@ -116,15 +116,24 @@ export function SetlistView({
     return null;
   });
 
+  // Track which initialPresentId we have already auto-opened so exiting never re-opens it
+  const appliedInitialPresentRef = useRef<string | null>(null);
+
   // Keep presentation setlist synced when setlists arrive or initialPresentId changes
   useEffect(() => {
-    if (initialPresentId && setlists.length > 0) {
+    if (!initialPresentId) {
+      appliedInitialPresentRef.current = null;
+      return;
+    }
+    if (appliedInitialPresentRef.current === initialPresentId) return;
+    if (setlists.length > 0) {
       const match = setlists.find((s) => s.id === initialPresentId);
-      if (match && (!presentationSetlist || presentationSetlist.id !== match.id)) {
+      if (match) {
+        appliedInitialPresentRef.current = initialPresentId;
         setPresentationSetlist(match);
       }
     }
-  }, [initialPresentId, setlists, presentationSetlist]);
+  }, [initialPresentId, setlists]);
 
   // Modals
   const [activeModal, setActiveModal] = useState<'create' | 'edit' | 'addSongs' | 'deleteConfirm' | null>(null);

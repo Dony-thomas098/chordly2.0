@@ -224,6 +224,12 @@ export function SetlistPresent({
   const [manualShifts, setManualShifts] = useState<Record<string, number>>({});
   const [editingChart, setEditingChart] = useState(false);
   const [isRefreshingChart, setIsRefreshingChart] = useState(false);
+  const [pendingSaveChart, setPendingSaveChart] = useState<ChordChartData | null>(null);
+  const [saveChoice, setSaveChoice] = useState<'overwrite' | 'existing_folder' | 'new_folder' | 'copy'>('overwrite');
+  const [saveTargetFolderId, setSaveTargetFolderId] = useState<string>('');
+  const [saveNewFolderName, setSaveNewFolderName] = useState('');
+  const [saveCopyTitle, setSaveCopyTitle] = useState('');
+  const [isConfirmingSave, setIsConfirmingSave] = useState(false);
   const [presentToast, setPresentToast] = useState<string | null>(null);
   const showPresentToast = useCallback((msg: string) => {
     setPresentToast(msg);
@@ -600,33 +606,104 @@ export function SetlistPresent({
 
   const handleSaveEditedChart = async (updated: ChordChartData) => {
     if (!api || !activeWorkspace?.id || !activeSong?.id) return;
-    const saved = await api<Partial<LibrarySong>>(
-      `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
-      {
-        title: updated.title,
-        content: updated,
-        key: updated.key,
-        bpm: updated.bpm,
-        timeSignature: updated.timeSignature,
-        ...(activeSong.revision ? { revision: activeSong.revision } : {}),
-      },
-      'PATCH'
-    );
-    setFetchedDetailsMap((prev) => ({
-      ...prev,
-      [activeSong.id]: {
-        ...activeSong,
-        ...(saved || {}),
-        title: updated.title,
-        key: updated.key || activeSong.key,
-        bpm: updated.bpm || activeSong.bpm,
-        timeSignature: updated.timeSignature || activeSong.timeSignature,
-        content: updated,
-        revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
-      },
-    }));
-    setEditingChart(false);
-    showPresentToast('Saved — members can press Refresh to see updates');
+    const defaultFolder =
+      activeSong.folder_id ||
+      folders.find((f) => f.id !== '__unfiled__' && (!f.mode || f.mode === 'chords'))?.id ||
+      '';
+    setSaveChoice('overwrite');
+    setSaveTargetFolderId(defaultFolder);
+    setSaveNewFolderName('');
+    setSaveCopyTitle(`${updated.title || activeSong.title} (Copy)`);
+    setPendingSaveChart(updated);
+  };
+
+  const handleConfirmSaveChoice = async () => {
+    if (!api || !activeWorkspace?.id || !activeSong?.id || !pendingSaveChart || isConfirmingSave) return;
+    setIsConfirmingSave(true);
+    const updated = pendingSaveChart;
+    try {
+      if (saveChoice === 'copy') {
+        const copyTitle = saveCopyTitle.trim() || `${updated.title || activeSong.title} (Copy)`;
+        await api<Partial<LibrarySong>>(
+          `workspaces/${activeWorkspace.id}/charts`,
+          {
+            title: copyTitle,
+            content: { ...updated, title: copyTitle },
+            key: updated.key,
+            bpm: updated.bpm,
+            timeSignature: updated.timeSignature,
+            folderId: saveTargetFolderId || activeSong.folder_id || null,
+          },
+          'POST'
+        );
+        setPendingSaveChart(null);
+        setEditingChart(false);
+        showPresentToast(`Saved copy "${copyTitle}" — original unchanged`);
+        return;
+      }
+
+      let targetFolderId: string | null | undefined = activeSong.folder_id ?? null;
+      if (saveChoice === 'existing_folder') {
+        targetFolderId = saveTargetFolderId || null;
+      } else if (saveChoice === 'new_folder') {
+        const folderName = saveNewFolderName.trim();
+        if (!folderName) {
+          showPresentToast('Enter a folder name first');
+          setIsConfirmingSave(false);
+          return;
+        }
+        const newFolder = await api<{ id?: string }>(
+          `workspaces/${activeWorkspace.id}/folders`,
+          { name: folderName, mode: 'chords' },
+          'POST'
+        );
+        if (!newFolder?.id) {
+          throw new Error('Could not create folder');
+        }
+        targetFolderId = newFolder.id;
+      }
+
+      const saved = await api<Partial<LibrarySong>>(
+        `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
+        {
+          title: updated.title,
+          content: updated,
+          key: updated.key,
+          bpm: updated.bpm,
+          timeSignature: updated.timeSignature,
+          folderId: targetFolderId,
+          ...(activeSong.revision ? { revision: activeSong.revision } : {}),
+        },
+        'PATCH'
+      );
+      setFetchedDetailsMap((prev) => ({
+        ...prev,
+        [activeSong.id]: {
+          ...activeSong,
+          ...(saved || {}),
+          title: updated.title,
+          key: updated.key || activeSong.key,
+          bpm: updated.bpm || activeSong.bpm,
+          timeSignature: updated.timeSignature || activeSong.timeSignature,
+          folder_id: targetFolderId,
+          content: updated,
+          revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
+        },
+      }));
+      setPendingSaveChart(null);
+      setEditingChart(false);
+      showPresentToast(
+        saveChoice === 'new_folder'
+          ? `Saved to new folder "${saveNewFolderName.trim()}"`
+          : saveChoice === 'existing_folder'
+            ? 'Saved to selected folder — members can press Refresh'
+            : 'Saved — members can press Refresh to see updates'
+      );
+    } catch {
+      showPresentToast('Could not save chart — check connection or permissions');
+    } finally {
+      setIsConfirmingSave(false);
+    }
   };
 
   return (
@@ -1221,10 +1298,246 @@ export function SetlistPresent({
             folders={folders}
             libraryMode="chords"
             onSave={handleSaveEditedChart}
-            onClose={() => setEditingChart(false)}
+            onClose={() => {
+              setPendingSaveChart(null);
+              setEditingChart(false);
+            }}
           />
         </div>
       )}
+
+      {pendingSaveChart && activeSong && (() => {
+        const chordFolders = folders.filter(
+          (f) => f.id !== '__unfiled__' && (!f.mode || f.mode === 'chords')
+        );
+        const cardStyle = (active: boolean): React.CSSProperties => ({
+          background: active ? 'var(--nb-lime, #d7ed79)' : 'var(--nb-surface, #fffef6)',
+          border: '2px solid var(--nb-line, #171717)',
+          borderRadius: '8px',
+          padding: '0.75rem 0.85rem',
+          marginBottom: '0.55rem',
+          cursor: 'pointer',
+          boxShadow: active ? '3px 3px 0 var(--nb-line, #171717)' : 'none',
+          color: '#171717',
+        });
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Save chart options"
+            onClick={() => !isConfirmingSave && setPendingSaveChart(null)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1400,
+              background: 'rgba(0,0,0,0.55)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: '100%',
+                maxWidth: '460px',
+                background: 'var(--nb-surface, #fffef6)',
+                border: '2px solid var(--nb-line, #171717)',
+                borderRadius: '12px',
+                boxShadow: '5px 5px 0 var(--nb-line, #171717)',
+                padding: '1.1rem 1.2rem',
+                color: '#171717',
+              }}
+            >
+              <h3 style={{ margin: '0 0 0.25rem', fontSize: '1.05rem', fontWeight: 800 }}>
+                Save Changes
+              </h3>
+              <p style={{ margin: '0 0 0.85rem', fontSize: '0.82rem', color: '#3f3f46' }}>
+                Choose how to save &ldquo;{pendingSaveChart.title || activeSong.title}&rdquo;:
+              </p>
+
+              <div style={cardStyle(saveChoice === 'overwrite')} onClick={() => setSaveChoice('overwrite')}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    checked={saveChoice === 'overwrite'}
+                    onChange={() => setSaveChoice('overwrite')}
+                    style={{ accentColor: '#171717' }}
+                  />
+                  Overwrite existing chart
+                </label>
+                <div style={{ fontSize: '0.77rem', color: '#27272a', paddingLeft: '1.5rem', marginTop: '0.2rem' }}>
+                  Updates it directly in its current folder.
+                </div>
+              </div>
+
+              <div style={cardStyle(saveChoice === 'existing_folder')} onClick={() => setSaveChoice('existing_folder')}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    checked={saveChoice === 'existing_folder'}
+                    onChange={() => setSaveChoice('existing_folder')}
+                    style={{ accentColor: '#171717' }}
+                  />
+                  Save to existing folder
+                </label>
+                {saveChoice === 'existing_folder' && (
+                  <div style={{ paddingLeft: '1.5rem', marginTop: '0.45rem' }}>
+                    <select
+                      value={saveTargetFolderId}
+                      onChange={(e) => setSaveTargetFolderId(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '0.42rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '2px solid #171717',
+                        background: '#ffffff',
+                        color: '#171717',
+                        fontWeight: 600,
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      <option value="">Library Root (No Folder)</option>
+                      {chordFolders.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div style={cardStyle(saveChoice === 'new_folder')} onClick={() => setSaveChoice('new_folder')}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    checked={saveChoice === 'new_folder'}
+                    onChange={() => setSaveChoice('new_folder')}
+                    style={{ accentColor: '#171717' }}
+                  />
+                  Save to new folder
+                </label>
+                {saveChoice === 'new_folder' && (
+                  <div style={{ paddingLeft: '1.5rem', marginTop: '0.45rem' }}>
+                    <input
+                      type="text"
+                      value={saveNewFolderName}
+                      onChange={(e) => setSaveNewFolderName(e.target.value)}
+                      placeholder="New folder name…"
+                      autoFocus
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '0.42rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '2px solid #171717',
+                        background: '#ffffff',
+                        color: '#171717',
+                        fontWeight: 600,
+                        fontSize: '0.84rem',
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div style={cardStyle(saveChoice === 'copy')} onClick={() => setSaveChoice('copy')}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    checked={saveChoice === 'copy'}
+                    onChange={() => setSaveChoice('copy')}
+                    style={{ accentColor: '#171717' }}
+                  />
+                  Make a copy (keep original)
+                </label>
+                {saveChoice === 'copy' && (
+                  <div style={{ paddingLeft: '1.5rem', marginTop: '0.45rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                    <input
+                      type="text"
+                      value={saveCopyTitle}
+                      onChange={(e) => setSaveCopyTitle(e.target.value)}
+                      placeholder="Copy title…"
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '0.42rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '2px solid #171717',
+                        background: '#ffffff',
+                        color: '#171717',
+                        fontWeight: 600,
+                        fontSize: '0.84rem',
+                      }}
+                    />
+                    <select
+                      value={saveTargetFolderId}
+                      onChange={(e) => setSaveTargetFolderId(e.target.value)}
+                      style={{
+                        width: '100%',
+                        padding: '0.42rem 0.6rem',
+                        borderRadius: '6px',
+                        border: '2px solid #171717',
+                        background: '#ffffff',
+                        color: '#171717',
+                        fontWeight: 600,
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      <option value="">Library Root (No Folder)</option>
+                      {chordFolders.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '0.9rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setPendingSaveChart(null)}
+                  disabled={isConfirmingSave}
+                  style={{
+                    background: '#ffffff',
+                    color: '#171717',
+                    border: '2px solid #171717',
+                    borderRadius: '8px',
+                    padding: '0.45rem 0.9rem',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmSaveChoice()}
+                  disabled={isConfirmingSave}
+                  style={{
+                    background: 'var(--nb-lime, #d7ed79)',
+                    color: '#171717',
+                    border: '2px solid #171717',
+                    borderRadius: '8px',
+                    padding: '0.45rem 1rem',
+                    fontWeight: 800,
+                    fontSize: '0.85rem',
+                    boxShadow: '2px 2px 0 #171717',
+                    cursor: isConfirmingSave ? 'wait' : 'pointer',
+                  }}
+                >
+                  {isConfirmingSave ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
