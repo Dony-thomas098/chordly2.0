@@ -93,17 +93,17 @@ export function SetlistView({
 
   // Active selected setlist
   const [selectedSetlistId, setSelectedSetlistId] = useState<string | null>(() => {
-    if (initialSetlistId) return initialSetlistId;
-    const modeMatches = setlists.filter((s) => (s.mode ? s.mode === mode : mode === 'chords'));
-    if (modeMatches.length > 0) return modeMatches[0].id;
-    if (setlists.length > 0) return setlists[0].id;
-    return null;
+    return initialSetlistId || null;
   });
 
   // Keep selected setlist in sync when initialSetlistId prop changes
   useEffect(() => {
     if (initialSetlistId) {
       setSelectedSetlistId(initialSetlistId);
+      setMobileScreen('detail');
+    } else {
+      setSelectedSetlistId(null);
+      setMobileScreen('deck');
     }
   }, [initialSetlistId]);
 
@@ -180,6 +180,8 @@ export function SetlistView({
   useEffect(() => {
     if (initialSetlistId) {
       setMobileScreen('detail');
+    } else {
+      setMobileScreen('deck');
     }
   }, [initialSetlistId]);
 

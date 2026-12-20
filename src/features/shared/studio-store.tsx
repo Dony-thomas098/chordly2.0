@@ -2179,8 +2179,8 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     setInitialFolderId(null);
     setInitialAction(null);
     setInitialSongTitle(null);
-    if (targetSetlistId) setInitialSetlistId(targetSetlistId);
-    if (targetPresentId) setInitialPresentId(targetPresentId);
+    setInitialSetlistId(targetSetlistId ?? null);
+    setInitialPresentId(targetPresentId ?? null);
     setCurrentScreen('setlists');
     saveNavState({
       screen: 'setlists',
