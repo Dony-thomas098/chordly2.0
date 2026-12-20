@@ -4718,8 +4718,7 @@
   min-width: 0 !important;
 }
 
-.cleanPrintSheet .lineBarsTrackWrapper,
-.cleanPrintSheet .lineBarsTrack {
+.cleanPrintSheet .lineBarsTrackWrapper {
   display: flex !important;
   align-items: center !important;
   flex: 1 1 0px !important;
@@ -4727,9 +4726,15 @@
   min-width: 0 !important;
 }
 
+.cleanPrintSheet .lineBarsTrack {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+
 .cleanPrintSheet .barCell {
-  flex: 1 1 auto !important;
-  min-width: max-content !important;
+  flex: 1 1 0px !important;
+  min-width: 0 !important;
   height: auto !important;
   min-height: 30px !important;
   padding: 2px 4px !important;
@@ -5262,8 +5267,8 @@
     font-size: 0.76rem !important;
   }
   .cleanPrintSheet .barCell {
-    flex: 1 1 auto !important;
-    min-width: max-content !important;
+    flex: 1 1 0px !important;
+    min-width: 0 !important;
     height: auto !important;
     min-height: 30px !important;
     padding: 2px 4px !important;
