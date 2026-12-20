@@ -1470,7 +1470,19 @@
 
   .readingSheet {
     max-width: 100%;
-    overflow-x: hidden;
+    overflow: visible;
+  }
+
+  .readingSheet .chartBody {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .readingSheet .chartBody::-webkit-scrollbar {
+    display: none;
   }
 
   .readingSheet .lineBarsRow {
@@ -1481,14 +1493,7 @@
   .readingSheet .lineBarsRow .lineBarsTrackWrapper {
     max-width: 100%;
     min-width: 0;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  .readingSheet .lineBarsRow .lineBarsTrackWrapper::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
   }
 
   .readingSheet .lineBarsRow .lineBarsTrack {
