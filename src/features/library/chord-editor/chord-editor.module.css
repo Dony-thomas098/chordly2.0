@@ -1407,12 +1407,12 @@
 }
 
 .multiChordBarCell {
-  flex-grow: 1.4 !important;
+  flex-grow: 1 !important;
   min-width: max-content !important;
 }
 
 .denseMultiChordBarCell {
-  flex-grow: 2.1 !important;
+  flex-grow: 1 !important;
   min-width: max-content !important;
 }
 
@@ -1523,7 +1523,7 @@
 
 @media screen and (min-width: 769px) {
   .editableBar:has(> .multiChordBar) {
-    flex-grow: 1.65 !important;
+    flex-grow: 1 !important;
     padding-inline: 0.3rem;
   }
 

@@ -937,13 +937,9 @@ export function ParchmentSheet({
                               );
                               const isDenseMultiChordBar = barPartsCount >= 3;
 
-                              const barFlexGrow = barPartsCount >= 4
-                                ? 2.3
-                                : barPartsCount === 3
-                                ? 1.8
-                                : barPartsCount === 2
-                                ? 1.4
-                                : 1;
+                              // Keep equal baseline column widths so vertical bar lines align across rows;
+                              // minWidth: 'max-content' still expands any bar whose chord text needs more room.
+                              const barFlexGrow = 1;
 
                               const barMeta = rInfo.bars[bIdx];
                               const barBg = barMeta?.barTheme?.bg;

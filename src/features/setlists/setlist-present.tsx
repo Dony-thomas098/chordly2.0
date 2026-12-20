@@ -6,6 +6,7 @@ import libStyles from '../library/library.module.css';
 import chordStyles from '../library/chord-editor/chord-editor.module.css';
 import { GoldFiligreeCorner, ParchmentSheet } from '../library/chord-editor/parchment-sheet';
 import { ChartDisplayProvider, isFlatKey, resolveInstrumentDefault, useChartDisplay } from '../library/chord-editor/chart-display-context';
+import { ChordEditor } from '../library/chord-editor/chord-editor';
 import { normalizeChartData, type ChordChartData } from '../library/chord-editor/chord-types';
 import type { LibrarySong, LibrarySetlist, LibraryFolder } from '../library/library-view';
 import type { Workspace } from '../shared/types';
@@ -190,12 +191,46 @@ export function SetlistPresent({
   // UI state
   const [screenLocked, setScreenLocked] = useState(false);
   const [showLockToast, setShowLockToast] = useState(false);
-  const [chordsZoom, setChordsZoom] = useState(100);
-  const [lyricsZoom, setLyricsZoom] = useState(100);
+  const zoomStorageKey = `chordly_present_zoom_${activeWorkspace?.id || 'default'}_${mode}_${setlist.id}`;
+  const [zoomBySong, setZoomBySong] = useState<Record<string, number>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem(zoomStorageKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(zoomStorageKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      setZoomBySong(parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {});
+    } catch {
+      setZoomBySong({});
+    }
+  }, [zoomStorageKey]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(zoomStorageKey, JSON.stringify(zoomBySong));
+    } catch {}
+  }, [zoomStorageKey, zoomBySong]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [brightness, setBrightness] = useState(100); // 40 - 100
   const [showMenu, setShowMenu] = useState(false);
   const [manualShifts, setManualShifts] = useState<Record<string, number>>({});
+  const [editingChart, setEditingChart] = useState(false);
+  const [isRefreshingChart, setIsRefreshingChart] = useState(false);
+  const [presentToast, setPresentToast] = useState<string | null>(null);
+  const showPresentToast = useCallback((msg: string) => {
+    setPresentToast(msg);
+    window.setTimeout(() => {
+      setPresentToast((cur) => (cur === msg ? null : cur));
+    }, 2800);
+  }, []);
 
   // Dynamic detail fetching map
   const [fetchedDetailsMap, setFetchedDetailsMap] = useState<Record<string, LibrarySong>>({});
@@ -446,6 +481,7 @@ export function SetlistPresent({
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (editingChart) return;
       // If typing in an input or textarea, skip presentation shortcuts
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
@@ -487,10 +523,22 @@ export function SetlistPresent({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNextSong, goToPrevSong, handleExit, screenLocked, drawerOpen, showMenu]);
+  }, [goToNextSong, goToPrevSong, handleExit, screenLocked, drawerOpen, showMenu, editingChart]);
 
-  const zoomLevel = isLyricsSong ? lyricsZoom : chordsZoom;
-  const setZoomLevel = isLyricsSong ? setLyricsZoom : setChordsZoom;
+  const activeZoomKey = `${isLyricsSong ? 'lyrics' : 'chords'}:${activeSong?.id || `idx-${currentIndex}`}`;
+  const zoomLevel = zoomBySong[activeZoomKey] ?? 100;
+  const setZoomLevel = (updater: number | ((prev: number) => number)) => {
+    setZoomBySong((prev) => {
+      const current = prev[activeZoomKey] ?? 100;
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      if (next === 100) {
+        const rest = { ...prev };
+        delete rest[activeZoomKey];
+        return rest;
+      }
+      return { ...prev, [activeZoomKey]: next };
+    });
+  };
 
   // Zoom handlers
   const handleZoomIn = () => {
@@ -506,6 +554,79 @@ export function SetlistPresent({
   const handleResetZoom = () => {
     if (screenLocked) return;
     setZoomLevel(100);
+  };
+
+  const canEditCurrentChart = Boolean(
+    activeWorkspace &&
+      api &&
+      activeSong &&
+      !isLyricsSong &&
+      (activeWorkspace.kind !== 'band' ||
+        activeWorkspace.member_role === 'owner' ||
+        activeWorkspace.member_role === 'admin' ||
+        activeWorkspace.member_role === 'editor' ||
+        Boolean(activeWorkspace.chords_admin))
+  );
+
+  const handleRefreshCurrentChart = async () => {
+    if (!api || !activeWorkspace?.id || !activeSong?.id || isRefreshingChart) return;
+    setIsRefreshingChart(true);
+    try {
+      const endpoint = isLyricsSong
+        ? `workspaces/${activeWorkspace.id}/lyrics/${activeSong.id}`
+        : `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`;
+      const detail = await api<Partial<LibrarySong>>(endpoint);
+      if (detail && detail.id) {
+        setFetchedDetailsMap((prev) => ({
+          ...prev,
+          [activeSong.id]: {
+            ...activeSong,
+            ...detail,
+            content: detail.content ?? activeSong.content,
+            key: detail.key || (detail as any).musical_key || activeSong.key,
+            bpm: detail.bpm || activeSong.bpm,
+          },
+        }));
+        showPresentToast('Chart refreshed');
+      } else {
+        showPresentToast('No updates available');
+      }
+    } catch {
+      showPresentToast('Could not refresh chart — check connection');
+    } finally {
+      setIsRefreshingChart(false);
+    }
+  };
+
+  const handleSaveEditedChart = async (updated: ChordChartData) => {
+    if (!api || !activeWorkspace?.id || !activeSong?.id) return;
+    const saved = await api<Partial<LibrarySong>>(
+      `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
+      {
+        title: updated.title,
+        content: updated,
+        key: updated.key,
+        bpm: updated.bpm,
+        timeSignature: updated.timeSignature,
+        ...(activeSong.revision ? { revision: activeSong.revision } : {}),
+      },
+      'PATCH'
+    );
+    setFetchedDetailsMap((prev) => ({
+      ...prev,
+      [activeSong.id]: {
+        ...activeSong,
+        ...(saved || {}),
+        title: updated.title,
+        key: updated.key || activeSong.key,
+        bpm: updated.bpm || activeSong.bpm,
+        timeSignature: updated.timeSignature || activeSong.timeSignature,
+        content: updated,
+        revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
+      },
+    }));
+    setEditingChart(false);
+    showPresentToast('Saved — members can press Refresh to see updates');
   };
 
   return (
@@ -572,8 +693,53 @@ export function SetlistPresent({
           </button>
         </div>
 
-        {/* Top Right: 3-dot Menu (Brightness, Transpose, Zoom) & Exit X */}
+        {/* Top Right: Refresh, Edit, 3-dot Menu (Brightness, Transpose, Zoom) & Exit X */}
         <div className={styles.presentNavRight}>
+          {api && activeWorkspace?.id && activeSong && (
+            <button
+              type="button"
+              className={styles.presentToolBtn}
+              onClick={() => void handleRefreshCurrentChart()}
+              disabled={screenLocked || isRefreshingChart}
+              title="Refresh this chart to get latest edits from band members"
+              aria-label="Refresh chart"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{
+                  transform: isRefreshingChart ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.35s ease',
+                }}
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+            </button>
+          )}
+          {canEditCurrentChart && chordChart && (
+            <button
+              type="button"
+              className={styles.presentToolBtn}
+              onClick={() => {
+                if (!screenLocked) setEditingChart(true);
+              }}
+              disabled={screenLocked}
+              title="Edit this chart without leaving setlist"
+              aria-label="Edit chart"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
+          )}
           <div className={styles.presentMenuContainer} ref={menuRef}>
             <button
               type="button"
@@ -1008,6 +1174,54 @@ export function SetlistPresent({
           >
             Unlock (L)
           </button>
+        </div>
+      )}
+
+      {presentToast && (
+        <div
+          role="status"
+          style={{
+            position: 'fixed',
+            bottom: '4.75rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1200,
+            background: '#171717',
+            color: '#f7f7eb',
+            border: '1.5px solid #d4af37',
+            borderRadius: '999px',
+            padding: '0.45rem 0.95rem',
+            fontSize: '0.8rem',
+            fontWeight: 700,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+            whiteSpace: 'nowrap',
+            maxWidth: 'calc(100vw - 1.5rem)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {presentToast}
+        </div>
+      )}
+
+      {editingChart && chordChart && activeSong && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1300,
+            background: 'var(--nb-bg, #f6f4df)',
+            overflow: 'auto',
+          }}
+        >
+          <ChordEditor
+            initialChart={chordChart}
+            workspaceId={activeWorkspace?.id ?? null}
+            folders={folders}
+            libraryMode="chords"
+            onSave={handleSaveEditedChart}
+            onClose={() => setEditingChart(false)}
+          />
         </div>
       )}
     </div>

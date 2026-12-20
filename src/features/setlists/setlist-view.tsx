@@ -132,6 +132,7 @@ export function SetlistView({
   const [deletingSetlist, setDeletingSetlist] = useState<LibrarySetlist | null>(null);
   const [modalTitle, setModalTitle] = useState('');
   const [modalDescription, setModalDescription] = useState('');
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Dropdown action menu state for each setlist card
   const [activeMenuSetlistId, setActiveMenuSetlistId] = useState<string | null>(null);
@@ -450,6 +451,63 @@ export function SetlistView({
     },
     [activeWorkspace?.id, api, mode, onUpdateSetlists]
   );
+
+  const handleRefreshSetlists = useCallback(async () => {
+    if (!activeWorkspace?.id || isRefreshing) return;
+    setIsRefreshing(true);
+    const endpoint =
+      mode === 'lyrics'
+        ? `workspaces/${activeWorkspace.id}/lyric-setlists`
+        : `workspaces/${activeWorkspace.id}/setlists`;
+    try {
+      const serverRows = await api<Array<{ id: string; name: string; revision?: number; songs?: string[] }>>(endpoint);
+      if (!Array.isArray(serverRows)) {
+        throw new Error('Invalid server response');
+      }
+      const isUuid = (val: string) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+      const normalized: LibrarySetlist[] = serverRows.map((row) => {
+        const songIds = Array.isArray(row.songs) ? row.songs : [];
+        return {
+          id: row.id,
+          name: row.name,
+          songs: songIds,
+          songsCount: songIds.length,
+          mode,
+          revision: row.revision ?? 1,
+          workspaceId: activeWorkspace.id,
+          updatedAt: 'Synced',
+          updatedTimestamp: Date.now(),
+        };
+      });
+      onUpdateSetlists((prev) => {
+        const serverById = new Map(normalized.map((s) => [s.id, s]));
+        const prevById = new Map(prev.map((p) => [p.id, p]));
+        const merged: LibrarySetlist[] = normalized.map((srv) => {
+          const loc = prevById.get(srv.id);
+          return {
+            ...srv,
+            description: loc?.description,
+            isFavorite: loc?.isFavorite,
+            songOverrides: loc?.songOverrides,
+          };
+        });
+        for (const loc of prev) {
+          if (serverById.has(loc.id)) continue;
+          if (loc.mode && loc.mode !== mode) continue;
+          if (activeWorkspace.kind !== 'band' || !isUuid(loc.id)) {
+            merged.push(loc);
+          }
+        }
+        return merged;
+      });
+      showToast('Setlists synced');
+    } catch {
+      showToast('Could not refresh setlists — check connection');
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [activeWorkspace?.id, activeWorkspace?.kind, api, isRefreshing, mode, onUpdateSetlists, showToast]);
 
   // Create new setlist handler
   const handleCreateSetlist = (e: React.FormEvent) => {
@@ -1064,6 +1122,38 @@ export function SetlistView({
               </svg>
               <span className={styles.backHomeText}>
                 {isMobile && mobileScreen === 'detail' ? 'All Setlists' : 'Back to Home'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.backHomeBtn}
+              onClick={() => void handleRefreshSetlists()}
+              disabled={isRefreshing}
+              title="Refresh setlists from server"
+              aria-label="Refresh setlists"
+              style={{ gap: '0.35rem', opacity: isRefreshing ? 0.65 : 1 }}
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                style={{
+                  transform: isRefreshing ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.35s ease',
+                }}
+              >
+                <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                <polyline points="21 3 21 9 15 9" />
+              </svg>
+              <span className={styles.backHomeText}>
+                {isRefreshing ? 'Syncing…' : 'Refresh'}
               </span>
             </button>
 
