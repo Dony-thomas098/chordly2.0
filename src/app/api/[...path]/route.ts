@@ -1890,7 +1890,13 @@ function dispatch(request: Request, context: Context) {
               return reply({ session: null });
             }
 
-            if (action !== 'publish-chart' && action !== 'publish-lyrics' && raw.revision !== undefined && raw.revision !== (existing.revision || 1)) {
+            const skipSessionRevisionCheck =
+              action === 'publish-chart' ||
+              action === 'publish-lyrics' ||
+              action === 'move' ||
+              action === 'section' ||
+              action === 'concert-key';
+            if (!skipSessionRevisionCheck && raw.revision !== undefined && raw.revision !== (existing.revision || 1)) {
               throw new ApiError(409, 'conflict');
             }
 

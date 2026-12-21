@@ -639,30 +639,51 @@ export function LivePerformanceViewer({
   }, [showMenu, showSections]);
 
   // Keyboard & hardware pedal / foot-switch shortcuts (works offline; respects screenLock)
+  const keydownStateRef = useRef<{
+    screenLocked: boolean;
+    showMenu: boolean;
+    showSections: boolean;
+    onExit: () => void;
+    session: LiveSession | null;
+    goToSong: (index: number) => Promise<void>;
+    browseFollowerSong: (delta: -1 | 1) => Promise<void>;
+  } | null>(null);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
-      if (screenLocked) {
+      const current = keydownStateRef.current;
+      if (!current) return;
+      const {
+        screenLocked: locked,
+        showMenu: menuOpen,
+        showSections: sectionsOpen,
+        onExit: exitFn,
+        session: currentSession,
+        goToSong: moveSong,
+        browseFollowerSong: browseFollower,
+      } = current;
+      if (locked) {
         if (e.key === 'l' || e.key === 'L') { e.preventDefault(); setScreenLocked(false); }
         return;
       }
-      if (e.key === 'Escape') { e.preventDefault(); if (showMenu) setShowMenu(false); else if (showSections) setShowSections(false); else onExit(); }
+      if (e.key === 'Escape') { e.preventDefault(); if (menuOpen) setShowMenu(false); else if (sectionsOpen) setShowSections(false); else exitFn(); }
       if (e.key === 'l' || e.key === 'L') { e.preventDefault(); setScreenLocked(true); }
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
-        if (session?.host) void goToSong(Math.min(session.count, session.index + 1));
-        else void browseFollowerSong(1);
+        if (currentSession?.host) void moveSong(Math.min(currentSession.count, currentSession.index + 1));
+        else void browseFollower(1);
       }
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
-        if (session?.host) void goToSong(Math.max(1, session.index - 1));
-        else void browseFollowerSong(-1);
+        if (currentSession?.host) void moveSong(Math.max(1, currentSession.index - 1));
+        else void browseFollower(-1);
       }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [screenLocked, showMenu, showSections, onExit, session?.count]);
+  }, []);
 
   // ── Derived chart data ───────────────────────────────────────────────────
   const chart = useMemo<LiveSession['chart']>(() => {
@@ -1236,6 +1257,16 @@ export function LivePerformanceViewer({
       setIsBusy(false);
     }
   }
+
+  keydownStateRef.current = {
+    screenLocked,
+    showMenu,
+    showSections,
+    onExit,
+    session,
+    goToSong,
+    browseFollowerSong,
+  };
 
   // ── Emergency Song Jump (host only, Spec §7.4) ───────────────────────────
   async function handleEmergencyJump(chartId: string) {
