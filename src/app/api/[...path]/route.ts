@@ -2520,6 +2520,10 @@ function dispatch(request: Request, context: Context) {
       if (result.error?.code === 'PGRST202' || result.error?.code === '42883') {
         return reply({ available: false });
       }
+      // If the live session just ended, treat presence leave/stale ping as a benign no-op instead of 404.
+      if (result.error?.code === 'PT404' || result.error?.message?.includes('PT404')) {
+        return reply({ ok: true, ended: true });
+      }
       // Update member recovery tracking on each heartbeat presence call
       if (!input.leaving && input.session) {
         try {
