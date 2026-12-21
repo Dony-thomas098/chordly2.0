@@ -115,7 +115,7 @@ export interface LivePerformanceViewerProps {
   onHostEndedForGuest?: () => void;
 }
 
-const POLL_INTERVAL_MS = 1000;
+const POLL_INTERVAL_MS = 750;
 const HEARTBEAT_INTERVAL_MS = 10000;
 const CONNECTION_ID = crypto.randomUUID();
 
@@ -329,6 +329,34 @@ export function LivePerformanceViewer({
   const heartbeatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const missedRef = useRef(0);
   const wsId = activeWorkspace.id;
+  const realtimeChannelRef = useRef<any>(null);
+  const sessionRef = useRef<LiveSession | null>(session);
+  sessionRef.current = session;
+  const allSongsRef = useRef(allSongs);
+  allSongsRef.current = allSongs;
+  const workspaceLyricsRef = useRef(workspaceLyrics);
+  workspaceLyricsRef.current = workspaceLyrics;
+
+  const broadcastLiveCue = useCallback((patch: {
+    sessionId: string;
+    index?: number;
+    sectionId?: string | null;
+    sectionLine?: number | null;
+    concertKey?: string | null;
+    paused?: boolean;
+    ended?: boolean;
+    revision?: number;
+    chart?: LiveSession['chart'];
+    queuedChartIds?: string[];
+  }) => {
+    try {
+      void realtimeChannelRef.current?.send({
+        type: 'broadcast',
+        event: 'live-cue',
+        payload: patch,
+      });
+    } catch {}
+  }, []);
 
   // ── Wake lock ────────────────────────────────────────────────────────────
   const acquireWakeLock = useCallback(async () => {
@@ -490,25 +518,82 @@ export function LivePerformanceViewer({
       pollRef.current = setInterval(fetchSession, POLL_INTERVAL_MS);
     }
 
-    // Cross-instance fan-out via Supabase Realtime when configured
+    // Cross-instance instant fan-out via Supabase Realtime (Broadcast + Postgres changes)
     let realtimeChannel: { unsubscribe: () => void } | null = null;
     if (
-      !isGuestSession &&
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     ) {
       try {
         const sb = browserClient();
-        realtimeChannel = sb
-          .channel(`live-ws-${wsId}`)
-          .on(
+        const channel = sb
+          .channel(`live-ws-${wsId}`, { config: { broadcast: { self: false } } })
+          .on('broadcast', { event: 'live-cue' }, ({ payload }: { payload?: any }) => {
+            if (!payload) return;
+            const current = sessionRef.current;
+            if (!current || (payload.sessionId && payload.sessionId !== current.id)) return;
+            if (payload.ended) {
+              setSession(null);
+              if (isGuestSession) onHostEndedForGuest?.();
+              return;
+            }
+            if (typeof payload.paused === 'boolean') {
+              setPaused(payload.paused);
+            }
+            const incomingRev = typeof payload.revision === 'number' ? payload.revision : (current.revision || 1) + 1;
+            if (incomingRev < (current.revision || 0)) return;
+            const nextIndex = typeof payload.index === 'number' ? payload.index : current.index;
+            let nextChart = payload.chart ?? current.chart;
+            if (!payload.chart && nextIndex !== current.index) {
+              const qIds = payload.queuedChartIds ?? current.queuedChartIds;
+              const targetId = qIds?.[nextIndex - 1];
+              const matched = targetId ? allSongsRef.current.find((s) => s.id === targetId) : undefined;
+              const matchedLyr = targetId
+                ? workspaceLyricsRef.current.find((l) => l.id === targetId || l.chart_id === targetId)
+                : undefined;
+              if (matched) {
+                nextChart = {
+                  id: matched.id,
+                  title: matched.title,
+                  key: matched.key || undefined,
+                  bpm: matched.bpm || undefined,
+                  timeSignature: matched.timeSignature || matched.content?.timeSignature || undefined,
+                  lyrics: matchedLyr?.lyrics || matched.lyrics || matched.content?.text || undefined,
+                  content: {
+                    sections: matched.content?.sections ?? [],
+                    text: matched.content?.text,
+                    key: matched.content?.key ?? undefined,
+                    bpm: matched.content?.bpm ?? undefined,
+                    timeSignature: matched.content?.timeSignature ?? undefined,
+                  },
+                  revision: matched.revision || 1,
+                };
+              }
+            }
+            applyRemoteSessionSnapshot({
+              ...current,
+              index: nextIndex,
+              sectionId: payload.sectionId !== undefined ? payload.sectionId : current.sectionId,
+              sectionLine: payload.sectionLine !== undefined ? payload.sectionLine : current.sectionLine,
+              paused: typeof payload.paused === 'boolean' ? payload.paused : current.paused,
+              queuedChartIds: payload.queuedChartIds ?? current.queuedChartIds,
+              chart: nextChart,
+              revision: incomingRev,
+            });
+          });
+
+        if (!isGuestSession) {
+          channel.on(
             'postgres_changes',
             { event: '*', schema: 'public', table: 'live_sessions', filter: `workspace_id=eq.${wsId}` },
             () => {
               void fetchSession();
             }
-          )
-          .subscribe();
+          );
+        }
+
+        realtimeChannel = channel.subscribe();
+        realtimeChannelRef.current = channel;
       } catch {}
     }
 
@@ -529,6 +614,7 @@ export function LivePerformanceViewer({
       window.removeEventListener('online', handleOnline);
       if (eventSource) eventSource.close();
       if (realtimeChannel) realtimeChannel.unsubscribe();
+      realtimeChannelRef.current = null;
       if (pollRef.current) clearInterval(pollRef.current);
       if (heartbeatRef.current) clearInterval(heartbeatRef.current);
       sendPresence(true);
@@ -1007,9 +1093,40 @@ export function LivePerformanceViewer({
     if (isBusy || !session) return;
     setIsBusy(true);
     pendingHostCommandsRef.current += 1;
+    if (input.action === 'concert-key') {
+      broadcastLiveCue({
+        sessionId: session.id,
+        chart: session.chart ? { ...session.chart, key: input.key ?? session.chart.key } : session.chart,
+        revision: (session.revision || 1) + 1,
+      });
+    } else if (input.action === 'section') {
+      broadcastLiveCue({
+        sessionId: session.id,
+        sectionId: input.sectionId ?? null,
+        sectionLine: input.sectionLine ?? null,
+        revision: (session.revision || 1) + 1,
+      });
+    } else if (input.action === 'end') {
+      broadcastLiveCue({
+        sessionId: session.id,
+        ended: true,
+        revision: (session.revision || 1) + 1,
+      });
+    }
     try {
       const res = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`, input, 'POST');
-      if (res?.session) setSession(res.session);
+      if (res?.session) {
+        setSession(res.session);
+        broadcastLiveCue({
+          sessionId: res.session.id,
+          index: res.session.index,
+          sectionId: res.session.sectionId,
+          sectionLine: res.session.sectionLine,
+          queuedChartIds: res.session.queuedChartIds,
+          chart: res.session.chart,
+          revision: res.session.revision,
+        });
+      }
     } catch (err: any) {
       if (err?.status === 409 && input.action && input.action !== 'start') {
         try {
@@ -1046,6 +1163,13 @@ export function LivePerformanceViewer({
 
   async function handlePauseResume() {
     if (!session?.host) return;
+    const nextPaused = !paused;
+    setPaused(nextPaused);
+    broadcastLiveCue({
+      sessionId: session.id,
+      paused: nextPaused,
+      revision: (session.revision || 1) + 1,
+    });
     setIsBusy(true);
     try {
       const res = await api<{ paused: boolean }>(
@@ -1182,79 +1306,90 @@ export function LivePerformanceViewer({
   }, [session?.sectionId]);
 
   // ── Prev / Next song (host only) ─────────────────────────────────────────
+  const moveInFlightRef = useRef(false);
+  const queuedMoveRef = useRef<{ sessionId: string; index: number } | null>(null);
+  const latestMoveTokenRef = useRef(0);
+
   async function goToSong(index: number) {
-    if (!session?.host || !session || isBusy) return;
-    setIsBusy(true);
-    pendingHostCommandsRef.current += 1;
-    const previousSession = session;
-    const targetChartId = session.queuedChartIds?.[index - 1];
+    if (!session?.host || !session) return;
+    const clampedIndex = Math.max(1, Math.min(session.count || 1, index));
+    if (clampedIndex === session.index && !moveInFlightRef.current) return;
+
+    const myToken = ++latestMoveTokenRef.current;
+    const targetChartId = session.queuedChartIds?.[clampedIndex - 1];
     const matchedSong = targetChartId ? allSongs.find((s) => s.id === targetChartId) : undefined;
     const matchedLyrics = targetChartId
       ? workspaceLyrics.find((l) => l.id === targetChartId || l.chart_id === targetChartId)
       : undefined;
 
+    const nextOptimisticRev = (session.revision || 1) + 1;
+    const nextChartPayload: LiveSession['chart'] = matchedSong
+      ? {
+          id: matchedSong.id,
+          title: matchedSong.title,
+          key: matchedSong.key || undefined,
+          bpm: matchedSong.bpm || undefined,
+          timeSignature: matchedSong.timeSignature || matchedSong.content?.timeSignature || undefined,
+          lyrics: matchedLyrics?.lyrics || matchedSong.lyrics || matchedSong.content?.text || undefined,
+          content: {
+            sections: matchedSong.content?.sections ?? [],
+            text: matchedSong.content?.text,
+            key: matchedSong.content?.key ?? undefined,
+            bpm: matchedSong.content?.bpm ?? undefined,
+            timeSignature: matchedSong.content?.timeSignature ?? undefined,
+          },
+          revision: matchedSong.revision || 1,
+        }
+      : session.chart;
+
     setSession((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
-        index,
+        index: clampedIndex,
         sectionId: null,
         sectionLine: null,
         revision: (prev.revision || 1) + 1,
-        chart: matchedSong
-          ? {
-              id: matchedSong.id,
-              title: matchedSong.title,
-              key: matchedSong.key || undefined,
-              bpm: matchedSong.bpm || undefined,
-              timeSignature: matchedSong.timeSignature || matchedSong.content?.timeSignature || undefined,
-              lyrics: matchedLyrics?.lyrics || matchedSong.lyrics || matchedSong.content?.text || undefined,
-              content: {
-                sections: matchedSong.content?.sections ?? [],
-                text: matchedSong.content?.text,
-                key: matchedSong.content?.key ?? undefined,
-                bpm: matchedSong.content?.bpm ?? undefined,
-                timeSignature: matchedSong.content?.timeSignature ?? undefined,
-              },
-              revision: matchedSong.revision || 1,
-            }
-          : prev.chart,
+        chart: nextChartPayload ?? prev.chart,
       };
     });
 
-    let latestFresh: LiveSession | null = null;
+    broadcastLiveCue({
+      sessionId: session.id,
+      index: clampedIndex,
+      sectionId: null,
+      sectionLine: null,
+      revision: nextOptimisticRev,
+      chart: nextChartPayload,
+    });
+
+    queuedMoveRef.current = { sessionId: session.id, index: clampedIndex };
+    if (moveInFlightRef.current) return;
+
+    moveInFlightRef.current = true;
+    pendingHostCommandsRef.current += 1;
     try {
-      const res = await api<{ session: LiveSession | null }>(
-        `workspaces/${wsId}/live`,
-        { action: 'move', sessionId: session.id, index, revision: previousSession.revision },
-        'POST'
-      );
-      if (res?.session) setSession(res.session);
-    } catch (err: any) {
-      if (err?.status === 409) {
-        try {
-          const fresh = await api<{ session: LiveSession | null }>(`workspaces/${wsId}/live`);
-          if (fresh?.session) {
-            latestFresh = fresh.session;
-            const retried = await api<{ session: LiveSession | null }>(
-              `workspaces/${wsId}/live`,
-              { action: 'move', sessionId: fresh.session.id, index, revision: fresh.session.revision },
-              'POST'
-            );
-            if (retried?.session) {
-              setSession(retried.session);
-              return;
-            }
-          }
-        } catch {}
+      while (queuedMoveRef.current) {
+        const nextMove = queuedMoveRef.current;
+        queuedMoveRef.current = null;
+        const sentToken = latestMoveTokenRef.current;
+        const res = await api<{ session: LiveSession | null }>(
+          `workspaces/${wsId}/live`,
+          { action: 'move', sessionId: nextMove.sessionId, index: nextMove.index },
+          'POST'
+        );
+        if (res?.session && !queuedMoveRef.current && sentToken === latestMoveTokenRef.current) {
+          setSession(res.session);
+        }
       }
-      setSession(latestFresh ?? previousSession);
-      setNotice(err?.status === 409 ? 'Out of sync – refreshing…' : 'Command failed');
+    } catch {
+      queuedMoveRef.current = null;
+      setNotice('Command failed');
       setTimeout(() => setNotice(''), 2500);
       fetchSession();
     } finally {
+      moveInFlightRef.current = false;
       pendingHostCommandsRef.current = Math.max(0, pendingHostCommandsRef.current - 1);
-      setIsBusy(false);
     }
   }
 
@@ -2880,7 +3015,7 @@ export function LivePerformanceViewer({
                 type="button"
                 className={styles.presentBottomBtn}
                 onClick={() => (isHost ? goToSong(session.index - 1) : void browseFollowerSong(-1))}
-                disabled={isBusy || screenLocked || displayIdx <= 1}
+                disabled={screenLocked || displayIdx <= 1}
                 aria-label="Previous song"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 18l-6-6 6-6" /></svg>
@@ -2904,7 +3039,7 @@ export function LivePerformanceViewer({
                 type="button"
                 className={`${styles.presentBottomBtn} ${styles.presentBottomBtnNext}`}
                 onClick={() => (isHost ? goToSong(session.index + 1) : void browseFollowerSong(1))}
-                disabled={isBusy || screenLocked || displayIdx >= session.count}
+                disabled={screenLocked || displayIdx >= session.count}
                 aria-label="Next song"
               >
                 <span>Next</span>
