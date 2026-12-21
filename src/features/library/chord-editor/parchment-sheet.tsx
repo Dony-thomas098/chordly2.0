@@ -586,26 +586,12 @@ export function ParchmentSheet({
 
           const isActiveSec = Boolean(activeSectionId && activeSectionId === section.id);
           const isVocalSection = isVocalSectionName(section.name);
-          const hasSectionName = Boolean(section.name && section.name.trim());
-          const railColor = isVocalSection
-            ? '#171717'
-            : (section.color || '#d8b4fe');
           return (
             <div
               key={section.id}
               id={`${sectionIdPrefix}${section.id}`}
               data-section-id={section.id}
-              className={`${styles.sectionRowGroup} ${!isCleanPrint && sIdx > 0 ? styles.sectionDividerTop : ''} ${
-                isActiveSec ? styles.sectionHighlighted : ''
-              }`}
-              style={
-                !isCleanPrint && hasSectionName
-                  ? {
-                      borderLeft: `3px solid ${railColor}`,
-                      paddingLeft: '8px',
-                    }
-                  : undefined
-              }
+              className={`${styles.sectionRowGroup} ${isActiveSec ? styles.sectionHighlighted : ''}`}
             >
               {section.lines.map((line, lIdx) => {
                 const isFirstLine = lIdx === 0;

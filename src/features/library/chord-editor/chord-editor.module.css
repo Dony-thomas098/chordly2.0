@@ -1292,12 +1292,6 @@
   border-radius: 6px;
 }
 
-.sectionDividerTop {
-  border-top: 1px dashed rgba(23, 23, 23, 0.14);
-  padding-top: 0.55rem;
-  margin-top: 0.2rem;
-}
-
 .sectionBadgeVocal {
   border: 2px solid #171717 !important;
   box-shadow: 2px 2px 0 rgba(23, 23, 23, 0.28) !important;
