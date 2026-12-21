@@ -2651,12 +2651,14 @@ export function LibraryView({
   const [chartCreationModalOpen, setChartCreationModalOpen] = useState(false);
   const [creationSongTitle, setCreationSongTitle] = useState('New Song');
   const [creationSongKey, setCreationSongKey] = useState('G');
+  const [creationSongTimeSig, setCreationSongTimeSig] = useState('4/4');
   const [creationSongBpm, setCreationSongBpm] = useState('120');
   const [creationTargetFolderId, setCreationTargetFolderId] = useState('__unfiled__');
 
   function handleOpenChartCreationModal() {
     setCreationSongTitle('New Song');
     setCreationSongKey('G');
+    setCreationSongTimeSig('4/4');
     setCreationSongBpm('120');
     // If inside a folder, default to that folder; otherwise default to __unfiled__
     setCreationTargetFolderId(selectedFolderId || '__unfiled__');
@@ -2666,6 +2668,7 @@ export function LibraryView({
   function handleConfirmCreateChart() {
     const title = creationSongTitle.trim() || 'New Song';
     const key = creationSongKey.trim() || 'G';
+    const timeSignature = creationSongTimeSig.trim() || '4/4';
     const bpm = creationSongBpm.trim() || '120';
     const targetFolderId =
       !creationTargetFolderId || creationTargetFolderId === '__unfiled__'
@@ -2684,7 +2687,7 @@ export function LibraryView({
         schemaVersion: 1,
         key,
         bpm,
-        timeSignature: '4/4',
+        timeSignature,
         sections,
       } as any,
       revision: 1,
@@ -7159,6 +7162,24 @@ export function LibraryView({
                       onChange={(e) => setCreationSongKey(e.target.value)}
                       placeholder="e.g. C, Am, G, F#m..."
                     />
+                  </label>
+                  <label>
+                    Time Signature
+                    <input
+                      type="text"
+                      list="create-chart-time-sigs"
+                      className={styles.chartCreationField}
+                      value={creationSongTimeSig}
+                      onChange={(e) => setCreationSongTimeSig(e.target.value)}
+                      placeholder="e.g. 4/4, 3/4, 6/8..."
+                    />
+                    <datalist id="create-chart-time-sigs">
+                      <option value="4/4" />
+                      <option value="3/4" />
+                      <option value="6/8" />
+                      <option value="2/4" />
+                      <option value="12/8" />
+                    </datalist>
                   </label>
                   <label>
                     Tempo / BPM
