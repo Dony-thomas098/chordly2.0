@@ -8,7 +8,7 @@ import { LibraryView } from '../library/library-view';
 import type { ChordChartData } from '../library/chord-editor/chord-types';
 import { JoinLiveModal } from '../live/join-live-modal';
 import { LivePerformanceViewer } from '../live/live-performance-viewer';
-import { LiveRecoveryBanner } from '../live/live-recovery-banner';
+import { LiveRecoveryBanner, type LiveNotificationSession } from '../live/live-recovery-banner';
 import { LiveSessionManager } from '../live/live-session-manager';
 import { SetlistView } from '../setlists/setlist-view';
 import { SettingsView } from '../settings/settings-view';
@@ -25,6 +25,7 @@ import { api, loadAccount, StudioProvider, useStudio } from './studio-store';
 function StudioViewComposer() {
   const s = useStudio();
   const [importedDraft, setImportedDraft] = useState<{ account: string; workspace: string; chart: ChordChartData } | null>(null);
+  const [activeBandLiveSession, setActiveBandLiveSession] = useState<LiveNotificationSession | null>(null);
 
   if (s.loading) {
     return <NeoBrutalistSplash />;
@@ -48,6 +49,10 @@ function StudioViewComposer() {
   const activeImportDraft = importedDraft?.account === s.account.userId && importedDraft.workspace === s.activeWorkspace.id
     ? importedDraft.chart : undefined;
   const isEditingImport = s.currentScreen === 'library' && s.initialAction === 'newSong' && Boolean(activeImportDraft);
+  const effectiveRejoinSession =
+    s.rejoinGuestSession ||
+    (!s.liveViewerOpen && s.liveViewerSession ? s.liveViewerSession : null) ||
+    activeBandLiveSession;
 
   return (
     <StudioNavigationProvider value={{
@@ -77,6 +82,7 @@ function StudioViewComposer() {
       onDeleteBand: s.handleDeleteBand,
       onLeaveBand: s.handleLeaveBand,
       onOpenLiveSync: s.handleOpenLiveSync,
+      liveSessionActive: Boolean(effectiveRejoinSession),
     }}>
       {s.pendingLegacyImport && (
         <div
@@ -213,11 +219,13 @@ function StudioViewComposer() {
             s.setLiveViewerOpen(false);
             s.setLiveViewerSession(null);
             s.setRejoinGuestSession(null);
+            setActiveBandLiveSession(null);
           }}
           onHostEndedForGuest={() => {
             s.setLiveViewerOpen(false);
             s.setLiveViewerSession(null);
             s.setRejoinGuestSession(null);
+            setActiveBandLiveSession(null);
             s.setCurrentScreen('home');
             s.setLiveNotice('The host ended Live Sync.');
           }}
@@ -250,6 +258,7 @@ function StudioViewComposer() {
           api={api}
           suppress={s.showLiveManager}
           showRecoveryPrompt={s.userPrefs.showRecoveryPrompt}
+          onSessionStatusChange={setActiveBandLiveSession}
           onRecover={(_sessionId, _isHost, fullSession) => {
             if (fullSession && fullSession.revision !== undefined) {
               s.setLiveViewerSession(fullSession);
@@ -332,12 +341,19 @@ function StudioViewComposer() {
           onDeleteSong={s.handleDeleteSong}
           onOpenLiveSync={s.handleOpenLiveSync}
           onOpenJoinLive={() => s.setShowJoinLiveModal(true)}
-          rejoinLiveSession={s.rejoinGuestSession}
+          rejoinLiveSession={effectiveRejoinSession}
           onRejoinLive={() => {
+            s.setLiveNotice('');
             if (s.rejoinGuestSession) {
-              s.setLiveNotice('');
               s.setLiveViewerSession(s.rejoinGuestSession);
               s.setLiveViewerOpen(true);
+            } else if (s.liveViewerSession) {
+              s.setLiveViewerOpen(true);
+            } else if (activeBandLiveSession && activeBandLiveSession.revision !== undefined) {
+              s.setLiveViewerSession(activeBandLiveSession);
+              s.setLiveViewerOpen(true);
+            } else {
+              s.setShowLiveManager(true);
             }
           }}
           liveNotice={s.liveNotice}

@@ -27,6 +27,8 @@ interface LiveRecoveryBannerProps {
   showRecoveryPrompt?: boolean;
   /** Called when user taps Join / Continue / Resume */
   onRecover: (sessionId: string, isHost: boolean, fullSession?: LiveNotificationSession) => void;
+  /** Called whenever active live session status changes */
+  onSessionStatusChange?: (activeSession: LiveNotificationSession | null) => void;
 }
 
 const POLL_MS = 3500;
@@ -39,11 +41,13 @@ const POLL_MS = 3500;
  * an immediate in-app notification when a host starts Live Sync, as well as
  * a recovery prompt on app reopen.
  */
-export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, showRecoveryPrompt = true, onRecover }: LiveRecoveryBannerProps) {
+export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, showRecoveryPrompt = true, onRecover, onSessionStatusChange }: LiveRecoveryBannerProps) {
   const [session, setSession] = useState<LiveNotificationSession | null>(null);
   const [isRecovery, setIsRecovery] = useState(false);
   const [dismissedSessionId, setDismissedSessionId] = useState<string | null>(null);
   const notifiedIdsRef = useRef<Set<string>>(new Set());
+  const onSessionStatusChangeRef = useRef(onSessionStatusChange);
+  onSessionStatusChangeRef.current = onSessionStatusChange;
 
   const wsId = activeWorkspace?.id;
   const isBand = activeWorkspace?.kind === 'band';
@@ -109,6 +113,7 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
 
         if (!live && !rec) {
           setSession(null);
+          onSessionStatusChangeRef.current?.(null);
           return;
         }
 
@@ -129,6 +134,7 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
 
         setIsRecovery(Boolean(rec));
         setSession(merged);
+        onSessionStatusChangeRef.current?.(merged);
 
         if (!notifiedIdsRef.current.has(resolvedId)) {
           notifiedIdsRef.current.add(resolvedId);
@@ -173,14 +179,10 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
     : isHostOrBackup
     ? 'Resume Hosting'
     : isRecovery
-    ? 'Continue Performance'
+    ? 'Rejoin Live Sync'
     : 'Join Live Sync';
 
   function handleJoin() {
-    if (wsId && typeof window !== 'undefined') {
-      sessionStorage.setItem(`chordly_live_dismissed_${wsId}_${session!.id}`, '1');
-    }
-    setDismissedSessionId(session!.id);
     onRecover(session!.id, isHostOrBackup, session!);
   }
 
@@ -227,12 +229,14 @@ export function LiveRecoveryBanner({ activeWorkspace, api, suppress = false, sho
       <span
         aria-hidden="true"
         style={{
-          width: 10,
-          height: 10,
+          width: 11,
+          height: 11,
           borderRadius: '50%',
           background: session.paused ? '#f59e0b' : '#22c55e',
           flexShrink: 0,
-          boxShadow: `0 0 8px ${session.paused ? '#f59e0b' : '#22c55e'}`,
+          boxShadow: session.paused
+            ? '0 0 0 3px rgba(245,158,11,0.28), 0 0 12px #f59e0b'
+            : '0 0 0 3px rgba(34,197,94,0.28), 0 0 12px #22c55e',
         }}
       />
 

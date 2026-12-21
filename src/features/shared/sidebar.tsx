@@ -33,6 +33,7 @@ export interface SidebarProps {
   onDeleteBand?: (workspace: Workspace) => Promise<void> | void;
   onLeaveBand?: (workspace: Workspace) => Promise<void> | void;
   onOpenLiveSync?: () => void;
+  liveSessionActive?: boolean;
 }
 
 type SharedSidebarProps = Omit<SidebarProps, 'activeNav' | 'sidebarOpen' | 'onCloseSidebar'>;
@@ -94,10 +95,12 @@ export function Sidebar({
   onDeleteBand,
   onLeaveBand,
   onOpenLiveSync,
+  liveSessionActive: liveSessionActiveProp,
 }: SidebarProps) {
   const navigation = useContext(StudioNavigation);
   const onNavigateTools = navigateTools ?? navigation?.onNavigateTools;
   const onPrint = openPrint ?? navigation?.onPrint;
+  const liveSessionActive = liveSessionActiveProp ?? navigation?.liveSessionActive ?? false;
   const [isWorkspaceMenuOpen, setIsWorkspaceMenuOpen] = useState(false);
   const [bandConfirmModal, setBandConfirmModal] = useState<{ action: 'delete' | 'leave'; band: Workspace } | null>(null);
   const [bandConfirmText, setBandConfirmText] = useState('');
@@ -288,6 +291,20 @@ export function Sidebar({
                 <path d="M4.9 4.9C1 8.8 1 15.1 4.9 19" />
               </svg>
               <span>Live Sync</span>
+              {liveSessionActive && (
+                <span
+                  aria-label="Live Sync active"
+                  style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: '50%',
+                    background: '#22c55e',
+                    boxShadow: '0 0 0 3px rgba(34,197,94,0.25), 0 0 10px #22c55e',
+                    marginLeft: 'auto',
+                    flexShrink: 0,
+                  }}
+                />
+              )}
             </button>
           )}
 

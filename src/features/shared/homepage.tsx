@@ -650,6 +650,7 @@ export function HomePage({
       {/* UNIFIED APPLICATION SIDEBAR */}
       <Sidebar
         activeNav="home"
+        liveSessionActive={Boolean(rejoinLiveSession)}
         sidebarOpen={sidebarOpen}
         onCloseSidebar={() => setSidebarOpen(false)}
         onNavigateHome={() => {
@@ -801,7 +802,22 @@ export function HomePage({
               <span className={styles.liveBentoIcon} aria-hidden="true">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 12h4l3-7 4 14 3-7h6" /></svg>
               </span>
-              <h2 id="live-heading">Live Sync</h2>
+              <h2 id="live-heading" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span>Live Sync</span>
+                {rejoinLiveSession && (
+                  <span
+                    aria-label="Live session active"
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: '50%',
+                      background: '#22c55e',
+                      boxShadow: '0 0 0 3px rgba(34,197,94,0.28), 0 0 10px #22c55e',
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+              </h2>
               <p>Share song changes and section cues with your band.</p>
               <div className={styles.heroActions}>
                 {openLiveManager && (
@@ -813,7 +829,17 @@ export function HomePage({
                     onClick={onRejoinLive}
                     className={styles.secondaryHeroButton}
                   >
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#166534' }} aria-hidden="true" />
+                    <span
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: '50%',
+                        background: '#22c55e',
+                        boxShadow: '0 0 0 3px rgba(34,197,94,0.25), 0 0 8px #22c55e',
+                        flexShrink: 0,
+                      }}
+                      aria-hidden="true"
+                    />
                     <span>
                       Rejoin Live Sync
                       {rejoinLiveSession.name ? ` · ${rejoinLiveSession.name}` : ''}
