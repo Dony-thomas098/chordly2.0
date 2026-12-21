@@ -2699,6 +2699,34 @@
   }
 }
 
+@media (max-width: 560px) {
+  .presentTopBar {
+    flex-wrap: wrap !important;
+    padding: 0.4rem 0.55rem !important;
+    row-gap: 0.35rem !important;
+  }
+  .presentNavLeft {
+    order: 1;
+  }
+  .presentNavRight {
+    order: 2;
+    margin-left: auto;
+  }
+  .liveHeaderCenter {
+    order: 3;
+    flex: 1 0 100%;
+    display: flex;
+    justify-content: center;
+  }
+  .presentToolBtn,
+  .presentToolIconBtn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0.32rem 0.58rem;
+    font-size: 0.76rem;
+  }
+}
+
 /* =========================================================================
    UNIVERSAL HIERARCHICAL NAVIGATION (ALL DEVICES)
    ========================================================================= */
