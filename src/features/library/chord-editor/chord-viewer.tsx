@@ -290,9 +290,9 @@ export function ChordViewer({
         {/* Floating Draggable Zoom Controls */}
         <DraggableZoomPill
           zoom={zoom}
-          min={50}
+          min={40}
           max={250}
-          onZoomOut={() => setZoom((z) => Math.max(50, z - 10))}
+          onZoomOut={() => setZoom((z) => Math.max(40, z - 10))}
           onZoomIn={() => setZoom((z) => Math.min(250, z + 10))}
           onReset={() => setZoom(100)}
           className={styles.fullScreenBottomZoom}
@@ -844,9 +844,9 @@ export function ChordViewer({
       {/* Floating Draggable Zoom Controls */}
       <DraggableZoomPill
         zoom={zoom}
-        min={50}
+        min={40}
         max={250}
-        onZoomOut={() => setZoom((z) => Math.max(50, z - 10))}
+        onZoomOut={() => setZoom((z) => Math.max(40, z - 10))}
         onZoomIn={() => setZoom((z) => Math.min(250, z + 10))}
         onReset={() => setZoom(100)}
         className={styles.floatingZoomControls}

@@ -6160,7 +6160,55 @@
 @media screen {
   .desktopTopBar { background: var(--nb-lime-wash); }
 
-  /* Viewer, Full-screen & Setlist Present zoom scaling: override readingSheet & dense 6/8-bar rules on all viewports */
+  /* Viewer, Full-screen & Setlist Present zoom scaling: scale header, badges, rows, gaps & chords proportionally */
+  .parchmentContainer[data-zoomed='true'] {
+    padding: calc(clamp(0.65rem, 1.8vw, 1.5rem) * var(--chord-zoom, 1)) clamp(0.75rem, 2vw, 2rem) !important;
+  }
+
+  .parchmentContainer[data-zoomed='true'] .chartHeader {
+    margin-bottom: calc(0.75rem * var(--chord-zoom, 1)) !important;
+    padding-bottom: calc(0.4rem * var(--chord-zoom, 1)) !important;
+  }
+
+  .parchmentContainer[data-zoomed='true'] .chartTitle {
+    font-size: calc(clamp(1.15rem, 2.5vw, 1.9rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .parchmentContainer[data-zoomed='true'] .inlineTimeSig,
+  .parchmentContainer[data-zoomed='true'] .inlineBpm {
+    font-size: calc(clamp(0.72rem, 1.4vw, 1rem) * var(--chord-zoom, 1)) !important;
+  }
+
+  .chartBody[data-zoomed='true'] {
+    gap: calc(0.55rem * var(--chord-zoom, 1)) !important;
+  }
+
+  .chartBody[data-zoomed='true'] .sectionRowGroup {
+    gap: calc(0.32rem * var(--chord-zoom, 1)) !important;
+  }
+
+  .chartBody[data-zoomed='true'] .musicalLineRow {
+    min-height: 0 !important;
+    gap: calc(0.35rem * var(--chord-zoom, 1)) !important;
+  }
+
+  .chartBody[data-zoomed='true'] .lineBadgeCol {
+    flex: 0 0 calc(var(--badge-col-width, 82px) * var(--chord-zoom, 1)) !important;
+    width: calc(var(--badge-col-width, 82px) * var(--chord-zoom, 1)) !important;
+    min-width: 0 !important;
+  }
+
+  .chartBody[data-zoomed='true'] .sectionBadge,
+  .chartBody[data-zoomed='true'] .subsectionBadge {
+    font-size: calc(clamp(0.62rem, 1.1vw, 0.78rem) * var(--chord-zoom, 1)) !important;
+    padding: calc(2px * var(--chord-zoom, 1)) calc(7px * var(--chord-zoom, 1)) !important;
+  }
+
+  .chartBody[data-zoomed='true'] .lineTextDisplay {
+    min-height: 0 !important;
+    padding: calc(0.2rem * var(--chord-zoom, 1)) 0 !important;
+  }
+
   .fullScreenWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
   .viewerParchmentWrapper .readingSheet .lineBarsTrack .barCell .chordSymbolRoot,
   .readingSheet .chartBody[data-zoomed='true'] .lineBarsTrack .barCell .chordSymbolRoot,
@@ -6197,6 +6245,7 @@
   .fullScreenWrapper .readingSheet .barCell,
   .viewerParchmentWrapper .readingSheet .barCell,
   .readingSheet .chartBody[data-zoomed='true'] .barCell {
+    min-height: 0 !important;
     height: calc(clamp(28px, 3.4vw, 44px) * var(--chord-zoom, 1)) !important;
   }
 }

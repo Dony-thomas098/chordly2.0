@@ -390,7 +390,9 @@ export function ParchmentSheet({
               height: 'fit-content',
             }
           : {}),
-      }}
+        '--chord-zoom': `${zoom / 100}`,
+      } as React.CSSProperties & Record<string, string | number>}
+      data-zoomed={zoom !== 100 ? 'true' : undefined}
       aria-label="Parchment chord sheet"
     >
       {/* Ornate Gold Filigree Corners */}
