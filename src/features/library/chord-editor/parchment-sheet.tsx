@@ -17,6 +17,14 @@ import {
 
 export const SECTION_JUMP_HIGHLIGHT_MS = 1600;
 
+const VOCAL_SECTION_REGEX =
+  /(^|\b)(song|chorus|verse|bridge|charanam|pallavi|anupallavi|pre[-\s]?chorus|refrain|hook|v\d+|c\d+)(\b|$)/i;
+
+function isVocalSectionName(name?: string): boolean {
+  if (!name) return false;
+  return VOCAL_SECTION_REGEX.test(name.trim());
+}
+
 export function findSectionByCue(sections: ChartSection[], cueText?: string): ChartSection | undefined {
   if (!cueText) return undefined;
   const cleaned = cueText.replace(/[!?.()]/g, '').replace(/^to\s+/i, '').trim().toLowerCase();
@@ -257,6 +265,30 @@ export function ParchmentSheet({
   const isCleanPrint = printMode === 'clean';
   const sheetRef = React.useRef<HTMLDivElement>(null);
   const { preferFlats } = useChartDisplay();
+  const [jumpedSectionId, setJumpedSectionId] = React.useState<string | null>(null);
+  const jumpTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      if (jumpTimerRef.current) clearTimeout(jumpTimerRef.current);
+    };
+  }, []);
+
+  const namedSectionsForJump = React.useMemo(
+    () => chart.sections.filter((s) => s.name && s.name.trim().length > 0),
+    [chart.sections]
+  );
+
+  const handleJumpToSection = (sectionId: string, sectionName: string) => {
+    setJumpedSectionId(sectionId);
+    if (jumpTimerRef.current) clearTimeout(jumpTimerRef.current);
+    jumpTimerRef.current = setTimeout(() => setJumpedSectionId(null), SECTION_JUMP_HIGHLIGHT_MS);
+    if (typeof document !== 'undefined') {
+      const el = document.getElementById(`${sectionIdPrefix}${sectionId}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (onSelectSection) onSelectSection(sectionId, sectionName);
+  };
 
   function displayLineText(line: ChartLine) {
     if (line.text) return line.text;
@@ -480,6 +512,30 @@ export function ParchmentSheet({
         </div>
       </div>
 
+      {/* Quick Section Jump Strip (Tap-to-Scroll) */}
+      {!isEditing && !isCleanPrint && namedSectionsForJump.length >= 2 && (
+        <nav className={styles.sectionJumpStrip} aria-label="Jump to section">
+          {namedSectionsForJump.map((sec) => {
+            const isVocal = isVocalSectionName(sec.name);
+            const isCurrent = jumpedSectionId === sec.id || activeSectionId === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                className={`${styles.sectionJumpPill} ${isVocal ? styles.sectionJumpPillVocal : ''} ${
+                  isCurrent ? styles.sectionJumpPillActive : ''
+                }`}
+                style={{ backgroundColor: sec.color || '#E8C4F5' }}
+                onClick={() => handleJumpToSection(sec.id, sec.name)}
+                title={`Jump to ${capitalizeName(sec.name)}`}
+              >
+                {capitalizeName(sec.name)}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
       {/* Chart Body: Continuous rows with pastel badges on the left */}
       <div
         className={styles.chartBody}
@@ -576,13 +632,31 @@ export function ParchmentSheet({
             });
           });
 
-          const isActiveSec = Boolean(activeSectionId && activeSectionId === section.id);
+          const isActiveSec = Boolean(
+            (activeSectionId && activeSectionId === section.id) ||
+            (jumpedSectionId && jumpedSectionId === section.id)
+          );
+          const isVocalSection = isVocalSectionName(section.name);
+          const hasSectionName = Boolean(section.name && section.name.trim());
+          const railColor = isVocalSection
+            ? '#171717'
+            : (section.color || '#d8b4fe');
           return (
             <div
               key={section.id}
               id={`${sectionIdPrefix}${section.id}`}
               data-section-id={section.id}
-              className={styles.sectionRowGroup + (isActiveSec ? " " + styles.sectionHighlighted : "")}
+              className={`${styles.sectionRowGroup} ${!isCleanPrint && sIdx > 0 ? styles.sectionDividerTop : ''} ${
+                isActiveSec ? styles.sectionHighlighted : ''
+              }`}
+              style={
+                !isCleanPrint && hasSectionName
+                  ? {
+                      borderLeft: `3px solid ${railColor}`,
+                      paddingLeft: '8px',
+                    }
+                  : undefined
+              }
             >
               {section.lines.map((line, lIdx) => {
                 const isFirstLine = lIdx === 0;
@@ -646,7 +720,7 @@ export function ParchmentSheet({
                           </div>
                         ) : (
                           <span
-                            className={styles.sectionBadge}
+                            className={`${styles.sectionBadge} ${isVocalSection && !isCleanPrint ? styles.sectionBadgeVocal : ''}`}
                             data-parchment-section={section.name.trim().toLowerCase()}
                             style={
                               !isCleanPrint
