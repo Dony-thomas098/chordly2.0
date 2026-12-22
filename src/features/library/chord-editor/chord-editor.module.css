@@ -464,11 +464,12 @@
 
 .editorSheetWidth {
   display: flex;
-  align-self: flex-start;
+  align-self: stretch;
   flex-direction: column;
-  align-items: center;
-  width: max-content;
+  align-items: stretch;
+  width: fit-content;
   min-width: 100%;
+  margin: 0 auto;
 }
 
 /* --------------------------------------------------------------------------
@@ -612,7 +613,7 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   padding: 1.5rem 1rem;
   overflow-y: auto;
   overflow-x: auto;
@@ -623,9 +624,9 @@
 .parchmentContainer {
   position: relative;
   display: block;
-  width: 100% !important;
-  max-width: 1100px !important;
-  min-width: min(100%, 780px);
+  width: fit-content !important;
+  min-width: min(100%, 960px);
+  max-width: none !important;
   min-height: 520px;
   background: #fcf8f0;
   border: 1.5px solid #c49a45;
@@ -3226,7 +3227,7 @@
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
   overflow-y: auto;
   overflow-x: auto;
@@ -3236,15 +3237,15 @@
 }
 
 .fullScreenParchmentWrapper {
-  width: 100%;
-  max-width: 1200px;
+  width: fit-content;
+  min-width: 100%;
   flex: 0 0 auto;
   flex-shrink: 0;
   min-height: 100%;
   height: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
   margin: 0 auto;
   box-sizing: border-box;
@@ -3252,22 +3253,24 @@
 }
 
 .viewerParchmentWrapper {
-  width: 100%;
+  width: fit-content;
+  min-width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: flex-start;
   box-sizing: border-box;
   flex: 0 0 auto;
   flex-shrink: 0;
   min-height: 100%;
   height: auto;
+  margin: 0 auto;
 }
 
 .fullScreenWrapper .parchmentContainer {
-  width: 100% !important;
-  max-width: 1200px !important;
-  min-width: 0 !important;
+  width: fit-content !important;
+  min-width: min(100%, 1200px) !important;
+  max-width: none !important;
   min-height: 100% !important;
   height: auto !important;
   margin: 0 auto !important;
@@ -3281,9 +3284,9 @@
 }
 
 .viewerParchmentWrapper .parchmentContainer {
-  width: 100% !important;
-  max-width: 1200px !important;
-  min-width: 0 !important;
+  width: fit-content !important;
+  min-width: min(100%, 1200px) !important;
+  max-width: none !important;
   min-height: 100% !important;
   height: auto !important;
   margin: 0 auto !important;
