@@ -892,7 +892,7 @@
 .chartBody {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.36rem;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -901,10 +901,15 @@
 .sectionRowGroup {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 0.32rem;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+}
+
+.sectionRowGroup + .sectionRowGroup {
+  border-top: 1px dotted rgba(90, 74, 46, 0.28);
+  padding-top: 0.36rem;
 }
 
 .musicalLineRow {
@@ -5002,6 +5007,7 @@
     box-sizing: border-box !important;
     background: transparent !important;
     border: none !important;
+    padding-top: 0 !important;
   }
 
   .musicalLineRow {
