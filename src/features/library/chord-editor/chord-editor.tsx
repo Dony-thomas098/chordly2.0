@@ -164,6 +164,13 @@ export function ChordEditor({
 
   // Unsaved changes confirm modal
   const [unsavedConfirmModalOpen, setUnsavedConfirmModalOpen] = useState(false);
+  const [namePromptModal, setNamePromptModal] = useState<{
+    kind: 'section' | 'subsection';
+    value: string;
+    barCount: 8 | 4;
+    sectionId?: string;
+    lineId?: string;
+  } | null>(null);
   const [saveConfirmToast, setSaveConfirmToast] = useState<string | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
 
@@ -883,10 +890,19 @@ export function ChordEditor({
 
   function handleAddSubsection(sectionId: string, lineId?: string, defaultBars: number = 4) {
     if (readOnly) return;
-    const cueName = prompt('Enter subsection name (e.g. Violin, Piano, Chorus melody, Bridge):', 'Violin');
-    if (!cueName || !cueName.trim()) return;
+    setNamePromptModal({
+      kind: 'subsection',
+      value: '',
+      barCount: defaultBars === 8 ? 8 : 4,
+      sectionId,
+      lineId,
+    });
+  }
 
+  function commitAddSubsection(sectionId: string, cueName: string, lineId?: string, defaultBars: number = 4) {
+    if (readOnly) return;
     const trimmedCue = cueName.trim();
+    if (!trimmedCue) return;
     const targetSec = chart.sections.find((s) => s.id === sectionId);
     if (!targetSec) return;
 
@@ -1623,7 +1639,17 @@ export function ChordEditor({
   function handleAddSection(barCount?: 8 | 4 | React.MouseEvent) {
     if (readOnly) return;
     const count: 8 | 4 = typeof barCount === 'number' ? barCount : 8;
-    const newSec = createSection(`Section ${chart.sections.length + 1}`, count, chart.sections.length);
+    setNamePromptModal({
+      kind: 'section',
+      value: '',
+      barCount: count,
+    });
+  }
+
+  function commitAddSection(sectionName: string, count: 8 | 4 = 8) {
+    if (readOnly) return;
+    const resolvedName = sectionName.trim() || `Section ${chart.sections.length + 1}`;
+    const newSec = createSection(resolvedName, count, chart.sections.length);
     newSec.color = pickNextSectionColor(chart.sections);
     const secIdx = selectedBar?.sectionId
       ? chart.sections.findIndex((s) => s.id === selectedBar.sectionId)
@@ -1904,6 +1930,178 @@ export function ChordEditor({
   // Shared Modals (Save Destination, Unsaved Changes, Format Switch, Tab Paste, Text Annotations)
   const renderModals = () => (
     <>
+      {/* In-App Section / Subsection Name Modal */}
+      {namePromptModal && mounted && createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.65)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1100,
+            padding: '1rem',
+          }}
+          onClick={() => setNamePromptModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={namePromptModal.kind === 'section' ? 'Name new section' : 'Name new subsection'}
+            style={{
+              background: '#f5f1df',
+              border: '2px solid #171717',
+              borderRadius: '12px',
+              padding: '1.15rem',
+              width: '100%',
+              maxWidth: '360px',
+              color: '#171717',
+              boxShadow: '4px 4px 0 #171717',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
+              <h4 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800 }}>
+                {namePromptModal.kind === 'section' ? 'Name New Section' : 'Name New Subsection'}
+              </h4>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setNamePromptModal(null)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#171717',
+                  fontSize: '1rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  padding: '0.15rem 0.35rem',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ margin: '0 0 0.65rem', fontSize: '0.8rem', color: '#52525b' }}>
+              {namePromptModal.kind === 'section'
+                ? 'Choose a quick label or type your own section name:'
+                : 'Choose a quick cue or type your own subsection name:'}
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.75rem' }}>
+              {(namePromptModal.kind === 'section'
+                ? ['Intro', 'Song', 'Chorus', 'Verse', 'Bridge', 'Bg', 'Ap', 'Interlude', 'Outro']
+                : ['Violin', 'Flute', 'Guitar', 'Piano', 'Strings', 'Sax', 'Bass', 'Singing', 'Bridge']
+              ).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setNamePromptModal((prev) => (prev ? { ...prev, value: preset } : prev))}
+                  style={{
+                    background: namePromptModal.value === preset ? '#b7ef16' : '#ffffff',
+                    color: '#171717',
+                    border: '1.5px solid #171717',
+                    borderRadius: '999px',
+                    padding: '0.2rem 0.6rem',
+                    fontSize: '0.76rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              autoFocus
+              value={namePromptModal.value}
+              placeholder={
+                namePromptModal.kind === 'section'
+                  ? `e.g. Intro, Song, Chorus (or Section ${chart.sections.length + 1})`
+                  : 'e.g. Violin, Piano, Bridge...'
+              }
+              onChange={(e) => setNamePromptModal((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setNamePromptModal(null);
+                } else if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const modal = namePromptModal;
+                  if (modal.kind === 'section') {
+                    commitAddSection(modal.value, modal.barCount);
+                    setNamePromptModal(null);
+                  } else if (modal.sectionId && modal.value.trim()) {
+                    commitAddSubsection(modal.sectionId, modal.value, modal.lineId, modal.barCount);
+                    setNamePromptModal(null);
+                  }
+                }
+              }}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '0.5rem 0.65rem',
+                borderRadius: '8px',
+                border: '1.5px solid #171717',
+                background: '#ffffff',
+                color: '#171717',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                outline: 'none',
+                marginBottom: '0.85rem',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => setNamePromptModal(null)}
+                style={{
+                  background: '#ffffff',
+                  color: '#171717',
+                  border: '1.5px solid #171717',
+                  borderRadius: '8px',
+                  padding: '0.45rem 0.85rem',
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={namePromptModal.kind === 'subsection' && !namePromptModal.value.trim()}
+                onClick={() => {
+                  const modal = namePromptModal;
+                  if (modal.kind === 'section') {
+                    commitAddSection(modal.value, modal.barCount);
+                    setNamePromptModal(null);
+                  } else if (modal.sectionId && modal.value.trim()) {
+                    commitAddSubsection(modal.sectionId, modal.value, modal.lineId, modal.barCount);
+                    setNamePromptModal(null);
+                  }
+                }}
+                style={{
+                  background: '#b7ef16',
+                  color: '#171717',
+                  border: '1.5px solid #171717',
+                  borderRadius: '8px',
+                  padding: '0.45rem 0.95rem',
+                  fontSize: '0.84rem',
+                  fontWeight: 800,
+                  cursor: namePromptModal.kind === 'subsection' && !namePromptModal.value.trim() ? 'not-allowed' : 'pointer',
+                  opacity: namePromptModal.kind === 'subsection' && !namePromptModal.value.trim() ? 0.5 : 1,
+                  boxShadow: '2px 2px 0 #171717',
+                }}
+              >
+                {namePromptModal.kind === 'section' ? 'Add Section' : 'Add Subsection'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {/* Custom Text / Annotation Modal */}
       {textModalOpen && mounted && createPortal(
         <div
