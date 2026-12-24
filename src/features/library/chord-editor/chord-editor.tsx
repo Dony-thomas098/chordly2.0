@@ -985,6 +985,13 @@ export function ChordEditor({
 
   const handleBackspace = useCallback(() => {
     if (!selectedBar || readOnly) return;
+    if (!selectedBar.barId && activeLine) {
+      const curText = activeLine.text ?? activeLine.lyricText ?? '';
+      if (curText.length > 0) {
+        handleUpdateLineText(selectedBar.sectionId, selectedBar.lineId, curText.slice(0, -1));
+      }
+      return;
+    }
     const isTwoEvent = Boolean(activeBar?.events && activeBar.events.length >= 2);
     const evIdx = isTwoEvent ? Math.min(activeEventIndex, activeBar!.events!.length - 1) : 0;
     const curChord = isTwoEvent ? (activeBar!.events![evIdx]?.chord || '') : (activeBar?.chord || '');
@@ -1211,6 +1218,38 @@ export function ChordEditor({
     let targetSectionId = selectedBar?.sectionId;
     let targetLineId = selectedBar?.lineId;
     let targetBarId = selectedBar?.barId;
+
+    // If a Text line is currently selected (barId === ''), insert chord tokens into the text line
+    if (targetSectionId && targetLineId && !targetBarId) {
+      const targetSec = chart.sections.find((s) => s.id === targetSectionId);
+      const targetLine = targetSec?.lines.find((l) => l.id === targetLineId);
+      const isTextTarget = Boolean(
+        targetLine && (targetLine.isTextLine || (!targetLine.bars?.length && (targetLine.text !== undefined || targetLine.lyricText !== undefined)))
+      );
+      if (isTextTarget && targetLine) {
+        const curText = targetLine.text ?? targetLine.lyricText ?? '';
+        if (token === 'Clear') {
+          handleUpdateLineText(targetSectionId, targetLineId, '');
+          return;
+        }
+        let modToken = token;
+        if (modToken === 'Maj7' || modToken === 'Δ' || modToken === 'Δ7') {
+          modToken = 'maj7';
+        } else if (modToken === '°') {
+          modToken = 'dim';
+        } else if (modToken === '+') {
+          modToken = 'aug';
+        }
+        const isRoot = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].includes(modToken);
+        const needsSpace =
+          isRoot &&
+          curText.length > 0 &&
+          !/[\s/(\n]$/.test(curText);
+        const nextText = curText + (needsSpace ? ' ' : '') + modToken;
+        handleUpdateLineText(targetSectionId, targetLineId, nextText);
+        return;
+      }
+    }
 
     // Robust fallback: if no bar is currently selected, select the first bar automatically
     if (!targetSectionId || !targetLineId || !targetBarId) {
