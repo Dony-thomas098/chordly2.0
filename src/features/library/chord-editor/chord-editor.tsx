@@ -1233,12 +1233,20 @@ export function ChordEditor({
           return;
         }
         let modToken = token;
-        if (modToken === 'Maj7' || modToken === 'Δ' || modToken === 'Δ7') {
-          modToken = 'maj7';
-        } else if (modToken === '°') {
-          modToken = 'dim';
-        } else if (modToken === '+') {
-          modToken = 'aug';
+        if (modToken === 'Maj7' || modToken === 'maj7' || modToken === 'Δ' || modToken === 'Δ7') {
+          modToken = 'Δ';
+        } else if (modToken === 'maj9') {
+          modToken = 'Δ9';
+        } else if (modToken === 'dim' || modToken === '°') {
+          modToken = '°';
+        } else if (modToken === 'dim7') {
+          modToken = '°7';
+        } else if (modToken === 'aug' || modToken === '+') {
+          modToken = '+';
+        } else if (modToken === '#') {
+          modToken = '♯';
+        } else if (modToken === 'b') {
+          modToken = '♭';
         }
         const isRoot = ['C', 'D', 'E', 'F', 'G', 'A', 'B'].includes(modToken);
         const needsSpace =

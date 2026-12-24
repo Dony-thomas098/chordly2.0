@@ -275,6 +275,22 @@ export function ParchmentSheet({
     ));
   }
 
+  function renderFormattedLineText(line: ChartLine) {
+    const raw = displayLineText(line);
+    const hasLowercaseProse = /\b[a-z]{2,}\b/.test(raw.replace(/[A-G][#♯b♭]?(?:maj|min|m|dim|aug|sus|add)[0-9]*/g, ''));
+    const chordTokenRegex = /^[A-G](?:[#♯b♭])?(?:(?:maj|Maj|min|m|M|Δ|dim|°|aug|\+|sus|add)?[0-9]*)?(?:\/[A-G][#♯b♭]?)?$/;
+    return raw.split(/(\s+)/).map((part, idx) => {
+      if (!part || /^\s+$/.test(part)) return <React.Fragment key={idx}>{part}</React.Fragment>;
+      if (part === 'A' && hasLowercaseProse) return <React.Fragment key={idx}>{part}</React.Fragment>;
+      if (chordTokenRegex.test(part)) {
+        const normalized = part.replace(/♯/g, '#').replace(/♭/g, 'b');
+        const chordOut = transposeSteps ? transposeChordString(normalized, transposeSteps, preferFlats) : normalized;
+        return <ChordSymbol key={idx} chord={chordOut} interactive={false} />;
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  }
+
   // Determine max bars across all lines in the chart (minimum 8 for standard line width)
   const maxBarsAcrossChart = React.useMemo(() => {
     let maxB = 8;
@@ -814,7 +830,7 @@ export function ParchmentSheet({
                             ) : (
                               <div className={styles.lineTextDisplay}>
                                 <span className={styles.lineTextContent}>
-                                  {displayLineText(line)}
+                                  {renderFormattedLineText(line)}
                                 </span>
                               </div>
                             )}
