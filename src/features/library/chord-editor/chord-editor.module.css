@@ -467,7 +467,7 @@
   align-self: stretch;
   flex-direction: column;
   align-items: stretch;
-  width: fit-content;
+  width: max-content;
   min-width: 100%;
   margin: 0 auto;
 }
@@ -624,7 +624,7 @@
 .parchmentContainer {
   position: relative;
   display: block;
-  width: fit-content !important;
+  width: max-content !important;
   min-width: min(100%, 960px);
   max-width: none !important;
   min-height: 520px;
@@ -5938,6 +5938,8 @@
     border-radius: 4px;
     box-shadow: var(--editor-shadow);
     color: var(--editor-ink);
+    width: max-content !important;
+    min-width: max(100%, 960px);
   }
 
   .mobileEditorLayout .mobileSongCard {
