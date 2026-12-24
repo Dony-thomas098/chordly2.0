@@ -248,6 +248,103 @@ function normalizeLookupChord(chord: string): string {
   return s[0].toUpperCase() + s.slice(1);
 }
 
+type MovableShape = {
+  stringBase: 'E' | 'A';
+  offsets: [number | null, number | null, number | null, number | null, number | null, number | null];
+  minRootFret?: number;
+  label: string;
+};
+
+const MOVABLE_SHAPES: Record<string, MovableShape[]> = {
+  m9: [
+    { stringBase: 'E', offsets: [0, null, 0, 0, 0, 2], label: 'E-shape m9' },
+    { stringBase: 'A', offsets: [null, 0, -2, 0, 0, null], minRootFret: 2, label: 'A-shape m9' },
+  ],
+  '9': [
+    { stringBase: 'A', offsets: [null, 0, -1, 0, 0, 0], minRootFret: 1, label: 'A-shape 9' },
+    { stringBase: 'E', offsets: [0, null, 0, 1, 0, 2], label: 'E-shape 9' },
+  ],
+  maj9: [
+    { stringBase: 'A', offsets: [null, 0, -1, 1, 0, null], minRootFret: 1, label: 'A-shape maj9' },
+    { stringBase: 'E', offsets: [0, null, 1, 1, 0, 2], label: 'E-shape maj9' },
+  ],
+  add9: [
+    { stringBase: 'E', offsets: [0, 2, 2, 1, 0, 2], label: 'Movable add9' },
+  ],
+  madd9: [
+    { stringBase: 'E', offsets: [0, 2, 2, 0, 0, 2], label: 'Movable madd9' },
+  ],
+  '6': [
+    { stringBase: 'E', offsets: [0, null, -1, 1, 0, null], minRootFret: 1, label: 'E-shape 6' },
+  ],
+  m6: [
+    { stringBase: 'E', offsets: [0, null, -1, 0, 0, null], minRootFret: 1, label: 'E-shape m6' },
+  ],
+  '7sus4': [
+    { stringBase: 'E', offsets: [0, 2, 0, 2, 0, 0], label: 'E-shape 7sus4' },
+    { stringBase: 'A', offsets: [null, 0, 2, 0, 3, 0], label: 'A-shape 7sus4' },
+  ],
+  '9sus4': [
+    { stringBase: 'E', offsets: [0, 2, 0, 2, 0, 2], label: 'E-shape 9sus4' },
+  ],
+  '11': [
+    { stringBase: 'E', offsets: [0, null, 0, 2, 0, 0], label: 'E-shape 11' },
+  ],
+  m11: [
+    { stringBase: 'E', offsets: [0, null, 0, 0, -2, null], minRootFret: 2, label: 'E-shape m11' },
+  ],
+  '13': [
+    { stringBase: 'E', offsets: [0, null, 0, 1, 2, null], label: 'E-shape 13' },
+  ],
+  dim7: [
+    { stringBase: 'E', offsets: [0, null, -1, 0, -1, null], minRootFret: 1, label: 'E-shape dim7' },
+    { stringBase: 'A', offsets: [null, 0, 1, -1, 1, null], minRootFret: 1, label: 'A-shape dim7' },
+  ],
+  m7b5: [
+    { stringBase: 'E', offsets: [0, null, 0, 0, -1, null], minRootFret: 1, label: 'E-shape m7♭5' },
+    { stringBase: 'A', offsets: [null, 0, 1, 0, 1, null], label: 'A-shape m7♭5' },
+  ],
+};
+
+function buildMovableVoicings(chord: string): GuitarVoicing[] {
+  const match = chord.match(/^([A-G][#b]?)(.+)$/);
+  if (!match) return [];
+  const rootPc = noteToPitchClass(match[1]);
+  if (rootPc === null) return [];
+  const rawSuffix = match[2]
+    .replace(/^min/, 'm')
+    .replace(/^M(?=7|9)/, 'maj')
+    .replace(/ø7?/, 'm7b5')
+    .replace(/°7/, 'dim7')
+    .replace(/9\+4/, '9sus4');
+  const shapes = MOVABLE_SHAPES[rawSuffix];
+  if (!shapes) return [];
+
+  const voicings: GuitarVoicing[] = [];
+  for (const shape of shapes) {
+    const baseOpenPc = shape.stringBase === 'E' ? 4 : 9;
+    let r = (rootPc - baseOpenPc + 12) % 12;
+    if (shape.minRootFret && r < shape.minRootFret) {
+      r += 12;
+    }
+    const frets = shape.offsets.map((off) => (off === null ? -1 : r + off)) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    if (frets.some((f) => f < -1 || f > 15)) continue;
+    const positive = frets.filter((f) => f > 0);
+    const minFret = positive.length > 0 ? Math.min(...positive) : 1;
+    const maxFret = positive.length > 0 ? Math.max(...positive) : 1;
+    const baseFret = maxFret <= 4 ? 1 : minFret;
+    voicings.push({ frets, baseFret, label: shape.label });
+  }
+  return voicings;
+}
+
 /**
  * Looks up verified guitar voicings for a chord symbol.
  * Returns an empty array when no verified shape is available.
@@ -288,6 +385,10 @@ export function getGuitarVoicings(chord: string): GuitarVoicing[] {
       found = VERIFIED_GUITAR_VOICINGS[key];
       break;
     }
+  }
+
+  if (found.length === 0 && slashIdx < 0) {
+    found = buildMovableVoicings(norm);
   }
 
   if (found.length === 0) return [];
