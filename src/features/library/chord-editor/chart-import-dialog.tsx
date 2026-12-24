@@ -3,7 +3,7 @@
 import { capitalizeName } from '../../shared/display-name';
 import { useEffect, useRef, useState } from 'react';
 import type { ChordChartData } from './chord-types';
-import { chartImageTypes, chartImportSchema, maxChartImageBytes } from './chart-import';
+import { chartImageTypes, chartImportSchema, maxChartImageBytes, normalizeImportedChartJson } from './chart-import';
 import styles from './chart-import.module.css';
 import { ChartFilePicker } from './chart-file-picker';
 
@@ -56,7 +56,12 @@ export function ChartImportDialog({ workspaceId, onClose, onOpenChart, onCreateJ
       let draft: unknown;
       let notes: string[] = [];
       if (isJson) {
-        draft = JSON.parse(await file.text());
+        const rawParsed = JSON.parse(await file.text());
+        const fallbackTitle = file.name.replace(/\.json$/i, '').replace(/[_-]+/g, ' ').trim();
+        draft = normalizeImportedChartJson(rawParsed, fallbackTitle || 'Imported Song');
+        if (rawParsed && typeof rawParsed === 'object' && Array.isArray((rawParsed as { warnings?: unknown }).warnings)) {
+          notes = ((rawParsed as { warnings: unknown[] }).warnings).filter((w): w is string => typeof w === 'string');
+        }
       } else {
         const response = await fetch(`/api/chart-import?workspace=${encodeURIComponent(workspaceId)}`, {
           method: 'POST',
