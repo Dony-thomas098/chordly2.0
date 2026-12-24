@@ -165,11 +165,12 @@ export function ChordEditor({
   // Unsaved changes confirm modal
   const [unsavedConfirmModalOpen, setUnsavedConfirmModalOpen] = useState(false);
   const [namePromptModal, setNamePromptModal] = useState<{
-    kind: 'section' | 'subsection';
+    kind: 'section' | 'subsection' | 'text';
     value: string;
     barCount: 8 | 4;
     sectionId?: string;
     lineId?: string;
+    initialText?: string;
   } | null>(null);
   const [saveConfirmToast, setSaveConfirmToast] = useState<string | null>(null);
   const saveToastTimerRef = useRef<number | null>(null);
@@ -706,7 +707,7 @@ export function ChordEditor({
   }, [activeSection, chart, mobileLineBarsChoice, readOnly, selectedBar?.lineId, selectedBar?.sectionId, updateChart]);
 
   // Handle adding dedicated text line (e.g. Singing interlude, instrumental solo)
-  const handleAddTextLineToSection = useCallback((targetSectionId?: string, initialText = 'Singing interlude') => {
+  const commitAddTextLine = useCallback((targetSectionId: string | undefined, cueName: string, initialText = 'Singing interlude') => {
     if (readOnly) return;
     const sec = targetSectionId
       ? chart.sections.find((s) => s.id === targetSectionId) || activeSection
@@ -714,6 +715,10 @@ export function ChordEditor({
     if (!sec) return;
 
     const newLine = createTextLine(initialText);
+    const trimmedCue = cueName.trim();
+    if (trimmedCue) {
+      newLine.subsectionCue = trimmedCue;
+    }
     const afterLineId = selectedBar?.sectionId === sec.id ? selectedBar.lineId : undefined;
     const nextSections = chart.sections.map((s) => {
       if (s.id !== sec.id) return s;
@@ -729,6 +734,21 @@ export function ChordEditor({
       barId: '',
     });
   }, [activeSection, chart, readOnly, selectedBar?.lineId, selectedBar?.sectionId, updateChart]);
+
+  const handleAddTextLineToSection = useCallback((targetSectionId?: string, initialText = 'Singing interlude') => {
+    if (readOnly) return;
+    const sec = targetSectionId
+      ? chart.sections.find((s) => s.id === targetSectionId) || activeSection
+      : activeSection;
+    if (!sec) return;
+    setNamePromptModal({
+      kind: 'text',
+      value: '',
+      barCount: 4,
+      sectionId: sec.id,
+      initialText,
+    });
+  }, [activeSection, chart.sections, readOnly]);
 
   // Update text content of a text line
   const handleUpdateLineText = useCallback((sectionId: string, lineId: string, text: string) => {
@@ -1995,7 +2015,13 @@ export function ChordEditor({
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={namePromptModal.kind === 'section' ? 'Name new section' : 'Name new subsection'}
+            aria-label={
+              namePromptModal.kind === 'section'
+                ? 'Name new section'
+                : namePromptModal.kind === 'subsection'
+                ? 'Name new subsection'
+                : 'Name text line section'
+            }
             style={{
               background: '#f5f1df',
               border: '2px solid #171717',
@@ -2010,7 +2036,11 @@ export function ChordEditor({
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
               <h4 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800 }}>
-                {namePromptModal.kind === 'section' ? 'Name New Section' : 'Name New Subsection'}
+                {namePromptModal.kind === 'section'
+                  ? 'Name New Section'
+                  : namePromptModal.kind === 'subsection'
+                  ? 'Name New Subsection'
+                  : 'Name Text Line Section'}
               </h4>
               <button
                 type="button"
@@ -2032,12 +2062,16 @@ export function ChordEditor({
             <p style={{ margin: '0 0 0.65rem', fontSize: '0.8rem', color: '#52525b' }}>
               {namePromptModal.kind === 'section'
                 ? 'Choose a quick label or type your own section name:'
-                : 'Choose a quick cue or type your own subsection name:'}
+                : namePromptModal.kind === 'subsection'
+                ? 'Choose a quick cue or type your own subsection name:'
+                : 'Optional section/cue label for this text line (or leave blank):'}
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.75rem' }}>
               {(namePromptModal.kind === 'section'
                 ? ['Intro', 'Song', 'Chorus', 'Verse', 'Bridge', 'Bg', 'Ap', 'Interlude', 'Outro']
-                : ['Violin', 'Flute', 'Guitar', 'Piano', 'Strings', 'Sax', 'Bass', 'Singing', 'Bridge']
+                : namePromptModal.kind === 'subsection'
+                ? ['Violin', 'Flute', 'Guitar', 'Piano', 'Strings', 'Sax', 'Bass', 'Singing', 'Bridge']
+                : ['Adlib', 'Str adlib', 'Intro', 'Song', 'Chorus', 'Verse', 'Violin', 'Flute', 'Singing']
               ).map((preset) => (
                 <button
                   key={preset}
@@ -2065,7 +2099,9 @@ export function ChordEditor({
               placeholder={
                 namePromptModal.kind === 'section'
                   ? `e.g. Intro, Song, Chorus (or Section ${chart.sections.length + 1})`
-                  : 'e.g. Violin, Piano, Bridge...'
+                  : namePromptModal.kind === 'subsection'
+                  ? 'e.g. Violin, Piano, Bridge...'
+                  : 'e.g. Adlib, Str adlib, Song (optional)...'
               }
               onChange={(e) => setNamePromptModal((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
               onKeyDown={(e) => {
@@ -2078,8 +2114,11 @@ export function ChordEditor({
                   if (modal.kind === 'section') {
                     commitAddSection(modal.value, modal.barCount);
                     setNamePromptModal(null);
-                  } else if (modal.sectionId && modal.value.trim()) {
+                  } else if (modal.kind === 'subsection' && modal.sectionId && modal.value.trim()) {
                     commitAddSubsection(modal.sectionId, modal.value, modal.lineId, modal.barCount);
+                    setNamePromptModal(null);
+                  } else if (modal.kind === 'text') {
+                    commitAddTextLine(modal.sectionId, modal.value, modal.initialText);
                     setNamePromptModal(null);
                   }
                 }
@@ -2123,8 +2162,11 @@ export function ChordEditor({
                   if (modal.kind === 'section') {
                     commitAddSection(modal.value, modal.barCount);
                     setNamePromptModal(null);
-                  } else if (modal.sectionId && modal.value.trim()) {
+                  } else if (modal.kind === 'subsection' && modal.sectionId && modal.value.trim()) {
                     commitAddSubsection(modal.sectionId, modal.value, modal.lineId, modal.barCount);
+                    setNamePromptModal(null);
+                  } else if (modal.kind === 'text') {
+                    commitAddTextLine(modal.sectionId, modal.value, modal.initialText);
                     setNamePromptModal(null);
                   }
                 }}
@@ -2141,7 +2183,11 @@ export function ChordEditor({
                   boxShadow: '2px 2px 0 #171717',
                 }}
               >
-                {namePromptModal.kind === 'section' ? 'Add Section' : 'Add Subsection'}
+                {namePromptModal.kind === 'section'
+                  ? 'Add Section'
+                  : namePromptModal.kind === 'subsection'
+                  ? 'Add Subsection'
+                  : 'Add Text Line'}
               </button>
             </div>
           </div>
