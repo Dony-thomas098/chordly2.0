@@ -1739,6 +1739,9 @@
   margin: 0;
   min-width: 120px;
   width: 100%;
+  line-height: 1.35;
+  resize: vertical;
+  overflow: hidden;
   box-shadow: 2px 2px 0 rgba(23, 23, 23, 0.14);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -1778,10 +1781,9 @@
   font-style: italic;
   color: #2b1805;
   letter-spacing: 0.02em;
-  line-height: 1.15;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: clip;
+  line-height: 1.25;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   max-width: 100%;
 }
 
@@ -3466,15 +3468,14 @@
   font-style: italic !important;
   color: #2b1805 !important;
   letter-spacing: 0.02em !important;
-  line-height: 1.15 !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: clip !important;
+  line-height: 1.25 !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
   max-width: 100% !important;
 }
 
 .fullScreenWrapper .lineTextContent {
-  white-space: normal !important;
+  white-space: pre-wrap !important;
   overflow-wrap: anywhere;
 }
 

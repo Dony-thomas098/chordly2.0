@@ -788,8 +788,8 @@ export function ParchmentSheet({
                           <div className={styles.lineTextBody}>
                             {isEditing ? (
                               <div className={styles.lineTextInputWrapper}>
-                                <input
-                                  type="text"
+                                <textarea
+                                  rows={Math.max(1, (line.text ?? line.lyricText ?? '').split('\n').length)}
                                   className={styles.lineTextInput}
                                   value={line.text ?? line.lyricText ?? ''}
                                   onFocus={() => {

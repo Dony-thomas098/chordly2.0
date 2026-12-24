@@ -3453,7 +3453,8 @@ export function ChordEditor({
 
                       {line.isTextLine || (!line.bars?.length && (line.text !== undefined || line.lyricText !== undefined)) ? (
                         <>
-                          <input
+                          <textarea
+                            rows={Math.max(1, (line.text ?? line.lyricText ?? '').split('\n').length)}
                             className={styles.lineTextInput}
                             aria-label="Text line content"
                             placeholder="Enter text / note..."
