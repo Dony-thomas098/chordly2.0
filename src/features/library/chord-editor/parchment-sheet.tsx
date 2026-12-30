@@ -72,6 +72,7 @@ interface ParchmentSheetProps {
   onUpdateSubsectionCue?: (sectionId: string, lineId: string, cue: string) => void;
   onEditLineCue?: (sectionId: string, lineId: string, currentCue?: string) => void;
   isEditing?: boolean;
+  allowRepeatEdit?: boolean;
   transposeSteps?: number;
   printMode?: 'styled' | 'clean' | null;
   zoom?: number; // percentage (e.g. 100)
@@ -251,6 +252,7 @@ export function ParchmentSheet({
   onUpdateSubsectionCue,
   onEditLineCue,
   isEditing = Boolean(onSelectBar),
+  allowRepeatEdit = false,
   transposeSteps = 0,
   printMode = null,
   zoom = 100,
@@ -263,6 +265,7 @@ export function ParchmentSheet({
   highlightRepeats = true,
 }: ParchmentSheetProps) {
   const isCleanPrint = printMode === 'clean';
+  const canEditRepeats = isEditing || allowRepeatEdit;
   const sheetRef = React.useRef<HTMLDivElement>(null);
   const { preferFlats } = useChartDisplay();
 
@@ -893,7 +896,7 @@ export function ParchmentSheet({
                         <span
                           className={`${styles.lineStartSeparator} ${
                             isRepeatStart ? styles.repeatLineStart : ''
-                          } ${isEditing ? styles.clickableSeparator : ''}`}
+                          } ${canEditRepeats ? styles.clickableSeparator : ''}`}
                           style={repeatTheme ? {
                             background: repeatTheme.bg,
                             borderLeft: `2px solid ${repeatTheme.border}`,
@@ -904,11 +907,11 @@ export function ParchmentSheet({
                             borderBottomLeftRadius: repeatBottomRadius,
                           } : undefined}
                           onClick={() => {
-                            if (isEditing && onToggleLineStartRepeat) {
+                            if (canEditRepeats && onToggleLineStartRepeat) {
                               onToggleLineStartRepeat(section.id, line.id);
                             }
                           }}
-                          title={isEditing ? 'Click to toggle repeat start (||: / ||)' : undefined}
+                          title={canEditRepeats ? 'Click to toggle repeat start (||: / ||)' : undefined}
                         >
                           <MusicalRepeatSign separator={line.startSeparator || '||'} />
                         </span>
@@ -1064,7 +1067,7 @@ export function ParchmentSheet({
                                   <span
                                     className={`${styles.barSeparatorSymbol} ${
                                       sep === ':||' || sep === '||:' || sep === ':||:' || sep === '|:' ? styles.repeatBarSeparator : ''
-                                    } ${isEditing ? styles.clickableSeparator : ''}`}
+                                    } ${canEditRepeats ? styles.clickableSeparator : ''}`}
                                     style={sepBg ? {
                                       background: sepBg,
                                       paddingTop: '2px',
@@ -1077,11 +1080,11 @@ export function ParchmentSheet({
                                       paddingLeft: barMeta?.isBlockStartSep ? '6px' : undefined,
                                     } : undefined}
                                     onClick={() => {
-                                      if (isEditing && onCycleBarSeparator) {
+                                      if (canEditRepeats && onCycleBarSeparator) {
                                         onCycleBarSeparator(section.id, line.id, bar.id);
                                       }
                                     }}
-                                    title={isEditing ? 'Click to cycle barline / repeat (| / || / :|| / ||:)' : undefined}
+                                    title={canEditRepeats ? 'Click to cycle barline / repeat (| / || / :|| / ||:)' : undefined}
                                   >
                                     <MusicalRepeatSign separator={sep} />
                                   </span>

@@ -7,11 +7,14 @@ import chordStyles from '../library/chord-editor/chord-editor.module.css';
 import { GoldFiligreeCorner, ParchmentSheet } from '../library/chord-editor/parchment-sheet';
 import { ChartDisplayProvider, isFlatKey, resolveInstrumentDefault, useChartDisplay } from '../library/chord-editor/chart-display-context';
 import { ChordEditor } from '../library/chord-editor/chord-editor';
-import { normalizeChartData, type ChordChartData } from '../library/chord-editor/chord-types';
+import { normalizeChartData, type BarSeparator, type ChordChartData } from '../library/chord-editor/chord-types';
 import type { LibrarySong, LibrarySetlist, LibraryFolder } from '../library/library-view';
 import type { Workspace } from '../shared/types';
 import { getOfflineSetlistSnapshot } from '../library/offline-chart';
 import { transposeBars, transposeLine, transposeText, getSemitoneDistance } from '../library/transpose';
+import { usePinchZoom } from '../shared/use-pinch-zoom';
+import { useAirGestures } from '../shared/use-air-gestures';
+import { AirGesturesHud } from '../shared/air-gestures-hud';
 
 type Api = <T>(path: string, input?: object, method?: 'POST' | 'PATCH' | 'DELETE') => Promise<T>;
 
@@ -223,6 +226,7 @@ export function SetlistPresent({
   const [showMenu, setShowMenu] = useState(false);
   const [manualShifts, setManualShifts] = useState<Record<string, number>>({});
   const [editingChart, setEditingChart] = useState(false);
+  const [repeatMode, setRepeatMode] = useState(false);
   const [isRefreshingChart, setIsRefreshingChart] = useState(false);
   const [pendingSaveChart, setPendingSaveChart] = useState<ChordChartData | null>(null);
   const [saveChoice, setSaveChoice] = useState<'overwrite' | 'existing_folder' | 'new_folder' | 'copy'>('overwrite');
@@ -562,6 +566,27 @@ export function SetlistPresent({
     setZoomLevel(100);
   };
 
+  const [airGesturesEnabled, setAirGesturesEnabled] = useState(false);
+  const setlistScrollRef = useRef<HTMLElement | null>(null);
+  const pinchZoom = usePinchZoom({
+    zoom: zoomLevel,
+    setZoom: setZoomLevel,
+    min: 70,
+    max: 250,
+    disabled: screenLocked,
+  });
+  const airGestures = useAirGestures({
+    enabled: airGesturesEnabled && !screenLocked,
+    onDisable: () => setAirGesturesEnabled(false),
+    zoom: zoomLevel,
+    setZoom: setZoomLevel,
+    minZoom: 70,
+    maxZoom: 250,
+    scrollContainerRef: setlistScrollRef,
+    onNextSong: goToNextSong,
+    onPrevSong: goToPrevSong,
+  });
+
   const canEditCurrentChart = Boolean(
     activeWorkspace &&
       api &&
@@ -571,6 +596,18 @@ export function SetlistPresent({
         activeWorkspace.member_role === 'owner' ||
         activeWorkspace.member_role === 'admin' ||
         activeWorkspace.member_role === 'editor' ||
+        Boolean(activeWorkspace.chords_admin))
+  );
+
+  // Direct repeat mark editing on the Present page is restricted to admins/owners (or personal workspace)
+  const canSetRepeats = Boolean(
+    activeWorkspace &&
+      api &&
+      activeSong &&
+      !isLyricsSong &&
+      (activeWorkspace.kind !== 'band' ||
+        activeWorkspace.member_role === 'owner' ||
+        activeWorkspace.member_role === 'admin' ||
         Boolean(activeWorkspace.chords_admin))
   );
 
@@ -602,6 +639,98 @@ export function SetlistPresent({
     } finally {
       setIsRefreshingChart(false);
     }
+  };
+
+  const persistRepeatUpdate = async (nextChart: ChordChartData) => {
+    if (!api || !activeWorkspace?.id || !activeSong?.id) return;
+    const prevSong = activeSong;
+    const updatedBase: ChordChartData = {
+      ...nextChart,
+      // Store un-transposed chart content if we're currently viewing transposed?
+      // Here we persist the exact chart being edited when shift === 0; if shifted, show notice.
+    };
+    setFetchedDetailsMap((prev) => ({
+      ...prev,
+      [activeSong.id]: {
+        ...activeSong,
+        content: updatedBase,
+      },
+    }));
+    try {
+      const saved = await api<Partial<LibrarySong>>(
+        `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
+        {
+          title: updatedBase.title,
+          content: updatedBase,
+          key: updatedBase.key,
+          bpm: updatedBase.bpm,
+          timeSignature: updatedBase.timeSignature,
+          folderId: activeSong.folder_id ?? null,
+          ...(activeSong.revision ? { revision: activeSong.revision } : {}),
+        },
+        'PATCH'
+      );
+      setFetchedDetailsMap((prev) => ({
+        ...prev,
+        [activeSong.id]: {
+          ...(prev[activeSong.id] || activeSong),
+          ...(saved || {}),
+          content: updatedBase,
+          revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
+        },
+      }));
+      showPresentToast('Repeat updated — members can tap Refresh');
+    } catch {
+      setFetchedDetailsMap((prev) => ({
+        ...prev,
+        [activeSong.id]: prevSong,
+      }));
+      showPresentToast('Could not save repeat — check connection');
+    }
+  };
+
+  const handleTogglePresentRepeatStart = (sectionId: string, lineId: string) => {
+    if (!chordChart || !canSetRepeats || screenLocked) return;
+    const rawBaseChart = normalizeChartData(activeSong?.title || chordChart.title, activeSong?.content);
+    const nextSections = rawBaseChart.sections.map((sec) => {
+      if (sec.id !== sectionId) return sec;
+      return {
+        ...sec,
+        lines: sec.lines.map((line) => {
+          if (line.id !== lineId) return line;
+          const current = line.startSeparator || '||';
+          const next: BarSeparator = current === '||:' || current === '|:' ? '||' : '||:';
+          return { ...line, startSeparator: next };
+        }),
+      };
+    });
+    void persistRepeatUpdate({ ...rawBaseChart, sections: nextSections });
+  };
+
+  const handleCyclePresentBarSeparator = (sectionId: string, lineId: string, barId: string) => {
+    if (!chordChart || !canSetRepeats || screenLocked) return;
+    const rawBaseChart = normalizeChartData(activeSong?.title || chordChart.title, activeSong?.content);
+    const nextSections = rawBaseChart.sections.map((sec) => {
+      if (sec.id !== sectionId) return sec;
+      return {
+        ...sec,
+        lines: sec.lines.map((line) => {
+          if (line.id !== lineId) return line;
+          const barIdx = line.bars.findIndex((b) => b.id === barId);
+          if (barIdx < 0) return line;
+          const isGroupEnd = (barIdx + 1) % 4 === 0 || barIdx === line.bars.length - 1;
+          const current = line.bars[barIdx].separator || (isGroupEnd ? '||' : '|');
+          const cycle: BarSeparator[] = ['|', '||', ':||', '||:', ':||:'];
+          const nextIdx = (cycle.indexOf(current as BarSeparator) + 1) % cycle.length;
+          const nextSep = cycle[nextIdx];
+          return {
+            ...line,
+            bars: line.bars.map((bar) => (bar.id === barId ? { ...bar, separator: nextSep } : bar)),
+          };
+        }),
+      };
+    });
+    void persistRepeatUpdate({ ...rawBaseChart, sections: nextSections });
   };
 
   const handleSaveEditedChart = async (updated: ChordChartData) => {
@@ -800,12 +929,35 @@ export function SetlistPresent({
               </svg>
             </button>
           )}
+          {canSetRepeats && chordChart && (
+            <button
+              type="button"
+              className={`${styles.presentToolBtn} ${repeatMode ? styles.presentToolBtnActive : ''}`}
+              onClick={() => {
+                if (!screenLocked) setRepeatMode((r) => !r);
+              }}
+              disabled={screenLocked}
+              title={repeatMode ? 'Exit repeat editing' : 'Toggle repeat marks (||: / :|| / |) directly on this page'}
+              aria-label={repeatMode ? 'Exit repeat editing' : 'Set repeat marks'}
+              aria-pressed={repeatMode}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="17 1 21 5 17 9" />
+                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                <polyline points="7 23 3 19 7 15" />
+                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+              </svg>
+            </button>
+          )}
           {canEditCurrentChart && chordChart && (
             <button
               type="button"
               className={styles.presentToolBtn}
               onClick={() => {
-                if (!screenLocked) setEditingChart(true);
+                if (!screenLocked) {
+                  setRepeatMode(false);
+                  setEditingChart(true);
+                }
               }}
               disabled={screenLocked}
               title="Edit this chart without leaving setlist"
@@ -913,6 +1065,26 @@ export function SetlistPresent({
                       +
                     </button>
                   </div>
+                </div>
+
+                {/* Air Gestures (Hands-Free Camera Control) */}
+                <div className={styles.presentMenuRow}>
+                  <span className={styles.presentMenuLabel}>Air Gestures</span>
+                  <button
+                    type="button"
+                    className={styles.presentMenuSmallBtn}
+                    onClick={() => {
+                      setAirGesturesEnabled((v) => !v);
+                      setShowMenu(false);
+                    }}
+                    style={{
+                      padding: '0.32rem 0.65rem',
+                      borderColor: airGesturesEnabled ? '#b7ef16' : undefined,
+                      color: airGesturesEnabled ? '#b7ef16' : undefined,
+                    }}
+                  >
+                    🖐️ {airGesturesEnabled ? 'On' : 'Off'}
+                  </button>
                 </div>
 
                 {/* Brightness Control */}
@@ -1027,9 +1199,18 @@ export function SetlistPresent({
         </aside>
 
         {/* CENTER SHEET AREA */}
+        <AirGesturesHud
+          enabled={airGesturesEnabled && !screenLocked}
+          state={airGestures}
+          hasSongNav={orderedEntries.length > 1}
+          onClose={() => setAirGesturesEnabled(false)}
+        />
         <main
+          ref={setlistScrollRef}
           className={styles.presentSheetContainer}
+          style={{ touchAction: 'pan-x pan-y' }}
           onTouchStart={(e) => {
+            pinchZoom.onTouchStart(e);
             if (screenLocked || e.touches.length !== 1) {
               touchSwipeRef.current = null;
               return;
@@ -1040,7 +1221,9 @@ export function SetlistPresent({
               time: Date.now(),
             };
           }}
+          onTouchMove={pinchZoom.onTouchMove}
           onTouchEnd={(e) => {
+            pinchZoom.onTouchEnd(e);
             const start = touchSwipeRef.current;
             touchSwipeRef.current = null;
             if (!start || screenLocked || e.changedTouches.length !== 1) return;
@@ -1111,9 +1294,50 @@ export function SetlistPresent({
                         setSongCapo: parentDisplay.setSongCapo,
                       }}
                     >
+                      {repeatMode && canSetRepeats && !screenLocked && (
+                        <div
+                          role="status"
+                          style={{
+                            width: '100%',
+                            background: 'var(--nb-lime, #d7ed79)',
+                            color: '#171717',
+                            borderBottom: '2px solid #171717',
+                            padding: '0.4rem 0.9rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.75rem',
+                            fontSize: '0.8rem',
+                            fontWeight: 700,
+                            flexWrap: 'wrap',
+                            boxSizing: 'border-box',
+                          }}
+                        >
+                          <span>Repeat mode: tap any barline to toggle ||: / :|| / |</span>
+                          <button
+                            type="button"
+                            onClick={() => setRepeatMode(false)}
+                            style={{
+                              background: '#171717',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '6px',
+                              padding: '0.2rem 0.65rem',
+                              fontSize: '0.76rem',
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Done
+                          </button>
+                        </div>
+                      )}
                       <ParchmentSheet
                         chart={chordChart}
                         isEditing={false}
+                        allowRepeatEdit={repeatMode && canSetRepeats && !screenLocked}
+                        onToggleLineStartRepeat={handleTogglePresentRepeatStart}
+                        onCycleBarSeparator={handleCyclePresentBarSeparator}
                         zoom={zoomLevel}
                         fullScreen={true}
                         className={styles.presentChordsParchment}
