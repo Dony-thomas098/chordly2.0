@@ -1167,8 +1167,14 @@ export function ChordEditor({
       }
 
       // Single Enter = Next Bar; Double Enter = Next Line!
+      // When a text line is selected (e.g. after tapping a chord button), Enter adds a newline in that same text box.
       if (e.key === 'Enter') {
         e.preventDefault();
+        if (selectedBar && activeLine?.isTextLine && !readOnly) {
+          const curText = activeLine.text ?? activeLine.lyricText ?? '';
+          handleUpdateLineText(selectedBar.sectionId, selectedBar.lineId, `${curText}\n`);
+          return;
+        }
         const now = Date.now();
         if (now - lastEnterTime.current < 450) {
           handleAddLineToSection();
@@ -3751,9 +3757,22 @@ export function ChordEditor({
                             placeholder="Enter text / note..."
                             value={line.text ?? line.lyricText ?? ''}
                             readOnly={readOnly}
-                            onFocus={() => setSelectedBar({ sectionId: section.id, lineId: line.id, barId: '' })}
+                            onFocus={(e) => {
+                              e.currentTarget.style.height = 'auto';
+                              e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                              setSelectedBar({ sectionId: section.id, lineId: line.id, barId: '' });
+                            }}
                             onClick={() => setSelectedBar({ sectionId: section.id, lineId: line.id, barId: '' })}
-                            onChange={(e) => handleUpdateLineText(section.id, line.id, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.stopPropagation();
+                              }
+                            }}
+                            onChange={(e) => {
+                              e.currentTarget.style.height = 'auto';
+                              e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
+                              handleUpdateLineText(section.id, line.id, e.target.value);
+                            }}
                           />
                           {!readOnly && (
                             <div className={styles.lineEndActions}>

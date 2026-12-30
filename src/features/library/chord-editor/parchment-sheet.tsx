@@ -808,7 +808,9 @@ export function ParchmentSheet({
                                   rows={Math.max(1, (line.text ?? line.lyricText ?? '').split('\n').length)}
                                   className={styles.lineTextInput}
                                   value={line.text ?? line.lyricText ?? ''}
-                                  onFocus={() => {
+                                  onFocus={(e) => {
+                                    e.currentTarget.style.height = 'auto';
+                                    e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
                                     if (onSelectBar) {
                                       onSelectBar({ sectionId: section.id, lineId: line.id, barId: '' });
                                     }
@@ -818,7 +820,14 @@ export function ParchmentSheet({
                                       onSelectBar({ sectionId: section.id, lineId: line.id, barId: '' });
                                     }
                                   }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.stopPropagation();
+                                    }
+                                  }}
                                   onChange={(e) => {
+                                    e.currentTarget.style.height = 'auto';
+                                    e.currentTarget.style.height = `${e.currentTarget.scrollHeight}px`;
                                     if (onUpdateLineText) {
                                       onUpdateLineText(section.id, line.id, e.target.value);
                                     }
