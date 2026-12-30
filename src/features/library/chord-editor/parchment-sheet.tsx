@@ -958,7 +958,8 @@ export function ParchmentSheet({
                               if (isLastBarInLine) {
                                 if (!sep || sep === '|') sep = '||';
                               } else if (isMiddleSeparator) {
-                                if (!sep || sep === '|') sep = '||';
+                                // Respect explicit single bar '|' when the user changes a middle double bar
+                                if (!sep) sep = '||';
                               } else if (!sep) {
                                 sep = '|';
                               }
