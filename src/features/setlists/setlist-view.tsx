@@ -1050,32 +1050,6 @@ export function SetlistView({
         activeWorkspace={activeWorkspace}
         mode={mode}
         api={api}
-        onSetlistUpdated={(updated) => {
-          setPresentationSetlist((prev) =>
-            prev && prev.id === updated.id
-              ? {
-                  ...prev,
-                  name: updated.name ?? prev.name,
-                  songs: updated.songs,
-                  songsCount: updated.songs.length,
-                  revision: updated.revision ?? prev.revision,
-                }
-              : prev
-          );
-          onUpdateSetlists((prev) =>
-            prev.map((stl) =>
-              stl.id === updated.id
-                ? {
-                    ...stl,
-                    name: updated.name ?? stl.name,
-                    songs: updated.songs,
-                    songsCount: updated.songs.length,
-                    revision: updated.revision ?? stl.revision,
-                  }
-                : stl
-            )
-          );
-        }}
         onExit={() => {
           const exitId = presentationSetlist.id;
           setPresentationSetlist(null);
