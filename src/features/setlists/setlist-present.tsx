@@ -682,69 +682,64 @@ export function SetlistPresent({
     }
   };
 
+  const repeatSaveChainRef = useRef<Promise<void>>(Promise.resolve());
+
   const persistRepeatUpdate = async (nextChart: ChordChartData) => {
     if (!api || !activeWorkspace?.id || !activeSong?.id) return;
     const targetSongId = activeSong.id;
     const targetEndpoint = `workspaces/${activeWorkspace.id}/charts/${targetSongId}`;
-    const prevSong = activeSong;
+    const targetFolderId = activeSong.folder_id ?? null;
+    const payloadContent: ChordChartData = { ...nextChart };
+
+    // Update UI immediately (optimistic)
     setFetchedDetailsMap((prev) => ({
       ...prev,
       [targetSongId]: {
         ...(prev[targetSongId] || activeSong),
-        content: nextChart,
+        content: payloadContent,
       },
     }));
-    const sendPatch = async (revision?: number) =>
-      api<Partial<LibrarySong>>(
-        targetEndpoint,
-        {
-          title: nextChart.title,
-          content: nextChart,
-          key: nextChart.key,
-          bpm: nextChart.bpm,
-          timeSignature: nextChart.timeSignature,
-          folderId: activeSong.folder_id ?? null,
-          ...(revision ? { revision } : {}),
-        },
-        'PATCH'
-      );
-    try {
-      const saved = await sendPatch(activeSong.revision);
-      setFetchedDetailsMap((prev) => ({
-        ...prev,
-        [targetSongId]: {
-          ...(prev[targetSongId] || activeSong),
-          ...(saved || {}),
-          content: nextChart,
-          revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
-        },
-      }));
-      showPresentToast('Repeat updated — members can tap Refresh');
-    } catch (err: unknown) {
-      const status = (err as { status?: number } | null)?.status;
-      if (status === 409) {
-        try {
-          const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
-          const saved = await sendPatch(fresh?.revision);
-          setFetchedDetailsMap((prev) => ({
-            ...prev,
-            [targetSongId]: {
-              ...(prev[targetSongId] || activeSong),
-              ...(saved || {}),
-              content: nextChart,
-              revision: saved?.revision ?? ((fresh?.revision || 1) + 1),
-            },
-          }));
-          showPresentToast('Repeat updated — members can tap Refresh');
-          return;
-        } catch {}
+
+    // Serialize saves so rapid repeat taps never race on stale chart revisions (no 409 rollbacks)
+    repeatSaveChainRef.current = repeatSaveChainRef.current.then(async () => {
+      try {
+        const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
+        const latestRev = fresh?.revision ?? activeSong.revision ?? 1;
+        const saved = await api<Partial<LibrarySong>>(
+          targetEndpoint,
+          {
+            title: payloadContent.title,
+            content: { ...payloadContent, schemaVersion: 1 },
+            key: payloadContent.key,
+            bpm: payloadContent.bpm,
+            timeSignature: payloadContent.timeSignature,
+            folderId: targetFolderId,
+            revision: latestRev,
+          },
+          'PATCH'
+        );
+        setFetchedDetailsMap((prev) => ({
+          ...prev,
+          [targetSongId]: {
+            ...(prev[targetSongId] || activeSong),
+            ...(saved || {}),
+            content: payloadContent,
+            revision: saved?.revision ?? (latestRev + 1),
+          },
+        }));
+        showPresentToast('Repeat updated — members can tap Refresh');
+      } catch (err: unknown) {
+        const status = (err as { status?: number } | null)?.status;
+        showPresentToast(
+          status === 403
+            ? 'No permission to save repeats'
+            : status === 409
+              ? 'Chart changed on server — tap Refresh and retry'
+              : 'Could not save repeat — check connection'
+        );
       }
-      setFetchedDetailsMap((prev) => ({
-        ...prev,
-        [targetSongId]: prevSong,
-      }));
-      showPresentToast('Could not save repeat — check connection');
-    }
+    });
+    await repeatSaveChainRef.current;
   };
 
   const handleTogglePresentRepeatStart = (sectionId: string, lineId: string) => {
@@ -849,32 +844,22 @@ export function SetlistPresent({
       }
 
       const chartEndpoint = `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`;
-      const sendSavePatch = async (revision?: number) =>
-        api<Partial<LibrarySong>>(
-          chartEndpoint,
-          {
-            title: updated.title,
-            content: updated,
-            key: updated.key,
-            bpm: updated.bpm,
-            timeSignature: updated.timeSignature,
-            folderId: targetFolderId,
-            ...(revision ? { revision } : {}),
-          },
-          'PATCH'
-        );
-      let saved: Partial<LibrarySong>;
-      try {
-        saved = await sendSavePatch(activeSong.revision);
-      } catch (err: unknown) {
-        const status = (err as { status?: number } | null)?.status;
-        if (status === 409) {
-          const fresh = await api<Partial<LibrarySong>>(chartEndpoint);
-          saved = await sendSavePatch(fresh?.revision);
-        } else {
-          throw err;
-        }
-      }
+      const payloadContent: ChordChartData = { ...updated };
+      const fresh = await api<Partial<LibrarySong>>(chartEndpoint).catch(() => null);
+      const latestRev = fresh?.revision ?? activeSong.revision ?? 1;
+      const saved = await api<Partial<LibrarySong>>(
+        chartEndpoint,
+        {
+          title: payloadContent.title,
+          content: { ...payloadContent, schemaVersion: 1 },
+          key: payloadContent.key,
+          bpm: payloadContent.bpm,
+          timeSignature: payloadContent.timeSignature,
+          folderId: targetFolderId,
+          revision: latestRev,
+        },
+        'PATCH'
+      );
       setFetchedDetailsMap((prev) => ({
         ...prev,
         [activeSong.id]: {
@@ -898,8 +883,15 @@ export function SetlistPresent({
             ? 'Saved to selected folder — members can press Refresh'
             : 'Saved — members can press Refresh to see updates'
       );
-    } catch {
-      showPresentToast('Could not save chart — check connection or permissions');
+    } catch (err: unknown) {
+      const status = (err as { status?: number } | null)?.status;
+      showPresentToast(
+        status === 403
+          ? 'No permission to save this chart'
+          : status === 409
+            ? 'Chart changed on server — tap Refresh and retry'
+            : 'Could not save chart — check connection'
+      );
     } finally {
       setIsConfirmingSave(false);
     }
