@@ -612,30 +612,66 @@ export function SetlistPresent({
   );
 
   const handleRefreshCurrentChart = async () => {
-    if (!api || !activeWorkspace?.id || !activeSong?.id || isRefreshingChart) return;
+    if (!api || !activeWorkspace?.id || isRefreshingChart) return;
+    const uniqueEntries = Array.from(
+      new Map(
+        orderedEntries
+          .filter((entry) => entry.songId && !entry.songId.startsWith('demo-'))
+          .map((entry) => [entry.songId, entry])
+      ).values()
+    );
+    if (uniqueEntries.length === 0) {
+      showPresentToast('No songs to refresh');
+      return;
+    }
     setIsRefreshingChart(true);
     try {
-      const endpoint = isLyricsSong
-        ? `workspaces/${activeWorkspace.id}/lyrics/${activeSong.id}`
-        : `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`;
-      const detail = await api<Partial<LibrarySong>>(endpoint);
-      if (detail && detail.id) {
-        setFetchedDetailsMap((prev) => ({
-          ...prev,
-          [activeSong.id]: {
-            ...activeSong,
-            ...detail,
-            content: detail.content ?? activeSong.content,
-            key: detail.key || (detail as any).musical_key || activeSong.key,
-            bpm: detail.bpm || activeSong.bpm,
-          },
-        }));
-        showPresentToast('Chart refreshed');
+      const results = await Promise.allSettled(
+        uniqueEntries.map(async (entry) => {
+          const baseSong = fetchedDetailsMap[entry.songId] || entry.song;
+          const entryIsLyrics =
+            mode === 'lyrics' ||
+            baseSong?.mode === 'lyrics' ||
+            (!baseSong?.content?.sections?.length && Boolean(baseSong?.lyrics));
+          const endpoint = entryIsLyrics
+            ? `workspaces/${activeWorkspace.id}/lyrics/${entry.songId}`
+            : `workspaces/${activeWorkspace.id}/charts/${entry.songId}`;
+          const detail = await api<Partial<LibrarySong>>(endpoint);
+          if (!detail || !detail.id) return null;
+          return {
+            songId: entry.songId,
+            merged: {
+              ...(baseSong || ({ id: entry.songId, title: entry.title } as LibrarySong)),
+              ...detail,
+              content: detail.content ?? baseSong?.content,
+              key: detail.key || (detail as { musical_key?: string }).musical_key || baseSong?.key,
+              bpm: detail.bpm || baseSong?.bpm,
+            } as LibrarySong,
+          };
+        })
+      );
+
+      const updates: Record<string, LibrarySong> = {};
+      let updatedCount = 0;
+      for (const r of results) {
+        if (r.status === 'fulfilled' && r.value) {
+          updates[r.value.songId] = r.value.merged;
+          updatedCount += 1;
+        }
+      }
+
+      if (updatedCount > 0) {
+        setFetchedDetailsMap((prev) => ({ ...prev, ...updates }));
+        showPresentToast(
+          updatedCount === 1
+            ? 'Refreshed 1 chart'
+            : `Refreshed all ${updatedCount} charts`
+        );
       } else {
-        showPresentToast('No updates available');
+        showPresentToast('Could not refresh charts — check connection');
       }
     } catch {
-      showPresentToast('Could not refresh chart — check connection');
+      showPresentToast('Could not refresh charts — check connection');
     } finally {
       setIsRefreshingChart(false);
     }
@@ -907,8 +943,8 @@ export function SetlistPresent({
               className={styles.presentToolBtn}
               onClick={() => void handleRefreshCurrentChart()}
               disabled={screenLocked || isRefreshingChart}
-              title="Refresh this chart to get latest edits from band members"
-              aria-label="Refresh chart"
+              title="Refresh all charts in this setlist to get latest edits from band members"
+              aria-label="Refresh all charts in setlist"
             >
               <svg
                 width="15"

@@ -403,12 +403,15 @@ export function SetlistView({
     return result;
   }, [activeSetlist, songs, mode]);
 
-  // Clean up any stale or deleted song IDs from setlist data
+  // Only remove song IDs explicitly marked as trashed in memory; never drop IDs simply because
+  // `songs` hasn't finished loading yet (which previously caused existing setlist songs to get lost).
   useEffect(() => {
     if (!activeSetlist || !activeSetlist.songs || activeSetlist.songs.length === 0 || songs.length === 0) return;
-    const cleanIds = activeSetlist.songs.filter((id) =>
-      songs.some((s) => s.id === id && !s.trashed_at)
-    );
+    const songById = new Map(songs.map((s) => [s.id, s]));
+    const cleanIds = activeSetlist.songs.filter((id) => {
+      const match = songById.get(id);
+      return !match || !match.trashed_at;
+    });
     if (cleanIds.length !== activeSetlist.songs.length) {
       onUpdateSetlists((prev) =>
         prev.map((s) =>
@@ -441,14 +444,16 @@ export function SetlistView({
         targetRev = resolved.revision || 1;
       }
       if (targetId.startsWith('stl-')) return;
-      const endpoint =
+      const listEndpoint =
         mode === 'lyrics'
-          ? `workspaces/${activeWorkspace.id}/lyric-setlists/${targetId}`
-          : `workspaces/${activeWorkspace.id}/setlists/${targetId}`;
+          ? `workspaces/${activeWorkspace.id}/lyric-setlists`
+          : `workspaces/${activeWorkspace.id}/setlists`;
+      const endpoint = `${listEndpoint}/${targetId}`;
+      const trimmedName = (nextName ?? targetSetlist.name).trim();
       try {
         const res = await api<{ revision?: number }>(
           endpoint,
-          { name: (nextName ?? targetSetlist.name).trim(), songs: nextSongs, revision: targetRev },
+          { name: trimmedName, songs: nextSongs, revision: targetRev },
           'PATCH'
         );
         if (res?.revision) {
@@ -456,9 +461,33 @@ export function SetlistView({
             prev.map((s) => (s.id === targetId ? { ...s, revision: res.revision! } : s))
           );
         }
-      } catch {}
+      } catch (err: unknown) {
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 409) {
+          try {
+            const serverRows = await api<Array<{ id: string; revision?: number }>>(listEndpoint);
+            const freshRow = Array.isArray(serverRows)
+              ? serverRows.find((r) => r.id === targetId)
+              : undefined;
+            if (freshRow?.revision) {
+              const retried = await api<{ revision?: number }>(
+                endpoint,
+                { name: trimmedName, songs: nextSongs, revision: freshRow.revision },
+                'PATCH'
+              );
+              if (retried?.revision) {
+                onUpdateSetlists((prev) =>
+                  prev.map((s) => (s.id === targetId ? { ...s, revision: retried.revision! } : s))
+                );
+              }
+              return;
+            }
+          } catch {}
+        }
+        showToast('Could not save setlist changes — check connection or press Refresh');
+      }
     },
-    [activeWorkspace?.id, api, mode, onUpdateSetlists]
+    [activeWorkspace?.id, api, mode, onUpdateSetlists, showToast]
   );
 
   const handleRefreshSetlists = useCallback(async () => {
