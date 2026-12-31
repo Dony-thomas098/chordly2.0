@@ -288,27 +288,42 @@ export function LiveSessionManager({
       .map((sid) => songs.find((s) => s.id === sid))
       .filter((s): s is LibrarySong => Boolean(s));
     if (!matched.length) return;
-    await api(`workspaces/${wsId}/sync`, {
-      charts: matched.map((s) => ({
-        id: s.id,
-        title: s.title,
-        folder_id: s.folder_id || null,
-        key: s.key ?? undefined,
-        bpm: s.bpm !== undefined && s.bpm !== null ? String(s.bpm) : undefined,
-        timeSignature: s.timeSignature ?? undefined,
-        content: s.content
-          ? {
-              ...s.content,
-              key: s.content.key ?? undefined,
-              bpm: s.content.bpm !== undefined && s.content.bpm !== null ? String(s.content.bpm) : undefined,
-              timeSignature: s.content.timeSignature ?? undefined,
-            }
-          : undefined,
-        lyrics: s.lyrics ?? undefined,
-        revision: s.revision ?? 1,
-        mode: s.mode ?? 'chords',
-      })),
-    }).catch(() => {});
+    const payloadCharts = matched.map((s) => ({
+      id: s.id,
+      title: s.title,
+      folder_id: s.folder_id || null,
+      key: s.key ?? undefined,
+      bpm: s.bpm !== undefined && s.bpm !== null ? String(s.bpm) : undefined,
+      timeSignature: s.timeSignature ?? undefined,
+      content: s.content
+        ? {
+            ...s.content,
+            key: s.content.key ?? undefined,
+            bpm: s.content.bpm !== undefined && s.content.bpm !== null ? String(s.content.bpm) : undefined,
+            timeSignature: s.content.timeSignature ?? undefined,
+          }
+        : undefined,
+      lyrics: s.lyrics ?? undefined,
+      revision: s.revision ?? 1,
+      mode: s.mode ?? 'chords',
+    }));
+
+    // Chunk below ~700 KB so Vercel's 4.5 MB limit (413) is never exceeded
+    let batch: typeof payloadCharts = [];
+    let batchBytes = 0;
+    for (const c of payloadCharts) {
+      const approxBytes = JSON.stringify(c).length;
+      if (batch.length > 0 && (batchBytes + approxBytes > 700_000 || batch.length >= 15)) {
+        await api(`workspaces/${wsId}/sync`, { charts: batch }).catch(() => {});
+        batch = [];
+        batchBytes = 0;
+      }
+      batch.push(c);
+      batchBytes += approxBytes;
+    }
+    if (batch.length > 0) {
+      await api(`workspaces/${wsId}/sync`, { charts: batch }).catch(() => {});
+    }
   }
 
   function resolveLiveSongIds(songIds: string[]): string[] {

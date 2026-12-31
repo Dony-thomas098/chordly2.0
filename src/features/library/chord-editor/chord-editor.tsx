@@ -106,21 +106,23 @@ export function ChordEditor({
     [accountId, workspaceId, libraryMode]
   );
 
+  const shouldRestoreLocalDraft = (session: ReturnType<typeof getActiveSession>) => {
+    if (readOnly || !session || !session.isDirty) return false;
+    // Only restore local unsaved drafts for brand-new unsaved charts; existing server songs
+    // should always load fresh from the server on refresh so admin edits apply cleanly.
+    const isNewUnsaved = !initialChart.id || initialChart.id.startsWith('new_');
+    return isNewUnsaved && session.songId === 'new';
+  };
+
   // Active session and draft history states
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [draftSnapshots, setDraftSnapshots] = useState<DraftSnapshot[]>([]);
   const [restoredBannerVisible, setRestoredBannerVisible] = useState<boolean>(() => {
-    const session = getActiveSession(draftScope);
-    return !!(
-      session &&
-      session.isDirty &&
-      (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
-    );
+    return shouldRestoreLocalDraft(getActiveSession(draftScope));
   });
   const [restoredSessionTime, setRestoredSessionTime] = useState<string>(() => {
     const session = getActiveSession(draftScope);
-    if (session?.lastModified) {
+    if (shouldRestoreLocalDraft(session) && session?.lastModified) {
       return new Date(session.lastModified).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
     return '';
@@ -129,13 +131,7 @@ export function ChordEditor({
   // Master chart state with Undo / Redo history
   const [history, setHistory] = useState<ChordChartData[]>(() => {
     const session = getActiveSession(draftScope);
-    if (
-      session &&
-      session.isDirty &&
-      session.chart &&
-      (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
-    ) {
+    if (shouldRestoreLocalDraft(session) && session?.chart) {
       return [session.chart];
     }
     return [initialChart];
@@ -190,17 +186,17 @@ export function ChordEditor({
   const [activeEventIndex, setActiveEventIndex] = useState<number>(0);
   const [zoom, setZoom] = useState(100);
   const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'draft'>(() => {
-    const session = getActiveSession(draftScope);
-    if (
-      session &&
-      session.isDirty &&
-      (session.songId === initialChart.id ||
-        (session.songId === 'new' && (!initialChart.id || initialChart.id.startsWith('new_'))))
-    ) {
-      return 'draft';
-    }
-    return 'saved';
+    return shouldRestoreLocalDraft(getActiveSession(draftScope)) ? 'draft' : 'saved';
   });
+
+  // Keep editor synced when server pushes updated chart (e.g., admin edits on another device)
+  // as long as the user has no active unsaved local edits in this tab.
+  useEffect(() => {
+    if (saveStatus === 'saved') {
+      setHistory([initialChart]);
+      setHistoryIndex(0);
+    }
+  }, [initialChart, saveStatus]);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [showColorDropdown, setShowColorDropdown] = useState(false);
   const [showSubsectionColorDropdown, setShowSubsectionColorDropdown] = useState(false);
@@ -300,21 +296,23 @@ export function ChordEditor({
       setHistoryIndex((prev) => Math.min(prev + 1, 49));
       setSaveStatus('draft');
 
-      // Persist active editing session & draft snapshot
-      saveActiveSession(
-        {
-          songId: newChart.id || initialChart.id || 'new',
-          folderId: folderId || null,
-          folderName,
-          libraryMode,
-          accountId: accountId ?? undefined,
-          workspaceId: workspaceId ?? undefined,
-          chart: newChart,
-          lastModified: Date.now(),
-          isDirty: true,
-        },
-        draftScope
-      );
+      // Persist active editing session only for editors (never for read-only users)
+      if (!readOnly) {
+        saveActiveSession(
+          {
+            songId: newChart.id || initialChart.id || 'new',
+            folderId: folderId || null,
+            folderName,
+            libraryMode,
+            accountId: accountId ?? undefined,
+            workspaceId: workspaceId ?? undefined,
+            chart: newChart,
+            lastModified: Date.now(),
+            isDirty: true,
+          },
+          draftScope
+        );
+      }
 
       if (onChartChange) onChartChange(newChart);
     },

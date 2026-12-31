@@ -911,9 +911,11 @@ function SingleChordView({ chordStr }: { chordStr: string }) {
       {/* Root Note at baseline */}
       <span className={styles.chordNote}>{parsed.root}</span>
 
-      {/* Accidental (#/b/♯/♭) at baseline */}
+      {/* Accidental (#/b/♯/♭) — flat raised as superscript */}
       {parsed.accidental && (
-        <span className={styles.chordAccidental}>{parsed.accidental}</span>
+        <span className={`${styles.chordAccidental} ${parsed.accidental === '♭' ? styles.chordAccidentalFlat : ''}`}>
+          {parsed.accidental}
+        </span>
       )}
 
       {/* Minor (m) on NORMAL TEXT at baseline! e.g. Am, F#m */}
@@ -939,7 +941,9 @@ function SingleChordView({ chordStr }: { chordStr: string }) {
           <span className={styles.chordSubSlash}>/</span>
           <span className={styles.chordBassNote}>{parsed.bass.root}</span>
           {parsed.bass.accidental && (
-            <span className={styles.chordAccidental}>{parsed.bass.accidental}</span>
+            <span className={`${styles.chordAccidental} ${parsed.bass.accidental === '♭' ? styles.chordAccidentalFlat : ''}`}>
+              {parsed.bass.accidental}
+            </span>
           )}
         </span>
       )}

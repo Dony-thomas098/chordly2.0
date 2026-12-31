@@ -871,11 +871,71 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
     const targetWorkspace = activeWorkspace;
     const targetMode = libraryMode;
 
+    const syncLibraryFromServer = () => {
+      if (!active) return;
+      if (targetMode === 'lyrics') {
+        void api<{ folders?: LibraryFolder[]; charts?: LibrarySong[]; sheets?: LibrarySong[] }>(
+          `workspaces/${targetWorkspace.id}/lyrics`
+        )
+          .then((res) => {
+            if (!active || !res) return;
+            const serverSongs = (Array.isArray(res.charts) ? res.charts : Array.isArray(res.sheets) ? res.sheets : []).map(
+              (s) => ({ ...s, mode: 'lyrics' as const })
+            );
+            setSongs((prev) => {
+              const sMap = new Map(serverSongs.map((s) => [s.id, s]));
+              const localOnly = prev.filter((p) => !sMap.has(p.id) && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.id));
+              const merged = [...serverSongs, ...localOnly];
+              const changed =
+                merged.length !== prev.length ||
+                merged.some((m, i) => {
+                  const p = prev[i];
+                  return !p || p.id !== m.id || (p.revision || 1) !== (m.revision || 1) || p.title !== m.title || p.lyrics !== m.lyrics;
+                });
+              if (!changed) return prev;
+              saveWorkspaceSongs(targetAccount, targetWorkspace.id, merged, 'lyrics');
+              return merged;
+            });
+          })
+          .catch(() => {});
+      } else {
+        void api<LibrarySong[]>(`workspaces/${targetWorkspace.id}/charts`)
+          .then((serverCharts) => {
+            if (!active || !Array.isArray(serverCharts)) return;
+            setSongs((prev) => {
+              const sMap = new Map(serverCharts.map((s) => [s.id, s]));
+              const localOnly = prev.filter((p) => !sMap.has(p.id) && !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.id));
+              const merged = [...serverCharts, ...localOnly];
+              const changed =
+                merged.length !== prev.length ||
+                merged.some((m, i) => {
+                  const p = prev[i];
+                  return (
+                    !p ||
+                    p.id !== m.id ||
+                    (p.revision || 1) !== (m.revision || 1) ||
+                    p.title !== m.title ||
+                    p.key !== m.key ||
+                    p.bpm !== m.bpm ||
+                    p.folder_id !== m.folder_id ||
+                    JSON.stringify(p.content || null) !== JSON.stringify(m.content || null)
+                  );
+                });
+              if (!changed) return prev;
+              saveWorkspaceSongs(targetAccount, targetWorkspace.id, merged, 'chords');
+              return merged;
+            });
+          })
+          .catch(() => {});
+      }
+    };
+
     const triggerSync = () => {
       if (!active) return;
       if (typeof document !== 'undefined' && document.hidden) return;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       syncSetlistsFromServer(targetAccount, targetWorkspace, targetMode, () => active);
+      syncLibraryFromServer();
     };
 
     const interval = window.setInterval(triggerSync, 6000);
@@ -1454,9 +1514,10 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                   const sMap = new Map(cleanSongs.map((s) => [s.id, s]));
                   const prevMap = new Map(prev.map((p) => [p.id, p]));
                   const merged: LibrarySong[] = [];
+                  const isBand = resolvedWs.kind === 'band';
                   for (const serverSong of cleanSongs) {
                     const localSong = prevMap.get(serverSong.id);
-                    if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
+                    if (!isBand && localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
                       merged.push(localSong);
                     } else {
                       merged.push({
@@ -1468,7 +1529,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                     }
                   }
                   for (const p of prev) {
-                    if (!sMap.has(p.id)) {
+                    if (!sMap.has(p.id) && (!isBand || !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.id))) {
                       merged.push(p);
                     }
                   }
@@ -1523,9 +1584,10 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                   const sMap = new Map(clean.map((s) => [s.id, s]));
                   const prevMap = new Map(prev.map((p) => [p.id, p]));
                   const merged: LibrarySong[] = [];
+                  const isBand = resolvedWs.kind === 'band';
                   for (const serverSong of clean) {
                     const localSong = prevMap.get(serverSong.id);
-                    if (localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
+                    if (!isBand && localSong && (localSong.revision || 0) > (serverSong.revision || 0)) {
                       merged.push(localSong);
                     } else {
                       merged.push({
@@ -1537,7 +1599,7 @@ function useStudioState(initialRoute?: Partial<StudioRouteState>) {
                     }
                   }
                   for (const p of prev) {
-                    if (!sMap.has(p.id)) {
+                    if (!sMap.has(p.id) && (!isBand || !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(p.id))) {
                       merged.push(p);
                     }
                   }

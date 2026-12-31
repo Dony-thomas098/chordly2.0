@@ -2844,9 +2844,16 @@ export function LibraryView({
   const librarySyncVersion = useRef(0);
   const pendingTrash = useRef(0);
   const librarySnapshot = useRef({ folders, songs });
+  const syncedFolderSigRef = useRef<Map<string, string>>(new Map());
+  const syncedSongSigRef = useRef<Map<string, string>>(new Map());
   useEffect(() => {
     librarySnapshot.current = { folders, songs };
   }, [folders, songs]);
+
+  useEffect(() => {
+    syncedFolderSigRef.current.clear();
+    syncedSongSigRef.current.clear();
+  }, [activeWorkspace?.id]);
 
   // Synchronize workspace library across band members and devices in real-time
   useEffect(() => {
@@ -2858,18 +2865,53 @@ export function LibraryView({
       const version = librarySyncVersion.current;
       const snapshot = librarySnapshot.current;
       try {
-        // Send local charts & folders so server has everything from this device,
-        // and receive any charts/folders created on other band devices
-        const syncRes = await api<{
-          folders: any[];
-          charts: any[];
-          revision: number;
-        }>(`workspaces/${activeWorkspace.id}/sync`, {
-          folders: snapshot.folders,
-          charts: snapshot.songs,
-        });
+        const folderSig = (f: LibraryFolder) =>
+          `${f.revision || 1}:${f.name}:${f.parent_id || ''}:${f.manualOrder || 0}:${f.themeId || ''}`;
+        const songSig = (s: LibrarySong) =>
+          `${s.revision || 1}:${s.title}:${s.key || ''}:${s.bpm || ''}:${s.folder_id || ''}:${s.trashed_at || ''}`;
+
+        const foldersToPush = snapshot.folders.filter(
+          (f) => syncedFolderSigRef.current.get(f.id) !== folderSig(f)
+        );
+        const chartsToPush = snapshot.songs.filter(
+          (s) => syncedSongSigRef.current.get(s.id) !== songSig(s)
+        );
+
+        // Chunk chart payloads below ~700 KB so Vercel's 4.5 MB limit (413) is never exceeded
+        const chartBatches: LibrarySong[][] = [];
+        let currentBatch: LibrarySong[] = [];
+        let currentBytes = 0;
+        for (const song of chartsToPush) {
+          const approxBytes = JSON.stringify(song).length;
+          if (currentBatch.length > 0 && (currentBytes + approxBytes > 700_000 || currentBatch.length >= 20)) {
+            chartBatches.push(currentBatch);
+            currentBatch = [];
+            currentBytes = 0;
+          }
+          currentBatch.push(song);
+          currentBytes += approxBytes;
+        }
+        if (currentBatch.length > 0 || chartBatches.length === 0) {
+          chartBatches.push(currentBatch);
+        }
+
+        let syncRes: { folders: any[]; charts: any[]; revision: number } | null = null;
+        for (let i = 0; i < chartBatches.length; i += 1) {
+          if (!active || version !== librarySyncVersion.current || pendingTrash.current) return;
+          syncRes = await api<{
+            folders: any[];
+            charts: any[];
+            revision: number;
+          }>(`workspaces/${activeWorkspace.id}/sync`, {
+            folders: i === 0 ? foldersToPush : [],
+            charts: chartBatches[i],
+          });
+        }
 
         if (!active || !syncRes || version !== librarySyncVersion.current || pendingTrash.current) return;
+
+        for (const f of foldersToPush) syncedFolderSigRef.current.set(f.id, folderSig(f));
+        for (const s of chartsToPush) syncedSongSigRef.current.set(s.id, songSig(s));
 
         if (Array.isArray(syncRes.folders) && syncRes.folders.length > 0) {
           const deletedFolderIds = loadDeletedFolderIds(account, activeWorkspace.id, mode);
@@ -2946,14 +2988,15 @@ export function LibraryView({
 
           setSongs((prev) => {
             const serverMap = new Map(mappedSongs.map((s) => [s.id, s]));
+            const isBand = activeWorkspace?.kind === 'band';
             const merged = mappedSongs.map((s) => {
               const existing = prev.find((p) => p.id === s.id);
-              if (existing && (existing.revision || 1) > (s.revision || 1)) {
+              if (!isBand && existing && (existing.revision || 1) > (s.revision || 1)) {
                 return existing;
               }
               return s;
             });
-            const localOnly = prev.filter((s) => !serverMap.has(s.id));
+            const localOnly = prev.filter((s) => !serverMap.has(s.id) && (!isBand || !/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s.id)));
             const combined = [...merged, ...localOnly];
             const isDifferent =
               combined.length !== prev.length ||
@@ -2961,16 +3004,17 @@ export function LibraryView({
                 const existing = prev.find((p) => p.id === s.id);
                 return (
                   !existing ||
-                  (s.revision || 1) > (existing.revision || 1) ||
-                  ((s.revision || 1) === (existing.revision || 1) && (
-                    s.trashed_at !== existing.trashed_at ||
-                    s.chart_id !== existing.chart_id ||
-                    JSON.stringify(s.chart_ids || []) !== JSON.stringify(existing.chart_ids || []) ||
-                    s.title !== existing.title ||
-                    s.key !== existing.key ||
-                    s.bpm !== existing.bpm ||
-                    s.folder_id !== existing.folder_id
-                  ))
+                  (s.revision || 1) !== (existing.revision || 1) ||
+                  s.trashed_at !== existing.trashed_at ||
+                  s.chart_id !== existing.chart_id ||
+                  JSON.stringify(s.chart_ids || []) !== JSON.stringify(existing.chart_ids || []) ||
+                  s.title !== existing.title ||
+                  s.key !== existing.key ||
+                  s.bpm !== existing.bpm ||
+                  s.timeSignature !== existing.timeSignature ||
+                  s.folder_id !== existing.folder_id ||
+                  s.lyrics !== existing.lyrics ||
+                  JSON.stringify(s.content || null) !== JSON.stringify(existing.content || null)
                 );
               });
             return isDifferent ? combined : prev;
