@@ -606,7 +606,12 @@ export function SetlistView({
           onUpdateSetlists((prev) => prev.filter((stl) => stl.id !== tempId));
           setSelectedSetlistId((cur) => (cur === tempId ? null : cur));
           setMobileScreen('deck');
-          const msg = err instanceof Error && err.message ? err.message : 'check permissions or connection';
+          const msg =
+            err instanceof Error && err.name === 'AbortError'
+              ? 'Request timed out — please try again'
+              : err instanceof Error && err.message
+              ? err.message
+              : 'check permissions or connection';
           showToast(`Failed to create band setlist (${msg})`);
         } else {
           showToast(`Created setlist "${newSetlist.name}" (saved locally)`);
@@ -1045,6 +1050,32 @@ export function SetlistView({
         activeWorkspace={activeWorkspace}
         mode={mode}
         api={api}
+        onSetlistUpdated={(updated) => {
+          setPresentationSetlist((prev) =>
+            prev && prev.id === updated.id
+              ? {
+                  ...prev,
+                  name: updated.name ?? prev.name,
+                  songs: updated.songs,
+                  songsCount: updated.songs.length,
+                  revision: updated.revision ?? prev.revision,
+                }
+              : prev
+          );
+          onUpdateSetlists((prev) =>
+            prev.map((stl) =>
+              stl.id === updated.id
+                ? {
+                    ...stl,
+                    name: updated.name ?? stl.name,
+                    songs: updated.songs,
+                    songsCount: updated.songs.length,
+                    revision: updated.revision ?? stl.revision,
+                  }
+                : stl
+            )
+          );
+        }}
         onExit={() => {
           const exitId = presentationSetlist.id;
           setPresentationSetlist(null);

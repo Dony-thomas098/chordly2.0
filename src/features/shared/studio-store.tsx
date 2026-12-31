@@ -126,12 +126,12 @@ export async function api<T>(path: string, input?: object, method: 'POST' | 'PAT
   }
   const isGet = method !== 'DELETE' && input === undefined;
   const maxAttempts = isGet ? 2 : 1;
-  const timeoutMs = 5000;
+  const timeoutMs = isGet ? 8000 : 15000;
 
   let lastError: unknown;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    const timer = controller ? setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs) : null;
     try {
       const cleanPath = path.replace(/^\/+/, '');
       const response = await fetch('/api/' + cleanPath, {
