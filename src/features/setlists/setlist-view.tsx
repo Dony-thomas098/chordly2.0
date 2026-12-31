@@ -88,6 +88,27 @@ export function SetlistView({
   const [filterTab, setFilterTab] = useState<'all' | 'mine' | 'shared' | 'favorites'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'updated' | 'name' | 'count'>('updated');
+  const pinStorageKey = `chordly:pinned-setlists:${account.userId}:${activeWorkspace.id}:${mode}`;
+  const [pinnedSetlistIds, setPinnedSetlistIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(pinStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(pinStorageKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      setPinnedSetlistIds(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+      setPinnedSetlistIds([]);
+    }
+  }, [pinStorageKey]);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -360,8 +381,16 @@ export function SetlistView({
       result.sort((a, b) => (b.songs?.length || b.songsCount || 0) - (a.songs?.length || a.songsCount || 0));
     }
 
+    // Keep pinned setlists at the top of the list
+    const pinnedSet = new Set(pinnedSetlistIds);
+    result.sort((a, b) => {
+      const aPinned = Boolean(a.isPinned || pinnedSet.has(a.id)) ? 1 : 0;
+      const bPinned = Boolean(b.isPinned || pinnedSet.has(b.id)) ? 1 : 0;
+      return bPinned - aPinned;
+    });
+
     return result;
-  }, [modeFilteredSetlists, filterTab, searchQuery, sortBy, activeWorkspace.kind]);
+  }, [modeFilteredSetlists, filterTab, searchQuery, sortBy, activeWorkspace.kind, pinnedSetlistIds]);
 
   // Active Setlist object
   const activeSetlist = useMemo(() => {
@@ -726,6 +755,29 @@ export function SetlistView({
         stl.id === stlId ? { ...stl, isFavorite: !stl.isFavorite } : stl
       )
     );
+  };
+
+  // Toggle Pin (keeps setlist at top of list)
+  const handleTogglePin = (stlId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const target = setlists.find((s) => s.id === stlId);
+    const currentlyPinned = Boolean(target?.isPinned || pinnedSetlistIds.includes(stlId));
+    const nextPinned = !currentlyPinned;
+    setPinnedSetlistIds((prev) => {
+      const next = nextPinned
+        ? Array.from(new Set([stlId, ...prev]))
+        : prev.filter((id) => id !== stlId);
+      try {
+        localStorage.setItem(pinStorageKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    onUpdateSetlists((prev) =>
+      prev.map((stl) => (stl.id === stlId ? { ...stl, isPinned: nextPinned } : stl))
+    );
+    if (target) {
+      showToast(nextPinned ? `Pinned "${target.name}"` : `Unpinned "${target.name}"`);
+    }
   };
 
   // Delete Setlist
@@ -1329,6 +1381,20 @@ export function SetlistView({
                         </div>
 
                         <div className={styles.cardActionsGroup}>
+                          <button
+                            type="button"
+                            className={`${styles.favoriteStarBtn} ${(stl.isPinned || pinnedSetlistIds.includes(stl.id)) ? styles.favoriteStarBtnActive : ''}`}
+                            onClick={(e) => handleTogglePin(stl.id, e)}
+                            title={(stl.isPinned || pinnedSetlistIds.includes(stl.id)) ? 'Unpin setlist' : 'Pin setlist to top'}
+                            aria-label={(stl.isPinned || pinnedSetlistIds.includes(stl.id)) ? `Unpin ${stl.name}` : `Pin ${stl.name}`}
+                            style={(stl.isPinned || pinnedSetlistIds.includes(stl.id)) ? { color: '#171717', background: '#b7ef16', borderRadius: '6px' } : undefined}
+                          >
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill={(stl.isPinned || pinnedSetlistIds.includes(stl.id)) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M12 17v5" />
+                              <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                            </svg>
+                          </button>
+
                           <button
                             type="button"
                             className={`${styles.favoriteStarBtn} ${stl.isFavorite ? styles.favoriteStarBtnActive : ''}`}
@@ -2120,8 +2186,9 @@ export function SetlistView({
       {activeMenuSetlistId && setlistMenuAnchor && typeof document !== 'undefined' && (() => {
         const targetSetlist = setlists.find((s) => s.id === activeMenuSetlistId);
         if (!targetSetlist) return null;
+        const isTargetPinned = Boolean(targetSetlist.isPinned || pinnedSetlistIds.includes(targetSetlist.id));
         const rect = setlistMenuAnchor;
-        const menuHeight = 175;
+        const menuHeight = 215;
         const spaceBelow = window.innerHeight - rect.bottom;
         const spaceAbove = rect.top;
         const openUpwards = spaceBelow < menuHeight + 15 && spaceAbove > spaceBelow;
@@ -2159,6 +2226,22 @@ export function SetlistView({
                 <span>Start Live Sync</span>
               </button>
             )}
+
+            <button
+              type="button"
+              className={styles.setlistDropdownItem}
+              onClick={() => {
+                setActiveMenuSetlistId(null);
+                setSetlistMenuAnchor(null);
+                handleTogglePin(targetSetlist.id);
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill={isTargetPinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 17v5" />
+                <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+              </svg>
+              <span>{isTargetPinned ? 'Unpin Setlist' : 'Pin Setlist'}</span>
+            </button>
 
             <button
               type="button"

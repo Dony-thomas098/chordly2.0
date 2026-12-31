@@ -48,7 +48,7 @@ interface ParsedChord {
 export function parseChord(chordText: string): ParsedChord {
   const trimmed = chordText.trim();
 
-  if (!trimmed || trimmed === '–' || trimmed === '-' || trimmed === '%' || trimmed === '.' || trimmed === '...' || trimmed === '···') {
+  if (!trimmed || trimmed === '–' || trimmed === '-' || trimmed === '_' || trimmed === '%' || trimmed === '.' || trimmed === '...' || trimmed === '···') {
     return {
       root: trimmed || '–',
       accidental: '',
@@ -249,6 +249,7 @@ export function splitBarChords(chord: string): ChordSplitResult {
   if (
     trimmed === '–' ||
     trimmed === '-' ||
+    trimmed === '_' ||
     trimmed === '%' ||
     trimmed === '.' ||
     trimmed === '...' ||
@@ -275,7 +276,7 @@ export function splitBarChords(chord: string): ChordSplitResult {
   // "C G Am F" -> ["C", "G", "Am", "F"]
   // "D ··· Em ···" -> ["D ···", "Em ···"]
   const chordItemRegex =
-    /([A-Ga-g][#b♯♭]?(?:maj|min|m|dim|aug|sus[24]?|add[249]?|[0-9°+Δø^~-]|-(?=[0-9]))*(?:\s*[\.·•]+)*(?:\s*\/\s*[A-Ga-g][#b♯♭]?(?:[a-zA-Z0-9°+Δø^~-]*))?)/g;
+    /(_|[A-Ga-g][#b♯♭]?(?:maj|min|m|dim|aug|sus[24]?|add[249]?|[0-9°+Δø^~-]|-(?=[0-9]))*(?:\s*[\.·•]+)*(?:\s*\/\s*(?:_|[A-Ga-g][#b♯♭]?(?:[a-zA-Z0-9°+Δø^~-]*)))?)/g;
 
   if (/\s/.test(trimmed)) {
     const matches = trimmed.match(chordItemRegex);

@@ -139,6 +139,7 @@ export interface LibrarySetlist {
   songs?: string[];
   description?: string;
   isFavorite?: boolean;
+  isPinned?: boolean;
   eventDate?: string;
   mode?: 'chords' | 'lyrics';
   revision?: number;

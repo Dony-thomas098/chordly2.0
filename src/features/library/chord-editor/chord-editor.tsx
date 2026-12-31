@@ -1062,14 +1062,18 @@ export function ChordEditor({
     const currentSegment = segments[segments.length - 1];
 
     if (!curChord || curChord === '–' || curChord === '-') {
-      // First letter in a bar is ALWAYS CAPITAL root note (A-G)
+      // First letter in a bar is ALWAYS CAPITAL root note (A-G) or '_' for beat rest
       if (['a', 'b', 'c', 'd', 'e', 'f', 'g'].includes(lower)) {
         nextChord = upper;
+      } else if (key === '_') {
+        nextChord = '_';
       }
     } else if (curChord.endsWith('/')) {
-      // Root note after slash (A-G)
+      // Root note after slash (A-G) or '_' for beat rest
       if (['a', 'b', 'c', 'd', 'e', 'f', 'g'].includes(lower)) {
         nextChord = curChord + upper;
+      } else if (key === '_') {
+        nextChord = curChord + '_';
       }
     } else {
       // Subsequent characters in the current segment
@@ -1090,10 +1094,19 @@ export function ChordEditor({
         if (currentSegment && !curChord.endsWith('/')) {
           nextChord = curChord + '/';
         }
-      } else if (key === '+' || key === '=') {
+      } else if (key === '+') {
         nextChord = curChord + '+';
-      } else if (key === '-' || key === '_') {
+      } else if (key === '=') {
+        nextChord = curChord + '+';
+      } else if (key === '-') {
         nextChord = '–';
+      } else if (key === '_') {
+        if (segments.length > 1) {
+          segments[segments.length - 1] = '_';
+          nextChord = segments.join('/');
+        } else {
+          nextChord = '_';
+        }
       } else if (['a', 'b', 'c', 'd', 'e', 'f', 'g'].includes(lower)) {
         // Typing another root replaces the current segment's root
         if (segments.length > 1) {
@@ -1354,6 +1367,20 @@ export function ChordEditor({
 
               if (token === '–' || token === '-' || token === '%') {
                 return applyBarUpdate(token);
+              }
+
+              if (token === '_') {
+                if (nextChord.endsWith('/')) {
+                  return applyBarUpdate(nextChord + '_');
+                }
+                if (!nextChord) {
+                  return applyBarUpdate('_');
+                }
+                const lastSlashIdx = nextChord.lastIndexOf('/');
+                if (lastSlashIdx >= 0) {
+                  return applyBarUpdate(nextChord.slice(0, lastSlashIdx + 1) + '_');
+                }
+                return applyBarUpdate('_');
               }
 
               if (token === '/') {
@@ -2857,13 +2884,14 @@ export function ChordEditor({
             </>
           ) : (
             <>
-              {['sus2', 'sus4', 'dim', 'aug', 'add9', '6', '7', '9', '11', '13', '/', '%', '–'].map(
+              {['sus2', 'sus4', 'dim', 'aug', 'add9', '6', '7', '9', '11', '13', '/', '%', '–', '_'].map(
                 (mod) => (
                   <button
                     key={mod}
                     type="button"
                     className={`${styles.keypadBtn} ${styles.keypadBtnModifier}`}
                     onClick={() => handleChordInput(mod)}
+                    title={mod === '_' ? 'Beat Rest (_)' : undefined}
                   >
                     {mod}
                   </button>
@@ -4311,13 +4339,14 @@ export function ChordEditor({
                   </button>
                 ))}
 
-                {['/', '%', '–'].map((m) => (
+                {['/', '%', '–', '_'].map((m) => (
                   <button
                     key={m}
                     type="button"
                     className={`${styles.keypadBtn} ${styles.keypadBtnModifier}`}
                     onClick={() => handleChordInput(m)}
                     disabled={readOnly}
+                    title={m === '_' ? 'Beat Rest (_)' : m === '/' ? 'Slash / Multi-chord' : m}
                   >
                     {m}
                   </button>
