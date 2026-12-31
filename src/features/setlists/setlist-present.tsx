@@ -432,8 +432,8 @@ export function SetlistPresent({
     }));
   }, [activeEntry, screenLocked]);
 
-  // Normalize chord chart, rejecting incomplete data that would otherwise yield default Intro
-  const chordChart = useMemo<ChordChartData | null>(() => {
+  // Normalize chord chart once so displayed and repeat-edited charts share identical IDs
+  const baseChordChart = useMemo<ChordChartData | null>(() => {
     if (!activeSong || isLyricsSong) return null;
 
     const hasStructuredSections =
@@ -451,13 +451,18 @@ export function SetlistPresent({
     const baseBpm = activeEntry?.bpmOverride || activeSong.bpm || activeSong.content?.bpm || '120';
     const baseTimeSig = (activeSong.content as any)?.timeSignature || '4/4';
 
-    let normalized = normalizeChartData(
+    return normalizeChartData(
       activeSong.title,
       activeSong.content,
       baseKey,
       baseBpm,
       baseTimeSig
     );
+  }, [activeSong, isLyricsSong, activeEntry?.bpmOverride]);
+
+  const chordChart = useMemo<ChordChartData | null>(() => {
+    if (!baseChordChart) return null;
+    let normalized = baseChordChart;
 
     // Apply key override transposition if specified and different
     if (activeEntry?.keyOverride && activeEntry.keyOverride !== normalized.key) {
@@ -472,7 +477,7 @@ export function SetlistPresent({
     }
 
     return normalized;
-  }, [activeSong, isLyricsSong, activeEntry?.keyOverride, activeEntry?.bpmOverride, currentManualShift]);
+  }, [baseChordChart, activeEntry?.keyOverride, currentManualShift]);
 
   // Displayed key badge
   const baseKey = activeEntry?.keyOverride || activeSong?.key || chordChart?.key || '';
@@ -679,56 +684,72 @@ export function SetlistPresent({
 
   const persistRepeatUpdate = async (nextChart: ChordChartData) => {
     if (!api || !activeWorkspace?.id || !activeSong?.id) return;
+    const targetSongId = activeSong.id;
+    const targetEndpoint = `workspaces/${activeWorkspace.id}/charts/${targetSongId}`;
     const prevSong = activeSong;
-    const updatedBase: ChordChartData = {
-      ...nextChart,
-      // Store un-transposed chart content if we're currently viewing transposed?
-      // Here we persist the exact chart being edited when shift === 0; if shifted, show notice.
-    };
     setFetchedDetailsMap((prev) => ({
       ...prev,
-      [activeSong.id]: {
-        ...activeSong,
-        content: updatedBase,
+      [targetSongId]: {
+        ...(prev[targetSongId] || activeSong),
+        content: nextChart,
       },
     }));
-    try {
-      const saved = await api<Partial<LibrarySong>>(
-        `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
+    const sendPatch = async (revision?: number) =>
+      api<Partial<LibrarySong>>(
+        targetEndpoint,
         {
-          title: updatedBase.title,
-          content: updatedBase,
-          key: updatedBase.key,
-          bpm: updatedBase.bpm,
-          timeSignature: updatedBase.timeSignature,
+          title: nextChart.title,
+          content: nextChart,
+          key: nextChart.key,
+          bpm: nextChart.bpm,
+          timeSignature: nextChart.timeSignature,
           folderId: activeSong.folder_id ?? null,
-          ...(activeSong.revision ? { revision: activeSong.revision } : {}),
+          ...(revision ? { revision } : {}),
         },
         'PATCH'
       );
+    try {
+      const saved = await sendPatch(activeSong.revision);
       setFetchedDetailsMap((prev) => ({
         ...prev,
-        [activeSong.id]: {
-          ...(prev[activeSong.id] || activeSong),
+        [targetSongId]: {
+          ...(prev[targetSongId] || activeSong),
           ...(saved || {}),
-          content: updatedBase,
+          content: nextChart,
           revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
         },
       }));
       showPresentToast('Repeat updated — members can tap Refresh');
-    } catch {
+    } catch (err: unknown) {
+      const status = (err as { status?: number } | null)?.status;
+      if (status === 409) {
+        try {
+          const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
+          const saved = await sendPatch(fresh?.revision);
+          setFetchedDetailsMap((prev) => ({
+            ...prev,
+            [targetSongId]: {
+              ...(prev[targetSongId] || activeSong),
+              ...(saved || {}),
+              content: nextChart,
+              revision: saved?.revision ?? ((fresh?.revision || 1) + 1),
+            },
+          }));
+          showPresentToast('Repeat updated — members can tap Refresh');
+          return;
+        } catch {}
+      }
       setFetchedDetailsMap((prev) => ({
         ...prev,
-        [activeSong.id]: prevSong,
+        [targetSongId]: prevSong,
       }));
       showPresentToast('Could not save repeat — check connection');
     }
   };
 
   const handleTogglePresentRepeatStart = (sectionId: string, lineId: string) => {
-    if (!chordChart || !canSetRepeats || screenLocked) return;
-    const rawBaseChart = normalizeChartData(activeSong?.title || chordChart.title, activeSong?.content);
-    const nextSections = rawBaseChart.sections.map((sec) => {
+    if (!baseChordChart || !canSetRepeats || screenLocked) return;
+    const nextSections = baseChordChart.sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       return {
         ...sec,
@@ -740,13 +761,12 @@ export function SetlistPresent({
         }),
       };
     });
-    void persistRepeatUpdate({ ...rawBaseChart, sections: nextSections });
+    void persistRepeatUpdate({ ...baseChordChart, sections: nextSections });
   };
 
   const handleCyclePresentBarSeparator = (sectionId: string, lineId: string, barId: string) => {
-    if (!chordChart || !canSetRepeats || screenLocked) return;
-    const rawBaseChart = normalizeChartData(activeSong?.title || chordChart.title, activeSong?.content);
-    const nextSections = rawBaseChart.sections.map((sec) => {
+    if (!baseChordChart || !canSetRepeats || screenLocked) return;
+    const nextSections = baseChordChart.sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       return {
         ...sec,
@@ -766,7 +786,7 @@ export function SetlistPresent({
         }),
       };
     });
-    void persistRepeatUpdate({ ...rawBaseChart, sections: nextSections });
+    void persistRepeatUpdate({ ...baseChordChart, sections: nextSections });
   };
 
   const handleSaveEditedChart = async (updated: ChordChartData) => {
@@ -828,19 +848,33 @@ export function SetlistPresent({
         targetFolderId = newFolder.id;
       }
 
-      const saved = await api<Partial<LibrarySong>>(
-        `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`,
-        {
-          title: updated.title,
-          content: updated,
-          key: updated.key,
-          bpm: updated.bpm,
-          timeSignature: updated.timeSignature,
-          folderId: targetFolderId,
-          ...(activeSong.revision ? { revision: activeSong.revision } : {}),
-        },
-        'PATCH'
-      );
+      const chartEndpoint = `workspaces/${activeWorkspace.id}/charts/${activeSong.id}`;
+      const sendSavePatch = async (revision?: number) =>
+        api<Partial<LibrarySong>>(
+          chartEndpoint,
+          {
+            title: updated.title,
+            content: updated,
+            key: updated.key,
+            bpm: updated.bpm,
+            timeSignature: updated.timeSignature,
+            folderId: targetFolderId,
+            ...(revision ? { revision } : {}),
+          },
+          'PATCH'
+        );
+      let saved: Partial<LibrarySong>;
+      try {
+        saved = await sendSavePatch(activeSong.revision);
+      } catch (err: unknown) {
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 409) {
+          const fresh = await api<Partial<LibrarySong>>(chartEndpoint);
+          saved = await sendSavePatch(fresh?.revision);
+        } else {
+          throw err;
+        }
+      }
       setFetchedDetailsMap((prev) => ({
         ...prev,
         [activeSong.id]: {
