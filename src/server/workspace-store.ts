@@ -642,6 +642,93 @@ export async function hydrateWorkspaceFromDbIfNeeded(workspaceId: string): Promi
   return hydrateWorkspaceFromDb(workspaceId);
 }
 
+/**
+ * Fetches the latest revision of a single chart (or lyric sheet) directly from
+ * Supabase Postgres and merges it into this instance's memoryStore so cross-device
+ * refreshes and PATCH revision checks never read stale serverless instance caches.
+ */
+export async function refreshChartFromDb(
+  workspaceId: string,
+  chartId: string
+): Promise<StoredChart | null> {
+  const db = adminClient();
+  if (!db || !UUID_REGEX.test(workspaceId) || !UUID_REGEX.test(chartId)) {
+    const data = loadWorkspaceData(workspaceId);
+    return data.charts.find((c) => c.id === chartId && !c.deleted_at) ?? null;
+  }
+
+  await flushWorkspaceStoreWrites();
+
+  const [chartRes, lyricRes] = await Promise.all([
+    db.from('charts').select('*').eq('workspace_id', workspaceId).eq('id', chartId).maybeSingle(),
+    db.from('lyric_sheets').select('*').eq('workspace_id', workspaceId).eq('id', chartId).maybeSingle(),
+  ]);
+
+  if (chartRes.error && lyricRes.error) {
+    const data = loadWorkspaceData(workspaceId);
+    return data.charts.find((c) => c.id === chartId && !c.deleted_at) ?? null;
+  }
+
+  let mapped: StoredChart | null = null;
+  if (chartRes.data) {
+    const c = chartRes.data as any;
+    if (!c.deleted_at) {
+      mapped = {
+        id: c.id,
+        folder_id: c.folder_id ?? null,
+        title: c.title,
+        key: c.content?.key,
+        bpm: c.content?.bpm,
+        timeSignature: c.content?.timeSignature,
+        revision: Number(c.revision || 1),
+        mode: 'chords' as const,
+        content: c.content,
+        updatedAt: c.updated_at || 'Recently',
+        updatedTimestamp: c.updated_at ? new Date(c.updated_at).getTime() : Date.now(),
+        trashed_at: c.trashed_at ?? null,
+        deleted_at: c.deleted_at ?? null,
+        trashed_by_name: c.trashed_by_name ?? null,
+      };
+    }
+  } else if (lyricRes.data) {
+    const s = lyricRes.data as any;
+    if (!s.deleted_at) {
+      const chartIds = normalizeLinkedChartIds(s.chart_id, s.chart_ids);
+      mapped = {
+        id: s.id,
+        folder_id: s.folder_id ?? null,
+        title: s.title,
+        revision: Number(s.revision || 1),
+        mode: 'lyrics' as const,
+        lyrics: s.lyrics ?? '',
+        chart_id: chartIds[0] ?? null,
+        chart_ids: chartIds,
+        updatedAt: s.updated_at || 'Recently',
+        updatedTimestamp: s.updated_at ? new Date(s.updated_at).getTime() : Date.now(),
+        trashed_at: s.trashed_at ?? null,
+        deleted_at: s.deleted_at ?? null,
+      };
+    }
+  }
+
+  const wsData = loadWorkspaceData(workspaceId);
+  const idx = wsData.charts.findIndex((c) => c.id === chartId);
+  if (mapped) {
+    if (idx >= 0) {
+      wsData.charts[idx] = mapped;
+    } else {
+      wsData.charts.push(mapped);
+    }
+    wsData.lastModified = Date.now();
+  } else if (!chartRes.error && !lyricRes.error && idx >= 0) {
+    // Only remove from cache when Postgres definitively has no non-deleted row
+    wsData.charts.splice(idx, 1);
+    wsData.lastModified = Date.now();
+  }
+
+  return mapped;
+}
+
 // ─── Workspace Data Operations ───────────────────────────────────────────────
 
 export function loadWorkspaceData(workspaceId: string): WorkspaceData {

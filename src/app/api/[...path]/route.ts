@@ -80,7 +80,9 @@ import {
   getServerUserPreferences,
   updateServerUserPreferences,
   getWorkspaceLibrary,
+  hydrateWorkspaceFromDb,
   hydrateWorkspaceFromDbIfNeeded,
+  refreshChartFromDb,
   normalizeLinkedChartIds,
   upsertWorkspaceChart,
   deleteWorkspaceChart,
@@ -993,7 +995,7 @@ function dispatch(request: Request, context: Context) {
         }
         if (resource === 'library') {
           const ctx = await requireArea(client, authUser, id, 'chords', 'read');
-          await hydrateWorkspaceFromDbIfNeeded(id);
+          await hydrateWorkspaceFromDb(id);
           const lib = getWorkspaceLibrary(id, 'chords');
           return reply({
             ...lib,
@@ -1004,7 +1006,7 @@ function dispatch(request: Request, context: Context) {
         }
         if (resource === 'lyrics') {
           const ctx = await requireArea(client, authUser, id, 'lyrics', 'read');
-          await hydrateWorkspaceFromDbIfNeeded(id);
+          await hydrateWorkspaceFromDb(id);
           const lib = getWorkspaceLibrary(id, 'lyrics');
           return reply({
             ...lib,
@@ -1066,8 +1068,7 @@ function dispatch(request: Request, context: Context) {
             const requestedMode = mode === 'lyrics' ? 'lyrics' : 'chords';
             if (subject) {
               const targetChartId = entityId.parse(subject);
-              const data = loadWorkspaceData(id);
-              const chart = data.charts.find((c) => c.id === targetChartId && !c.deleted_at);
+              const chart = await refreshChartFromDb(id, targetChartId);
               if (!chart) throw new ApiError(404, 'not_found');
               if (chart.mode === 'lyrics') {
                 await requireArea(client, authUser, id, 'lyrics', 'read');
@@ -1083,8 +1084,9 @@ function dispatch(request: Request, context: Context) {
               throw new ApiError(403, 'chords_access_required');
             }
             await requireArea(client, authUser, id, requestedMode, 'read');
+            const freshData = await hydrateWorkspaceFromDb(id);
             return reply(
-              loadWorkspaceData(id).charts.filter((c) =>
+              freshData.charts.filter((c) =>
                 !c.deleted_at && (requestedMode === 'lyrics' ? c.mode === 'lyrics' : c.mode !== 'lyrics')
               )
             );
@@ -1129,8 +1131,7 @@ function dispatch(request: Request, context: Context) {
           if (method === 'PATCH' && subject) {
             const targetChartId = entityId.parse(subject);
             const raw = serverChartPatch.parse(await body(request));
-            const wsData = loadWorkspaceData(id);
-            const existing = wsData.charts.find((c) => c.id === targetChartId);
+            const existing = await refreshChartFromDb(id, targetChartId);
             const existingArea = existing ? (existing.mode === 'lyrics' ? 'lyrics' : 'chords') : undefined;
             const area = existingArea ?? (raw.mode === 'lyrics' ? 'lyrics' : 'chords');
             const ctx = await requireArea(client, authUser, id, area, 'write');

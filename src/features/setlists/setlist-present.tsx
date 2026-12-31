@@ -661,16 +661,25 @@ export function SetlistPresent({
       for (const r of results) {
         if (r.status === 'fulfilled' && r.value) {
           updates[r.value.songId] = r.value.merged;
+          latestChartBySongRef.current.delete(r.value.songId);
+          if (typeof r.value.merged.revision === 'number') {
+            latestRevBySongRef.current.set(r.value.songId, r.value.merged.revision);
+          } else {
+            latestRevBySongRef.current.delete(r.value.songId);
+          }
           updatedCount += 1;
         }
       }
 
+      const failedCount = results.length - updatedCount;
       if (updatedCount > 0) {
         setFetchedDetailsMap((prev) => ({ ...prev, ...updates }));
         showPresentToast(
-          updatedCount === 1
-            ? 'Refreshed 1 chart'
-            : `Refreshed all ${updatedCount} charts`
+          failedCount > 0
+            ? `Refreshed ${updatedCount} of ${results.length} charts (${failedCount} failed)`
+            : updatedCount === 1
+              ? 'Refreshed 1 chart'
+              : `Refreshed all ${updatedCount} charts`
         );
       } else {
         showPresentToast('Could not refresh charts — check connection');
@@ -683,13 +692,18 @@ export function SetlistPresent({
   };
 
   const repeatSaveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const latestChartBySongRef = useRef<Map<string, ChordChartData>>(new Map());
+  const latestRevBySongRef = useRef<Map<string, number>>(new Map());
+  const repeatSaveSeqRef = useRef<Map<string, number>>(new Map());
 
-  const persistRepeatUpdate = async (nextChart: ChordChartData) => {
+  const persistRepeatUpdate = async (targetSongId: string, nextChart: ChordChartData) => {
     if (!api || !activeWorkspace?.id || !activeSong?.id) return;
-    const targetSongId = activeSong.id;
     const targetEndpoint = `workspaces/${activeWorkspace.id}/charts/${targetSongId}`;
     const targetFolderId = activeSong.folder_id ?? null;
     const payloadContent: ChordChartData = { ...nextChart };
+    const seq = (repeatSaveSeqRef.current.get(targetSongId) ?? 0) + 1;
+    repeatSaveSeqRef.current.set(targetSongId, seq);
+    latestChartBySongRef.current.set(targetSongId, payloadContent);
 
     // Update UI immediately (optimistic)
     setFetchedDetailsMap((prev) => ({
@@ -700,34 +714,61 @@ export function SetlistPresent({
       },
     }));
 
-    // Serialize saves so rapid repeat taps never race on stale chart revisions (no 409 rollbacks)
+    // Serialize saves so rapid repeat taps never race on stale chart revisions.
+    // On completion, only overwrite `content` if this is still the latest tap for the song
+    // so an older response never snaps a newer repeat mark back to its previous position.
     repeatSaveChainRef.current = repeatSaveChainRef.current.then(async () => {
       try {
-        const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
-        const latestRev = fresh?.revision ?? activeSong.revision ?? 1;
-        const saved = await api<Partial<LibrarySong>>(
-          targetEndpoint,
-          {
-            title: payloadContent.title,
-            content: { ...payloadContent, schemaVersion: 1 },
-            key: payloadContent.key,
-            bpm: payloadContent.bpm,
-            timeSignature: payloadContent.timeSignature,
-            folderId: targetFolderId,
-            revision: latestRev,
-          },
-          'PATCH'
-        );
-        setFetchedDetailsMap((prev) => ({
-          ...prev,
-          [targetSongId]: {
-            ...(prev[targetSongId] || activeSong),
-            ...(saved || {}),
-            content: payloadContent,
-            revision: saved?.revision ?? (latestRev + 1),
-          },
-        }));
-        showPresentToast('Repeat updated — members can tap Refresh');
+        let latestRev = latestRevBySongRef.current.get(targetSongId);
+        if (!latestRev) {
+          const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
+          latestRev = fresh?.revision ?? activeSong.revision ?? 1;
+          latestRevBySongRef.current.set(targetSongId, latestRev);
+        }
+        const sendPatch = (rev: number) =>
+          api<Partial<LibrarySong>>(
+            targetEndpoint,
+            {
+              title: payloadContent.title,
+              content: { ...payloadContent, schemaVersion: 1 },
+              key: payloadContent.key,
+              bpm: payloadContent.bpm,
+              timeSignature: payloadContent.timeSignature,
+              folderId: targetFolderId,
+              revision: rev,
+            },
+            'PATCH'
+          );
+        let saved: Partial<LibrarySong>;
+        try {
+          saved = await sendPatch(latestRev);
+        } catch (err: unknown) {
+          if ((err as { status?: number } | null)?.status === 409) {
+            const fresh = await api<Partial<LibrarySong>>(targetEndpoint);
+            const freshRev = fresh?.revision ?? latestRev;
+            saved = await sendPatch(freshRev);
+            latestRev = freshRev;
+          } else {
+            throw err;
+          }
+        }
+        const nextRev = saved?.revision ?? (latestRev + 1);
+        latestRevBySongRef.current.set(targetSongId, nextRev);
+        const isLatest = repeatSaveSeqRef.current.get(targetSongId) === seq;
+        setFetchedDetailsMap((prev) => {
+          const cur = prev[targetSongId] || activeSong;
+          return {
+            ...prev,
+            [targetSongId]: {
+              ...cur,
+              ...(isLatest ? { content: payloadContent } : {}),
+              revision: nextRev,
+            },
+          };
+        });
+        if (isLatest) {
+          showPresentToast('Repeat updated — members can tap Refresh');
+        }
       } catch (err: unknown) {
         const status = (err as { status?: number } | null)?.status;
         showPresentToast(
@@ -743,8 +784,9 @@ export function SetlistPresent({
   };
 
   const handleTogglePresentRepeatStart = (sectionId: string, lineId: string) => {
-    if (!baseChordChart || !canSetRepeats || screenLocked) return;
-    const nextSections = baseChordChart.sections.map((sec) => {
+    if (!baseChordChart || !activeSong?.id || !canSetRepeats || screenLocked) return;
+    const sourceChart = latestChartBySongRef.current.get(activeSong.id) || baseChordChart;
+    const nextSections = sourceChart.sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       return {
         ...sec,
@@ -756,12 +798,13 @@ export function SetlistPresent({
         }),
       };
     });
-    void persistRepeatUpdate({ ...baseChordChart, sections: nextSections });
+    void persistRepeatUpdate(activeSong.id, { ...sourceChart, sections: nextSections });
   };
 
   const handleCyclePresentBarSeparator = (sectionId: string, lineId: string, barId: string) => {
-    if (!baseChordChart || !canSetRepeats || screenLocked) return;
-    const nextSections = baseChordChart.sections.map((sec) => {
+    if (!baseChordChart || !activeSong?.id || !canSetRepeats || screenLocked) return;
+    const sourceChart = latestChartBySongRef.current.get(activeSong.id) || baseChordChart;
+    const nextSections = sourceChart.sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
       return {
         ...sec,
@@ -781,7 +824,7 @@ export function SetlistPresent({
         }),
       };
     });
-    void persistRepeatUpdate({ ...baseChordChart, sections: nextSections });
+    void persistRepeatUpdate(activeSong.id, { ...sourceChart, sections: nextSections });
   };
 
   const handleSaveEditedChart = async (updated: ChordChartData) => {
@@ -860,6 +903,9 @@ export function SetlistPresent({
         },
         'PATCH'
       );
+      const nextSavedRev = saved?.revision ?? ((activeSong.revision || 1) + 1);
+      latestChartBySongRef.current.delete(activeSong.id);
+      latestRevBySongRef.current.set(activeSong.id, nextSavedRev);
       setFetchedDetailsMap((prev) => ({
         ...prev,
         [activeSong.id]: {
@@ -871,7 +917,7 @@ export function SetlistPresent({
           timeSignature: updated.timeSignature || activeSong.timeSignature,
           folder_id: targetFolderId,
           content: updated,
-          revision: saved?.revision ?? ((activeSong.revision || 1) + 1),
+          revision: nextSavedRev,
         },
       }));
       setPendingSaveChart(null);
